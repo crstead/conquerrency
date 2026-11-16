@@ -1,6 +1,13 @@
-<p align="center">
-  <img src="docs/assets/logo.svg" alt="conquerrency" width="520">
-</p>
+```
+┌── ┌─┐ ┌─┐ ┌─┐ ╷ ╷ ┌─┐ ┌── ┌── ┌─┐ ┌─┐ ┌── ╷ ╷
+│   │ │ │ │ │ │ │ │ ├─┘ │   │   ├─┘ │ │ │   │ │
+└── └─┘ ╵ ╵ └─┤ └─┘ └── ╵   ╵   └── ╵ ╵ └── └─┤
+              ╵                             ──┘
+
+o==[]:::::::::::::::::::::::::::::::::::::::::>
+
+           conquer concurrency in Go
+```
 
 A personal practice tool for mastering Go concurrency through **Construction exercises** (write concurrent code) and **Analysis exercises** (read code and spot patterns, races, deadlocks, and leaks), with an LLM Tutor and spaced review per Concept.
 
