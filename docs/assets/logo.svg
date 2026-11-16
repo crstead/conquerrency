@@ -1,27 +1,74 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 160" width="520" height="160" role="img" aria-label="conquerrency logo">
   <title>conquerrency</title>
-  <g transform="rotate(35 80 80) translate(8 0) scale(0.95)">
-  <!-- Blade -->
-  <path d="M80 4 L94 24 L94 108 L66 108 L66 24 Z" fill="#00758D" stroke="#004F60" stroke-width="3" stroke-linejoin="round"/>
-  <!-- Three goroutine lanes running up the blade, fanning in at the point -->
-  <g fill="none" stroke="#E6F7FB" stroke-width="3" stroke-linecap="round">
-    <path d="M73 102 L73 30 L80 16"/>
-    <path d="M80 102 L80 16"/>
-    <path d="M87 102 L87 30 L80 16"/>
+  <defs>
+    <linearGradient id="steelL" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F2FCFF"/>
+      <stop offset="1" stop-color="#9FDDEC"/>
+    </linearGradient>
+    <linearGradient id="steelR" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3FA9C4"/>
+      <stop offset="1" stop-color="#00627A"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF07A"/>
+      <stop offset="0.5" stop-color="#FDDD00"/>
+      <stop offset="1" stop-color="#C9A800"/>
+    </linearGradient>
+    <linearGradient id="trail" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="140" y2="0">
+      <stop offset="0" stop-color="#00ADD8" stop-opacity="0"/>
+      <stop offset="1" stop-color="#00ADD8" stop-opacity="0.55"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="1.6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Slash trail: three goroutine threads swept along with the swing -->
+  <g fill="none" stroke="url(#trail)" stroke-linecap="round">
+    <path d="M14 112 Q 40 40 112 14" stroke-width="3"/>
+    <path d="M24 120 Q 50 52 120 24" stroke-width="2.4"/>
+    <path d="M34 128 Q 60 64 128 34" stroke-width="1.8"/>
   </g>
-  <!-- messages in flight -->
-  <g fill="#FDDD00">
-    <circle cx="73" cy="72" r="3"/>
-    <circle cx="80" cy="50" r="3"/>
-    <circle cx="87" cy="86" r="3"/>
+
+  <g transform="rotate(38 80 80) translate(4 2) scale(0.9)">
+    <!-- Blade: bevelled steel halves -->
+    <path d="M80 0 L80 108 L64 108 L64 36 Z" fill="url(#steelL)"/>
+    <path d="M80 0 L96 36 L96 108 L80 108 Z" fill="url(#steelR)"/>
+    <path d="M80 0 L96 36 L96 108 L64 108 L64 36 Z" fill="none" stroke="#004F60" stroke-width="2.5" stroke-linejoin="round"/>
+    <!-- Fuller -->
+    <path d="M74 104 L74 42 L80 30 L86 42 L86 104 Z" fill="#00394A"/>
+    <!-- Three goroutines racing up the fuller, fanning in at the point -->
+    <g fill="none" stroke="#7FE6FF" stroke-width="1.8" stroke-linecap="round" filter="url(#glow)">
+      <path d="M76.5 102 L76.5 44 L80 10"/>
+      <path d="M80 102 L80 10"/>
+      <path d="M83.5 102 L83.5 44 L80 10"/>
+    </g>
+    <!-- Messages in flight -->
+    <g fill="#FDDD00" filter="url(#glow)">
+      <circle cx="76.5" cy="80" r="2"/>
+      <circle cx="80" cy="56" r="2"/>
+      <circle cx="83.5" cy="92" r="2"/>
+      <circle cx="80" cy="14" r="2.2"/>
+    </g>
+    <!-- Crossguard: a sync barrier whose ends are channel arrows (<-) -->
+    <path d="M30 112 L42 104 L118 104 L130 112 L118 120 L42 120 Z" fill="url(#gold)" stroke="#8C7500" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="80" cy="112" r="6" fill="#00ADD8" stroke="#004F60" stroke-width="2"/>
+    <circle cx="78" cy="110" r="1.8" fill="#E6F7FB"/>
+    <!-- Grip, wrapped in interleaved bands -->
+    <rect x="73" y="120" width="14" height="26" rx="2" fill="#00394A"/>
+    <g stroke="#FDDD00" stroke-width="2.2">
+      <line x1="73" y1="126" x2="87" y2="122"/>
+      <line x1="73" y1="132" x2="87" y2="128"/>
+      <line x1="73" y1="138" x2="87" y2="134"/>
+      <line x1="73" y1="144" x2="87" y2="140"/>
+    </g>
+    <!-- Pommel -->
+    <path d="M80 144 L89 152 L80 160 L71 152 Z" fill="url(#gold)" stroke="#8C7500" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="80" cy="152" r="2.6" fill="#00ADD8"/>
   </g>
-  <!-- Crossguard = sync barrier -->
-  <rect x="38" y="108" width="84" height="10" rx="5" fill="#FDDD00" stroke="#B89F00" stroke-width="2"/>
-  <!-- Grip and pommel -->
-  <rect x="73" y="118" width="14" height="26" rx="3" fill="#004F60"/>
-  <circle cx="80" cy="149" r="7" fill="#FDDD00" stroke="#B89F00" stroke-width="2"/>
-  </g>
+
   <!-- wordmark -->
-  <text x="158" y="92" font-family="'Fira Code','JetBrains Mono','DejaVu Sans Mono',monospace" font-size="40" font-weight="700" fill="#00758D">con<tspan fill="#00ADD8">quer</tspan>rency</text>
-  <text x="160" y="124" font-family="'Fira Code','JetBrains Mono','DejaVu Sans Mono',monospace" font-size="15" fill="#5B6770">conquer concurrency in Go</text>
+  <text x="162" y="92" font-family="'Fira Code','JetBrains Mono','DejaVu Sans Mono',monospace" font-size="40" font-weight="700" fill="#00758D">con<tspan fill="#00ADD8">quer</tspan>rency</text>
+  <text x="164" y="124" font-family="'Fira Code','JetBrains Mono','DejaVu Sans Mono',monospace" font-size="15" fill="#5B6770">conquer concurrency in Go</text>
 </svg>
