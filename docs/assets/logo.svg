@@ -1,21 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 160" width="520" height="160" role="img" aria-label="conquerrency logo">
   <title>conquerrency</title>
-  <!-- Shield (conquer) -->
-  <path d="M80 12 L136 30 L136 78 C136 112 112 136 80 150 C48 136 24 112 24 78 L24 30 Z"
-        fill="#00758D" stroke="#004F60" stroke-width="4" stroke-linejoin="round"/>
-  <!-- Three goroutine lanes of different lengths... -->
-  <g stroke="#E6F7FB" stroke-width="6" stroke-linecap="round">
-    <line x1="40" y1="52" x2="96" y2="52"/>
-    <line x1="50" y1="80" x2="96" y2="80"/>
-    <line x1="62" y1="108" x2="96" y2="108"/>
+  <!-- Blade -->
+  <path d="M80 4 L94 24 L94 108 L66 108 L66 24 Z" fill="#00758D" stroke="#004F60" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Three goroutine lanes running up the blade, fanning in at the point -->
+  <g fill="none" stroke="#E6F7FB" stroke-width="3" stroke-linecap="round">
+    <path d="M73 102 L73 30 L80 16"/>
+    <path d="M80 102 L80 16"/>
+    <path d="M87 102 L87 30 L80 16"/>
   </g>
-  <!-- ...all arriving together at a sync barrier -->
-  <rect x="100" y="40" width="8" height="80" rx="4" fill="#FDDD00"/>
+  <!-- messages in flight -->
   <g fill="#FDDD00">
-    <circle cx="40" cy="52" r="6"/>
-    <circle cx="50" cy="80" r="6"/>
-    <circle cx="62" cy="108" r="6"/>
+    <circle cx="73" cy="72" r="3"/>
+    <circle cx="80" cy="50" r="3"/>
+    <circle cx="87" cy="86" r="3"/>
   </g>
+  <!-- Crossguard = sync barrier -->
+  <rect x="38" y="108" width="84" height="10" rx="5" fill="#FDDD00" stroke="#B89F00" stroke-width="2"/>
+  <!-- Grip and pommel -->
+  <rect x="73" y="118" width="14" height="26" rx="3" fill="#004F60"/>
+  <circle cx="80" cy="149" r="7" fill="#FDDD00" stroke="#B89F00" stroke-width="2"/>
   <!-- wordmark -->
   <text x="158" y="92" font-family="'Fira Code','JetBrains Mono','DejaVu Sans Mono',monospace" font-size="40" font-weight="700" fill="#00758D">con<tspan fill="#00ADD8">quer</tspan>rency</text>
   <text x="160" y="124" font-family="'Fira Code','JetBrains Mono','DejaVu Sans Mono',monospace" font-size="15" fill="#5B6770">conquer concurrency in Go</text>
