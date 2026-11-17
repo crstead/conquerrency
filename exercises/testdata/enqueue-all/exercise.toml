@@ -1,0 +1,6 @@
+id = "enqueue-all"
+title = "Enqueue every job up front"
+kind = "construction"
+concept = "buffered-vs-unbuffered"
+difficulty = 1
+claims = ["deadlock"]

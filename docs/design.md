@@ -19,15 +19,15 @@ A personal, local tool for someone who already uses goroutines, channels, `sync`
 
 ### Exercise format
 
-One directory per exercise under `exercises/`, embedded in the binary with `go:embed`:
+One directory per exercise under `exercises/testdata/` (a directory the go tool ignores, since starters are deliberately broken), embedded in the binary with `go:embed`. The Topic comes from `curriculum.toml`, which lists Topics and Concepts in curriculum order.
 
-- `exercise.toml`: id, kind, Concept, Topic, Difficulty
-- starter code (Construction) or subject code (Analysis)
-- hidden **Bespoke tests** (Construction)
-- **Reference solution**
-- `explanation.md`, including the **Rubric**: the exact expected answer plus 2–4 numbered key points
+- `exercise.toml`: id, title, kind, Concept, Difficulty, the problems the starter or subject code really has (`claims`: race, leak, deadlock), and optional `[check]` overrides (cpu, count, timeout)
+- `prompt.md`: the statement shown to the learner
+- Construction: `starter/` (copied to the workspace, including visible example tests), `tests/` (hidden **Bespoke tests**), `solution/` (the **Reference solution**, overlaid on the starter) and optional `wrong/<name>/` (tempting wrong fixes the hidden tests must reject)
+- Analysis: `subject/` (copied to the workspace) and `probe/` (hidden tests that demonstrate the claims; required when there are claims)
+- `explanation.md`: notes, the **Rubric** under `## Rubric` (2–4 numbered key points) and, for Analysis exercises, the exact expected answer under `## Answer`
 
-`conq selftest` verifies every exercise: Reference solutions pass, starters fail, and claimed races, leaks and deadlocks really happen. A buggy starter must fail reliably at the exercise's repetition settings, so the repetition count is measured, not guessed.
+`conq selftest` verifies every exercise: Reference solutions pass, starters and wrong fixes fail, and claimed races, leaks and deadlocks really happen. A buggy starter must fail reliably at the exercise's repetition settings, so the repetition count is measured, not guessed.
 
 ## Checking
 

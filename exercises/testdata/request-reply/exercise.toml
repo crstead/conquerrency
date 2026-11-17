@@ -1,0 +1,6 @@
+id = "request-reply"
+title = "Two requests, one reply channel"
+kind = "analysis"
+concept = "buffered-vs-unbuffered"
+difficulty = 2
+claims = ["deadlock"]

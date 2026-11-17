@@ -16,10 +16,12 @@ internal/schedule/   Boxes, due Reviews, exercise rotation, curriculum order
 internal/tutor/      backend interface, codex + claude adapters, prompts, Verdict schema
 internal/shell/      session shell, /commands, splash screen
 internal/selftest/   content and Tutor self-tests
-exercises/           content + embed.go (package exercises), curriculum.toml
+exercises/           embed.go (package exercises); content in testdata/ (curriculum.toml + one dir per exercise)
 ```
 
 ## Phases
+
+Status: phases 0–2 done (M1); next is phase 3.
 
 ### 0. Skeleton
 Go module, `cmd/conq` that prints the splash screen, a `Makefile` (`build`, `test`, `selftest`), a `.gitignore` for `workspace/`.
@@ -27,7 +29,7 @@ Go module, `cmd/conq` that prints the splash screen, a `Makefile` (`build`, `tes
 ### 1. Exercise model + `conq selftest` (content pipeline first)
 - `exercise.toml` schema, the layout of `explanation.md` + Rubric, `curriculum.toml` (Topics → Concepts in prerequisite order).
 - Loader with validation: required files exist, the Concept is in the curriculum, the Rubric has 2–4 numbered key points.
-- `conq selftest`: Reference solutions pass, starters fail, and claimed races, leaks and deadlocks really happen (via the checker from phase 2, so selftest grows alongside it). A buggy starter must fail on *every* one of several separate selftest runs at the exercise's repetition settings, or the exercise is rejected.
+- `conq selftest`: Reference solutions pass, starters and `wrong/` fixes fail, and claimed races, leaks and deadlocks really happen (via the checker from phase 2, so selftest grows alongside it). A buggy starter must fail on *every* one of several separate selftest runs at the exercise's repetition settings, or the exercise is rejected.
 - **Two seed exercises** (one Construction, one Analysis) for Concept #1, to drive the format.
 
 ADR 0003 depends on selftest, so it comes before any real content.

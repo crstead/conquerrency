@@ -1,0 +1,38 @@
+# Topics and Concepts in curriculum order: prerequisites come first.
+# New Concepts are introduced in the order they appear here.
+
+[[topic]]
+id = "channels"
+title = "Channels"
+
+  [[topic.concept]]
+  id = "buffered-vs-unbuffered"
+  title = "Buffered vs unbuffered blocking"
+
+  [[topic.concept]]
+  id = "close-and-range"
+  title = "Closing and ranging over channels"
+
+  [[topic.concept]]
+  id = "select-default-nil"
+  title = "select with default and nil channels"
+
+[[topic]]
+id = "coordination"
+title = "Coordination"
+
+  [[topic.concept]]
+  id = "waitgroup-fan-in"
+  title = "WaitGroup fan-in with close"
+
+[[topic]]
+id = "failure-modes"
+title = "Failure modes"
+
+  [[topic.concept]]
+  id = "leak-abandoned-send"
+  title = "Goroutine leak on an abandoned send"
+
+  [[topic.concept]]
+  id = "race-shared-state"
+  title = "Data race on a shared map or counter"
