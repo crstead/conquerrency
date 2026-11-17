@@ -1,0 +1,6 @@
+id = "order-totals"
+title = "Daily order totals"
+kind = "analysis"
+concept = "close-and-range"
+difficulty = 3
+claims = ["leak"]

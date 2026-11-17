@@ -1,0 +1,6 @@
+id = "ready-latch"
+title = "Release every waiter at once"
+kind = "construction"
+concept = "close-and-range"
+difficulty = 2
+claims = ["deadlock"]

@@ -1,0 +1,6 @@
+id = "parse-sum"
+title = "Summing parsed numbers until a bad line"
+kind = "analysis"
+concept = "close-and-range"
+difficulty = 2
+claims = ["deadlock"]

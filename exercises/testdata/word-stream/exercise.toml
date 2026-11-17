@@ -1,0 +1,6 @@
+id = "word-stream"
+title = "Stream the words of a text"
+kind = "construction"
+concept = "close-and-range"
+difficulty = 1
+claims = ["deadlock"]
