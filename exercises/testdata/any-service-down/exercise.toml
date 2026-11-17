@@ -1,0 +1,7 @@
+id = "any-service-down"
+title = "Health checks that always look right"
+kind = "analysis"
+concept = "race-shared-state"
+difficulty = 3
+claims = ["race"]
+output = "db true\ncache false\nqueue false\nsearch true\nany down: true\n"

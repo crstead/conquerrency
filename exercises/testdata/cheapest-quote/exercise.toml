@@ -1,0 +1,6 @@
+id = "cheapest-quote"
+title = "Waiting for every quote"
+kind = "analysis"
+concept = "waitgroup-fan-in"
+difficulty = 2
+claims = ["deadlock"]

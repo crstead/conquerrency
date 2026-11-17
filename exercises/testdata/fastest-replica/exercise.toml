@@ -1,0 +1,7 @@
+id = "fastest-replica"
+title = "Fastest replica wins, with a buffer of 1"
+kind = "analysis"
+concept = "leak-abandoned-send"
+difficulty = 2
+claims = ["leak"]
+output = "eu/alice us/bob\n"

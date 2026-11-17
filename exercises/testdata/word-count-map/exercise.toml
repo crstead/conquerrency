@@ -1,0 +1,6 @@
+id = "word-count-map"
+title = "Counting words with a goroutine per document"
+kind = "analysis"
+concept = "race-shared-state"
+difficulty = 2
+claims = ["race"]

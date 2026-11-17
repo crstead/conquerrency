@@ -113,3 +113,26 @@ claims = ["deadlock"]
 		t.Fatalf("want answer and probe errors, got %v", err)
 	}
 }
+
+func TestAnalysisWithoutClaimsMayHaveAProbe(t *testing.T) {
+	fsys := fstest.MapFS{
+		"curriculum.toml": {Data: []byte(curriculum)},
+		"an-one/exercise.toml": {Data: []byte(`id = "an-one"
+title = "A"
+kind = "analysis"
+concept = "blocking"
+difficulty = 1
+`)},
+		"an-one/prompt.md":           {Data: []byte("What happens?")},
+		"an-one/explanation.md":      {Data: []byte(explanation)},
+		"an-one/subject/main.go":     {Data: []byte("package main")},
+		"an-one/probe/probe_test.go": {Data: []byte("package main")},
+	}
+	c, err := Load(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e, _ := c.Exercise("an-one"); len(e.Probe) != 1 {
+		t.Errorf("probe not loaded: %v", e.Probe)
+	}
+}

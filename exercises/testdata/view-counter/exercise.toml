@@ -1,0 +1,6 @@
+id = "view-counter"
+title = "Counting page views from many goroutines"
+kind = "construction"
+concept = "race-shared-state"
+difficulty = 1
+claims = ["race"]

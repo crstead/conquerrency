@@ -24,7 +24,7 @@ One directory per exercise under `exercises/testdata/` (a directory the go tool 
 - `exercise.toml`: id, title, kind, Concept, Difficulty, the problems the starter or subject code really has (`claims`: race, leak, deadlock), and optional `[check]` overrides (cpu, count, timeout)
 - `prompt.md`: the statement shown to the learner
 - Construction: `starter/` (copied to the workspace, including visible example tests), `tests/` (hidden **Bespoke tests**), `solution/` (the **Reference solution**, overlaid on the starter) and optional `wrong/<name>/` (tempting wrong fixes the hidden tests must reject)
-- Analysis: `subject/` (copied to the workspace) and `probe/` (hidden tests that demonstrate the claims; required when there are claims); optionally `output` in `exercise.toml`, the exact output of running the subject, which selftest checks
+- Analysis: `subject/` (copied to the workspace) and `probe/` (hidden tests that demonstrate the claims; required when there are claims, and optional otherwise, when it must pass and checks other behavioural claims); optionally `output` in `exercise.toml`, the exact output of running the subject, which selftest checks
 - `explanation.md`: notes, the **Rubric** under `## Rubric` (2–4 numbered key points) and, for Analysis exercises, the exact expected answer under `## Answer`
 
 `conq selftest` verifies every exercise: Reference solutions pass, starters and wrong fixes fail, and claimed races, leaks and deadlocks really happen. A buggy starter must fail reliably at the exercise's repetition settings, so the repetition count is measured, not guessed.
@@ -48,7 +48,7 @@ One directory per exercise under `exercises/testdata/` (a directory the go tool 
   
   Independence counts against you only at Verdict time, with an explanation. A Verdict requires that you stated your reasoning in the chat; without that, the best possible result is partly correct. The Tutor judges each Rubric point as matched, missed or wrong, and the app then enforces the rules regardless of what the Tutor concluded: failing checks or no stated reasoning cap the outcome at partly correct; "helped" Independence or a missed point caps it at partly correct; "tutor-led" Independence or a wrong point means fail. The Attempt records the backend and prompt version (e.g. `codex/v1`).
 - If the Tutor can't reply, your message is kept and still counts as stated reasoning. If it can't give a Verdict, you grade yourself for that Attempt (or `/cancel` and try again).
-- Verdict prompts are versioned in the repo. `conq selftest --tutor` replays scripted chats (strong and independent, leaned on the Tutor, confidently wrong, demanded the answer) and checks the Verdicts. It runs on demand only.
+- Verdict prompts are versioned in the repo. `conq selftest --tutor` replays scripted chats (strong and independent, leaned on the Tutor then restated, confidently wrong, demanded the answer; one set per exercise kind, in `internal/selftest/tutorcases.toml`) against the configured backend, or `-backend`, and checks each Verdict lands in its expected outcome. The checks gate passes only when the script's final code is the Reference solution. Sessions are kept in a separate cache directory (`tutor-selftest`). It runs on demand only: a full run is 8 chats, about 1–2 minutes on claude and up to several on codex.
 - If neither CLI is available, you grade yourself, and the Attempt is marked as self-graded.
 
 See ADR 0001.

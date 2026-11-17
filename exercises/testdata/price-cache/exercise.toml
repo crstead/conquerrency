@@ -1,0 +1,6 @@
+id = "price-cache"
+title = "A price cache that fetches each price once"
+kind = "construction"
+concept = "race-shared-state"
+difficulty = 2
+claims = []

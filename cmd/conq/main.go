@@ -27,6 +27,9 @@ const usage = `usage:
   conq config                   show the config and data file locations
   conq selftest [-runs N] [-j N] [id...]
                                 verify exercises (all by default)
+  conq selftest -tutor [-backend codex|claude] [-j N] [-v] [case...]
+                                replay scripted chats against the Tutor and
+                                check its Verdicts (cases: exercise or exercise/name)
 `
 
 func main() {
@@ -82,7 +85,7 @@ func runShell(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	t, err := newTutor(cfg)
+	t, err := newTutor(cfg, "tutor")
 	if err != nil {
 		return err
 	}
@@ -103,7 +106,7 @@ func runShell(ctx context.Context) error {
 // newTutor picks the configured Tutor backend: with none configured, the
 // first of codex and claude found on PATH. It returns nil (self-grading)
 // for "none" or when no CLI is available.
-func newTutor(cfg config.Config) (*tutor.Tutor, error) {
+func newTutor(cfg config.Config, dir string) (*tutor.Tutor, error) {
 	name := cfg.Tutor.Backend
 	switch name {
 	case "none":
@@ -128,7 +131,7 @@ func newTutor(cfg config.Config) (*tutor.Tutor, error) {
 	if err != nil {
 		return nil, err
 	}
-	o := backend.Options{Model: cfg.Tutor.Model, Dir: filepath.Join(cache, "conquerrency", "tutor")}
+	o := backend.Options{Model: cfg.Tutor.Model, Dir: filepath.Join(cache, "conquerrency", dir)}
 	if name == "codex" {
 		return tutor.New(backend.NewCodex(o)), nil
 	}
@@ -164,12 +167,18 @@ func showConfig() error {
 func runSelftest(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("selftest", flag.ExitOnError)
 	runs := fs.Int("runs", selftest.DefaultRuns, "separate check runs each verification must succeed on")
-	jobs := fs.Int("j", 2, "exercises verified in parallel")
+	jobs := fs.Int("j", 2, "exercises (or Tutor cases) verified in parallel")
+	withTutor := fs.Bool("tutor", false, "replay the scripted Tutor chats instead")
+	backendName := fs.String("backend", "", "with -tutor: the backend to use instead of the configured one")
+	verbose := fs.Bool("v", false, "with -tutor: print every transcript and Verdict")
 	fs.Parse(args)
 
 	cat, err := exercise.Load(exercises.FS)
 	if err != nil {
 		return fmt.Errorf("loading exercises:\n%w", err)
+	}
+	if *withTutor {
+		return runTutorSelftest(ctx, cat, *backendName, *jobs, *verbose, fs.Args())
 	}
 	todo := cat.Exercises
 	if ids := fs.Args(); len(ids) > 0 {

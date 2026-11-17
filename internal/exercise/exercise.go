@@ -309,7 +309,13 @@ func loadOne(fsys fs.FS, dir string, c *Catalog) (*Exercise, error) {
 		}
 	}
 	e.Subject = files("subject", !construction)
-	e.Probe = files("probe", !construction && len(e.Claims) > 0)
+	if construction || len(e.Claims) > 0 {
+		e.Probe = files("probe", !construction)
+	} else {
+		// Optional: a probe that must pass, checking a claim about behaviour
+		// that isn't a race, leak or deadlock.
+		e.Probe, _ = readTree(fsys, "probe")
+	}
 	if construction && e.Output != "" {
 		fail("output is only for analysis exercises")
 	}

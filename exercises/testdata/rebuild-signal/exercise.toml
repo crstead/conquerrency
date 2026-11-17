@@ -1,0 +1,6 @@
+id = "rebuild-signal"
+title = "Coalesce rebuild requests"
+kind = "construction"
+concept = "select-default-nil"
+difficulty = 1
+claims = ["deadlock"]

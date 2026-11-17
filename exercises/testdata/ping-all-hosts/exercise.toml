@@ -1,0 +1,6 @@
+id = "ping-all-hosts"
+title = "Ping every host at once"
+kind = "construction"
+concept = "waitgroup-fan-in"
+difficulty = 1
+claims = ["deadlock"]

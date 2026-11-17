@@ -1,0 +1,6 @@
+id = "call-timeout"
+title = "Give up on a slow call"
+kind = "construction"
+concept = "leak-abandoned-send"
+difficulty = 1
+claims = ["leak"]

@@ -1,0 +1,6 @@
+id = "drop-when-full"
+title = "A logger that never blocks"
+kind = "analysis"
+concept = "select-default-nil"
+difficulty = 2
+output = "[start load parse] [exit]\n"

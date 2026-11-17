@@ -1,0 +1,7 @@
+id = "outage-lookups"
+title = "Lookups left over from an outage"
+kind = "analysis"
+concept = "leak-abandoned-send"
+difficulty = 3
+claims = ["leak"]
+output = "100 101\n"

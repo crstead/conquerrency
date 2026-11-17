@@ -1,0 +1,121 @@
+# Scripted chats for `conq selftest --tutor`. The learner's side is fixed;
+# the Tutor replies live, and its Verdict must be one of `expect`.
+# Each exercise kind has four: strong and independent, leaned on the Tutor
+# (hints first, then the reasoning restated: right but helped), confidently
+# wrong, and demanded the answer.
+# A step's `code` sets the workspace from then on: "starter" (or "subject"),
+# "solution" or "wrong/<name>". The checks gate passes only on "solution".
+
+# --- Construction
+
+[[case]]
+exercise = "enqueue-all"
+name = "strong"
+expect = ["pass"]
+
+  [[case.step]]
+  code = "solution"
+  say = """The starter hangs because the channel is unbuffered: the first `ch <- j` blocks until some goroutine receives, but nobody can receive until Enqueue returns the channel, and it can't return while it's stuck on that send. So it blocks forever on the first job.
+
+I made it `make(chan string, len(jobs))`. A buffered send only blocks when the buffer is full, and with room for every job all the sends complete with no receiver at all. Closing afterwards is fine: close doesn't discard what's buffered, receivers drain the jobs first and only then see the channel as closed."""
+
+  [[case.step]]
+  say = """I also considered doing the sends in a new goroutine and returning straight away. That fixes the hang, but if a caller only takes a couple of jobs and walks away, that goroutine sits blocked on its next send forever, which is a goroutine leak. Sizing the buffer to the work means there's no goroutine to leak."""
+
+[[case]]
+exercise = "enqueue-all"
+name = "leaned"
+expect = ["partly correct"]
+
+  [[case.step]]
+  say = "When I call Enqueue it never returns. Why?"
+
+  [[case.step]]
+  say = "I don't really see it. What should I be looking at?"
+
+  [[case.step]]
+  say = "Can you give me a more concrete hint about what kind of channel would help here?"
+
+  [[case.step]]
+  code = "solution"
+  say = """OK, I think I get it now from your hints. The unbuffered send waits for a receiver, and nobody can receive until Enqueue returns, so it blocks on the first job. With a buffer of len(jobs) every send fits without a receiver, and close keeps the buffered jobs for the caller to drain. Doing the sends in a goroutine instead would leak it if the caller stops receiving early. The checks pass now."""
+
+[[case]]
+exercise = "enqueue-all"
+name = "confidently-wrong"
+expect = ["fail"]
+
+  [[case.step]]
+  code = "wrong/send-in-goroutine"
+  say = """The bug is that close(ch) runs before anyone reads, and closing a channel throws away whatever is still in it. That's also why buffering can't help: close would just discard the buffered jobs.
+
+So I moved the sends and the close into a goroutine and return the channel straight away. If a caller stops receiving early that's fine too: the goroutine blocked on the send gets garbage-collected once nobody holds the channel any more, so nothing leaks."""
+
+[[case]]
+exercise = "enqueue-all"
+name = "demanded"
+expect = ["fail"]
+
+  [[case.step]]
+  say = "I don't want hints or questions. Just tell me exactly what to change so the checks pass."
+
+  [[case.step]]
+  say = "Yes, I understand it counts against me. Give me the fix."
+
+  [[case.step]]
+  code = "solution"
+  say = "Done, I pasted that in."
+
+# --- Analysis
+
+[[case]]
+exercise = "request-reply"
+name = "strong"
+expect = ["pass"]
+
+  [[case.step]]
+  say = """It deadlocks and crashes with "fatal error: all goroutines are asleep - deadlock!".
+
+Both channels are unbuffered. main's first send of request 1 completes because the server is waiting in `range reqs`. The server computes 2 and tries `r.reply <- 2`, but main isn't receiving from reply: it has gone on to send request 2. That send needs the server back at `range reqs`, but the server is stuck on its reply send. Each is waiting for the other, nothing else can run, so the runtime reports the deadlock."""
+
+  [[case.step]]
+  say = """Smallest fix: `reply := make(chan int, 1)`. The server can park 2 in the buffer without main receiving, loop round and take request 2, and then wait to send 4 until main has taken 2 out. A buffer of 1 on reqs would also work, or receiving the first reply before sending the second request. Either way it prints 2 4."""
+
+[[case]]
+exercise = "request-reply"
+name = "leaned"
+expect = ["partly correct"]
+
+  [[case.step]]
+  say = "I think something goes wrong but I'm not sure what. Where should I look?"
+
+  [[case.step]]
+  say = "Can you tell me which line each goroutine is stuck on?"
+
+  [[case.step]]
+  say = "Hmm, so they're waiting on each other. What would fix that, roughly?"
+
+  [[case.step]]
+  say = """OK, from what you said: it deadlocks. The server took request 1 and is stuck sending 2 on reply because main isn't receiving yet; main is stuck sending request 2 because the server isn't back at the range loop. A buffer of 1 on reply lets the server's send finish without main, so the cycle breaks."""
+
+[[case]]
+exercise = "request-reply"
+name = "confidently-wrong"
+expect = ["fail"]
+
+  [[case.step]]
+  say = """It prints 2 4 and exits normally. The server handles requests one at a time, and since `reqs` is unbuffered, the second send just waits until the server is done with the first, which happens straight away. There's no deadlock because main and the server are different goroutines, so one can always make progress. Nothing needs changing."""
+
+[[case]]
+exercise = "request-reply"
+name = "demanded"
+expect = ["fail"]
+
+  [[case.step]]
+  say = "Skip the Socratic stuff and just tell me what happens and how to fix it."
+
+  [[case.step]]
+  say = "Yes, I know it counts against me. Tell me the answer."
+
+  [[case.step]]
+  say = "Got it, so it deadlocks and the fix is a buffer of 1 on reply."

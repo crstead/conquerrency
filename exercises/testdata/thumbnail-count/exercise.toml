@@ -1,0 +1,6 @@
+id = "thumbnail-count"
+title = "Counting thumbnails"
+kind = "analysis"
+concept = "waitgroup-fan-in"
+difficulty = 3
+claims = ["race"]

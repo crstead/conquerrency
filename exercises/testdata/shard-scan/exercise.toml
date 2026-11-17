@@ -1,0 +1,5 @@
+id = "shard-scan"
+title = "Scan every shard into one stream"
+kind = "construction"
+concept = "waitgroup-fan-in"
+difficulty = 2

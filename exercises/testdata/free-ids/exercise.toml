@@ -1,0 +1,6 @@
+id = "free-ids"
+title = "Stop the ID generator"
+kind = "construction"
+concept = "leak-abandoned-send"
+difficulty = 2
+claims = ["leak"]

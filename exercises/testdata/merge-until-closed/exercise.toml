@@ -1,0 +1,6 @@
+id = "merge-until-closed"
+title = "Merge two feeds until both close"
+kind = "construction"
+concept = "select-default-nil"
+difficulty = 2
+claims = ["leak"]

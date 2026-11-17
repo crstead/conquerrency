@@ -1,0 +1,7 @@
+id = "count-the-closes"
+title = "Merging until two closes have been seen"
+kind = "analysis"
+concept = "select-default-nil"
+difficulty = 3
+claims = ["leak"]
+output = "[1 2 3]\n"
