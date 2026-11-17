@@ -1,0 +1,90 @@
+# Build plan (v1)
+
+Builds the design in [design.md](design.md). The order is chosen so that there's a **usable end-to-end loop as early as possible** (self-graded, no LLM), the Tutor is added on top of it, and content grows alongside the engine from the start, not at the end.
+
+Each phase ends with something runnable and committed. Pure logic (scheduling, log replay, Rubric/Verdict parsing) is built test-first.
+
+## Package layout
+
+```
+cmd/conq/            entry point
+internal/exercise/   exercise model, loading from the embedded files, validation
+internal/check/      Standard checks + Bespoke tests runner (go test -json → results)
+internal/workspace/  creating and deleting ./workspace/<id>/, copying into a temp directory for checks
+internal/attempts/   append-only JSONL Attempt log, replay
+internal/schedule/   Boxes, due Reviews, exercise rotation, curriculum order
+internal/tutor/      backend interface, codex + claude adapters, prompts, Verdict schema
+internal/shell/      session shell, /commands, splash screen
+internal/selftest/   content and Tutor self-tests
+exercises/           content + embed.go (package exercises), curriculum.toml
+```
+
+## Phases
+
+### 0. Skeleton
+Go module, `cmd/conq` that prints the splash screen, a `Makefile` (`build`, `test`, `selftest`), a `.gitignore` for `workspace/`.
+
+### 1. Exercise model + `conq selftest` (content pipeline first)
+- `exercise.toml` schema, the layout of `explanation.md` + Rubric, `curriculum.toml` (Topics → Concepts in prerequisite order).
+- Loader with validation: required files exist, the Concept is in the curriculum, the Rubric has 2–4 numbered key points.
+- `conq selftest`: Reference solutions pass, starters fail, and claimed races, leaks and deadlocks really happen (via the checker from phase 2, so selftest grows alongside it). A buggy starter must fail on *every* one of several separate selftest runs at the exercise's repetition settings, or the exercise is rejected.
+- **Two seed exercises** (one Construction, one Analysis) for Concept #1, to drive the format.
+
+ADR 0003 depends on selftest, so it comes before any real content.
+
+### 2. Checker
+- Copy the workspace code and the hidden Bespoke tests into a temp directory, then run `go test -json -race -count=N -timeout=T`.
+- Leak check injected into every check run using `go.uber.org/goleak`, vendored so checks work offline.
+- Default repetition: `-race -cpu=1,2,4 -count=5` (15 runs, varying GOMAXPROCS to change scheduling); exercises may override `count` when their bug is rare. Default timeout 10 s per check run, also overridable.
+- Parse the results into a structured outcome: passed / failed tests, race reports, leaked goroutines, timeout/deadlock, compile errors.
+- `/run` for Analysis: run the subject code with `-race` or many iterations and stream the output.
+
+### 3. Attempt log + scheduling
+- The JSONL Attempt record (exercise, Concept, outcome, self-graded flag, transcript, final code, timestamps).
+- Replay → Box per Concept; due Reviews; rotation (not seen recently, preferring higher Difficulty in higher Boxes); next new Concept by curriculum order.
+- Fully test-first, with a fake clock.
+
+### 4. Session shell, self-graded (**first end-to-end milestone**)
+- Workspace lifecycle: `/next`, `/practice`, `/skip`, `/giveup`, with the directory deleted when the Attempt ends.
+- `/check`, `/run`, `/flag`, `/stats`.
+- Input via Bubble Tea v2 running inline (no full-screen takeover): Enter sends, Shift+Enter inserts a new line (kitty keyboard protocol), Alt+Enter as a fallback on other terminals, `/edit` opens `$EDITOR` for long messages.
+- Config at `~/.config/conquerrency/config.toml`: Tutor backend, model override, default check repetition and timeout.
+- `/verdict` in self-graded mode: show the explanation + Rubric, you choose pass / partly correct / fail.
+- From here on the app is usable every day, even before the Tutor exists.
+
+### 5. Tutor
+- **Spike first**: confirm `codex exec` + `resume` + `--output-schema` + `-s read-only` in an empty directory, and `claude -p` with `--system-prompt`, `--resume`, JSON output and tools disabled. Measure the token cost per turn.
+- `Tutor` interface: `Say(msg) → reply`, `Verdict() → VerdictJSON`; codex and claude adapters; backend picked in config.
+- Versioned prompt templates (`internal/tutor/prompts/`): context assembly (exercise, Rubric, Reference solution, current workspace code, latest check results), Tutor behaviour rules, Verdict rules (Rubric items matched/missed/wrong, Independence, the stated-reasoning requirement).
+- Plain text in the shell goes to the Tutor; `/verdict` asks for a Tutor Verdict; fall back to self-grading if no backend is available.
+- Transcripts saved in the Attempt.
+
+### 6. `conq selftest --tutor`
+Scripted chats for each exercise kind (strong/independent, leaned on the Tutor, confidently wrong, demanded the answer), replayed against the configured backend; checks that each Verdict falls within its expected range. On demand only.
+
+### 7. First batch of content (in parallel from phase 2 onward)
+6 Concepts × 4 exercises = 24, in curriculum order:
+1. buffered vs unbuffered blocking
+2. closing and ranging over channels
+3. `select` with `default` and nil channels
+4. WaitGroup fan-in with close
+5. goroutine leak on an abandoned send
+6. data race on a shared map or counter
+
+Each Concept is finished and passing `selftest` before the next one is started. Content can't be reviewed by you (ADR 0003), so every claim that can be checked by running code gets checked that way.
+
+## Milestones
+
+| Milestone | After phase | You can… |
+|---|---|---|
+| M1 | 1–2 | run `conq selftest` on seed exercises |
+| M2 | 4 + Concepts 1–2 | practise daily, self-graded |
+| M3 | 5 | practise with the Tutor |
+| M4 | 6–7 | full first batch, with grading guarded by regression tests |
+
+## Settled during planning
+
+- Leak check: vendored `go.uber.org/goleak`.
+- Chat input: Enter sends, Shift+Enter / Alt+Enter insert a new line, `/edit` opens `$EDITOR`.
+- Config file: `~/.config/conquerrency/config.toml`.
+- Repetition: `-cpu=1,2,4 -count=5` by default, overridable per exercise; selftest proves each buggy starter fails reliably at its settings.

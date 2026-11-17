@@ -27,11 +27,11 @@ One directory per exercise under `exercises/`, embedded in the binary with `go:e
 - **Reference solution**
 - `explanation.md`, including the **Rubric**: the exact expected answer plus 2–4 numbered key points
 
-`conq selftest` verifies every exercise: Reference solutions pass, starters fail, and claimed races, leaks and deadlocks really happen.
+`conq selftest` verifies every exercise: Reference solutions pass, starters fail, and claimed races, leaks and deadlocks really happen. A buggy starter must fail reliably at the exercise's repetition settings, so the repetition count is measured, not guessed.
 
 ## Checking
 
-- **Construction**: your code must pass the **Standard checks** (`-race`, repeated runs with `-count=N`, a goroutine-leak check, a deadlock timeout) plus the exercise's Bespoke tests. Tests that depend on timing use `testing/synctest`. Passing is a hard gate for a pass Verdict.
+- **Construction**: your code must pass the **Standard checks** (`-race`, repeated runs across GOMAXPROCS 1, 2 and 4 — by default `-cpu=1,2,4 -count=5` — a goroutine-leak check, a deadlock timeout) plus the exercise's Bespoke tests. Tests that depend on timing use `testing/synctest`. Passing is a hard gate for a pass Verdict.
 - **Analysis**: you give your answer in your own words in the **Tutor chat**. At Verdict time the Tutor matches it against the Rubric item by item (matched, missed or wrong). Nothing outside the Rubric can count against you; it's recorded as "outside the Rubric" for review. After answering, `/run` lets you see the behaviour for real.
 
 ## Tutor
@@ -72,7 +72,10 @@ See ADR 0001.
 | `/giveup` | show the Reference solution; counts as a fail |
 | `/flag <note>` | report the exercise as possibly wrong |
 | `/stats` | Concepts by Box, upcoming Reviews, weakest Concepts |
+| `/edit` | write a long message in `$EDITOR` |
 
+- Input: Enter sends, Shift+Enter inserts a new line (Alt+Enter on terminals without the kitty keyboard protocol), `/edit` opens `$EDITOR` for long messages. The input box runs inline; the shell never takes over the full screen.
+- Settings live in `~/.config/conquerrency/config.toml`: Tutor backend, model override, default check repetition and timeout.
 - One active exercise at a time, written to `./workspace/<exercise-id>/`, which is a Go module. Construction exercises get starter code plus visible example tests; `/check` copies your code into a temp directory together with the hidden Bespoke tests. Analysis exercises get the subject code as a `.go` file for reading in your editor.
 - When an Attempt ends, its workspace directory is deleted.
 
