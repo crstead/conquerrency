@@ -37,14 +37,17 @@ One directory per exercise under `exercises/testdata/` (a directory the go tool 
 ## Tutor
 
 - Each **Attempt** has one **Tutor chat**, with the exercise already in context. You may ask anything.
-- Backend: `codex exec` (multi-turn via `codex exec resume`) or `claude -p`, chosen in config. It runs in a read-only sandbox in an empty temp directory; all context goes in the prompt: exercise statement, code, Rubric and explanation, Reference solution, your current workspace code (re-read every message) and the latest check results. The model defaults to the CLI's own config.
+- Backend: `codex exec` (multi-turn via `codex exec resume`) or `claude -p` (`--resume`, no tools, no MCP servers, no user settings), chosen in config; unset means codex, else claude, whichever is on PATH. It runs read-only in an empty directory (`~/.cache/conquerrency/tutor`); all context goes in the prompt. The exercise statement and files, explanation with Rubric and expected answer, Reference solution and hidden tests go in the instructions once. Each message carries your current workspace code, the latest check results and `/run` output, but only when they've changed since they were last sent. The model defaults to the CLI's own config.
+- The conversation id is saved with the Attempt in progress, so a resumed Attempt continues the same chat. If the backend can't continue it (or the backend changed), a fresh conversation starts with the chat so far replayed.
+- Measured cost per turn (Nov 2026): codex about 15k input tokens (mostly cached), claude about 1k.
 - The Tutor answers Go semantics truthfully but doesn't solve the exercise; it points you towards the relevant Concept. If you explicitly demand the answer it gives it, and that means a fail on **Independence**.
 - You request the **Verdict** with `/verdict`. The Tutor returns schema-validated JSON:
   - **pass**: correct and mostly your own reasoning
   - **partly correct**: correct but with significant help, or gaps in your reasoning
   - **fail**: wrong, or the Tutor did most of the work
   
-  Independence counts against you only at Verdict time, with an explanation. A Verdict requires that you stated your reasoning in the chat; without that, the best possible result is partly correct.
+  Independence counts against you only at Verdict time, with an explanation. A Verdict requires that you stated your reasoning in the chat; without that, the best possible result is partly correct. The Tutor judges each Rubric point as matched, missed or wrong, and the app then enforces the rules regardless of what the Tutor concluded: failing checks or no stated reasoning cap the outcome at partly correct; "helped" Independence or a missed point caps it at partly correct; "tutor-led" Independence or a wrong point means fail. The Attempt records the backend and prompt version (e.g. `codex/v1`).
+- If the Tutor can't reply, your message is kept and still counts as stated reasoning. If it can't give a Verdict, you grade yourself for that Attempt (or `/cancel` and try again).
 - Verdict prompts are versioned in the repo. `conq selftest --tutor` replays scripted chats (strong and independent, leaned on the Tutor, confidently wrong, demanded the answer) and checks the Verdicts. It runs on demand only.
 - If neither CLI is available, you grade yourself, and the Attempt is marked as self-graded.
 

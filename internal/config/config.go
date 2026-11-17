@@ -30,7 +30,7 @@ type Config struct {
 const Example = `# ~/.config/conquerrency/config.toml
 
 [tutor]
-backend = "codex"   # codex | claude | none
+# backend = "codex" # codex | claude | none; unset: codex, else claude, if on PATH
 # model = ""        # empty: the CLI's own default
 
 [check]

@@ -2,6 +2,7 @@ package shell
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -13,6 +14,8 @@ import (
 	"github.com/crstead/conquerrency/exercises"
 	"github.com/crstead/conquerrency/internal/attempts"
 	"github.com/crstead/conquerrency/internal/exercise"
+	"github.com/crstead/conquerrency/internal/tutor"
+	"github.com/crstead/conquerrency/internal/tutor/backend"
 )
 
 var now = time.Date(2026, 11, 17, 9, 0, 0, 0, time.Local)
@@ -49,6 +52,7 @@ type env struct {
 	root string
 	log  *attempts.Log
 	s    *Session
+	b    *scripted // nil: no Tutor
 }
 
 func newEnv(t *testing.T) *env {
@@ -63,10 +67,14 @@ func newEnv(t *testing.T) *env {
 }
 
 func (e *env) open() *Session {
-	s, err := NewSession(Options{
+	o := Options{
 		Catalog: e.cat, Log: e.log, FlagsPath: filepath.Join(e.root, "..", "data", "flags.jsonl"),
 		WorkspaceRoot: e.root, Now: func() time.Time { return now },
-	})
+	}
+	if e.b != nil {
+		o.Tutor = tutor.New(e.b)
+	}
+	s, err := NewSession(o)
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -199,5 +207,78 @@ func TestPracticeAndStats(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(e.root, "..", "data", "flags.jsonl"))
 	if err != nil || !strings.Contains(string(data), "ambiguous") {
 		t.Fatalf("flags: %s %v", data, err)
+	}
+}
+
+// scripted is a Tutor backend with canned replies.
+type scripted struct {
+	replies []string
+	err     error
+	prompts []string
+}
+
+func (b *scripted) Name() string { return "fake" }
+
+func (b *scripted) Turn(_ context.Context, r backend.Request) (backend.Response, error) {
+	b.prompts = append(b.prompts, r.Prompt)
+	if b.err != nil {
+		return backend.Response{}, b.err
+	}
+	text := b.replies[0]
+	b.replies = b.replies[1:]
+	return backend.Response{Session: "sess-1", Text: text}, nil
+}
+
+func withTutor(t *testing.T, b *scripted) *env {
+	e := newEnv(t)
+	e.b = b
+	e.s = e.open()
+	return e
+}
+
+func TestTutorChatAndVerdict(t *testing.T) {
+	b := &scripted{replies: []string{
+		"What does the server wait for after reading the first request?",
+		`{"outcome":"pass","rubric":[{"point":1,"status":"matched","note":"Named both blocked sends."},{"point":2,"status":"matched","note":"Explained the cycle."},{"point":3,"status":"matched","note":"Buffered the reply."},{"point":4,"status":"matched","note":"Said why."}],"independence":"independent","independence_note":"One question from the Tutor.","outside_rubric":[],"justification":"You traced the deadlock yourself."}`,
+	}}
+	e := withTutor(t, b)
+	e.do("/next")
+	e.do("/skip")
+	e.do("/next") // request-reply, an Analysis exercise
+	e.must("I think it deadlocks", "tutor: What does the server wait for")
+	if !strings.Contains(b.prompts[0], "package main") {
+		t.Error("the first message didn't carry the workspace code")
+	}
+	ex, _ := e.cat.Exercise("request-reply")
+	if len(ex.Rubric) != 4 {
+		t.Fatalf("test assumes 4 Rubric points, got %d", len(ex.Rubric))
+	}
+	e.must("/verdict", "Tutor Verdict: pass", "✓ 1.", "Independence: independent", "You traced the deadlock yourself", "Box 2")
+	last := e.attempts()[1]
+	if last.Outcome != attempts.Pass || last.SelfGraded || last.Tutor != "fake/v1" || last.Independence != "independent" || len(last.Transcript) != 2 {
+		t.Fatalf("recorded %+v", last)
+	}
+}
+
+func TestTutorChatResumesWithTheSession(t *testing.T) {
+	b := &scripted{replies: []string{"first reply", "second reply"}}
+	e := withTutor(t, b)
+	e.do("/next")
+	e.do("hello")
+	e.s = e.open()
+	e.must("again", "second reply")
+	if strings.Contains(b.prompts[1], "package enqueue") {
+		t.Error("unchanged code resent after resuming")
+	}
+}
+
+func TestTutorFailureFallsBackToSelfGrading(t *testing.T) {
+	e := withTutor(t, &scripted{err: errors.New("codex: not logged in")})
+	e.do("/next")
+	e.must("my reasoning", "The Tutor couldn't reply", "not logged in", "counts as stated reasoning")
+	e.must("/verdict", "couldn't give a Verdict", "Rubric:", "[c] partly correct")
+	e.must("c", "Recorded: partly correct")
+	if a := e.attempts()[0]; !a.SelfGraded || a.Tutor != "" {
+		t.Fatalf("recorded %+v", a)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +18,8 @@ import (
 	"github.com/crstead/conquerrency/internal/exercise"
 	"github.com/crstead/conquerrency/internal/selftest"
 	"github.com/crstead/conquerrency/internal/shell"
+	"github.com/crstead/conquerrency/internal/tutor"
+	"github.com/crstead/conquerrency/internal/tutor/backend"
 )
 
 const usage = `usage:
@@ -79,17 +82,57 @@ func runShell(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	t, err := newTutor(cfg)
+	if err != nil {
+		return err
+	}
 	s, err := shell.NewSession(shell.Options{
 		Catalog:       cat,
 		Log:           log,
 		FlagsPath:     attempts.FlagsPath(logPath),
 		WorkspaceRoot: "workspace",
 		Checks:        checks,
+		Tutor:         t,
 	})
 	if err != nil {
 		return err
 	}
 	return shell.Run(ctx, s, os.Stdin, os.Stdout, isTerminal(os.Stdin) && isTerminal(os.Stdout))
+}
+
+// newTutor picks the configured Tutor backend: with none configured, the
+// first of codex and claude found on PATH. It returns nil (self-grading)
+// for "none" or when no CLI is available.
+func newTutor(cfg config.Config) (*tutor.Tutor, error) {
+	name := cfg.Tutor.Backend
+	switch name {
+	case "none":
+		return nil, nil
+	case "":
+		for _, n := range []string{"codex", "claude"} {
+			if backend.Available(n) {
+				name = n
+				break
+			}
+		}
+		if name == "" {
+			return nil, nil
+		}
+	default:
+		if !backend.Available(name) {
+			fmt.Fprintf(os.Stderr, "conq: tutor.backend is %q but %s isn't on PATH; Verdicts will be self-graded.\n", name, name)
+			return nil, nil
+		}
+	}
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return nil, err
+	}
+	o := backend.Options{Model: cfg.Tutor.Model, Dir: filepath.Join(cache, "conquerrency", "tutor")}
+	if name == "codex" {
+		return tutor.New(backend.NewCodex(o)), nil
+	}
+	return tutor.New(backend.NewClaude(o)), nil
 }
 
 func isTerminal(f *os.File) bool {

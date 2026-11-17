@@ -36,6 +36,7 @@ type Attempt struct {
 	Concept       string            `json:"concept"`
 	Outcome       Outcome           `json:"outcome"`
 	SelfGraded    bool              `json:"self_graded,omitempty"`
+	Tutor         string            `json:"tutor,omitempty"` // backend and prompt version of a Tutor Verdict, e.g. "codex/v1"
 	Justification string            `json:"justification,omitempty"`
 	Independence  string            `json:"independence,omitempty"`
 	Transcript    []Message         `json:"transcript,omitempty"`

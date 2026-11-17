@@ -13,7 +13,7 @@ internal/check/      Standard checks + Bespoke tests runner (go test -json → r
 internal/workspace/  creating and deleting ./workspace/<id>/, copying into a temp directory for checks
 internal/attempts/   append-only JSONL Attempt log, replay
 internal/schedule/   Boxes, due Reviews, exercise rotation, curriculum order
-internal/tutor/      backend interface, codex + claude adapters, prompts, Verdict schema
+internal/tutor/      prompts, context assembly, Verdict schema and gates; backend/: codex + claude adapters
 internal/shell/      session shell, /commands, splash screen
 internal/selftest/   content and Tutor self-tests
 exercises/           embed.go (package exercises); content in testdata/ (curriculum.toml + one dir per exercise)
@@ -21,7 +21,7 @@ exercises/           embed.go (package exercises); content in testdata/ (curricu
 
 ## Phases
 
-Status: phases 0–4 done, Concepts 1–2 written (M2); next is phase 5.
+Status: phases 0–5 done, Concepts 1–2 written (M3); next is phase 6.
 
 ### 0. Skeleton
 Go module, `cmd/conq` that prints the splash screen, a `Makefile` (`build`, `test`, `selftest`), a `.gitignore` for `workspace/`.

@@ -15,6 +15,7 @@ import (
 	"github.com/crstead/conquerrency/internal/check"
 	"github.com/crstead/conquerrency/internal/exercise"
 	"github.com/crstead/conquerrency/internal/schedule"
+	"github.com/crstead/conquerrency/internal/tutor"
 	"github.com/crstead/conquerrency/internal/workspace"
 )
 
@@ -28,6 +29,7 @@ type Session struct {
 	root       string         // workspace root, e.g. ./workspace
 	checks     check.Settings // configured defaults
 	now        func() time.Time
+	tutor      *tutor.Tutor // nil: self-grading
 
 	active  *active
 	grading *grading // non-nil while waiting for a self-graded Verdict
@@ -38,6 +40,7 @@ type active struct {
 	dir       string
 	st        workspace.State
 	lastCheck *check.Outcome
+	lastRun   string // output of the latest /run, for the Tutor
 }
 
 type grading struct {
@@ -53,6 +56,7 @@ type Options struct {
 	WorkspaceRoot string
 	Checks        check.Settings
 	Now           func() time.Time // defaults to time.Now
+	Tutor         *tutor.Tutor     // nil: no Tutor, so Verdicts are self-graded
 }
 
 // NewSession creates a session, resuming an Attempt left in progress in
@@ -66,6 +70,7 @@ func NewSession(o Options) (*Session, error) {
 		root:       o.WorkspaceRoot,
 		checks:     o.Checks.WithDefaults(),
 		now:        o.Now,
+		tutor:      o.Tutor,
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -86,6 +91,11 @@ func NewSession(o Options) (*Session, error) {
 
 // Resumed describes the Attempt resumed at startup, if any.
 func (s *Session) Resumed(out io.Writer) {
+	if s.tutor != nil {
+		fmt.Fprintf(out, "Tutor: %s.\n", s.tutor.Name())
+	} else {
+		fmt.Fprintln(out, "No Tutor configured: Verdicts are self-graded. `conq config` shows how to set one.")
+	}
 	if s.active == nil {
 		fmt.Fprintln(out, "Type /next to start, /help for commands.")
 		return
@@ -117,7 +127,7 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 		return false
 	}
 	if !strings.HasPrefix(line, "/") {
-		s.chat(line, out)
+		s.chat(ctx, line, out)
 		return false
 	}
 	cmd, arg, _ := strings.Cut(line, " ")
@@ -134,7 +144,7 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 	case "/verdict":
 		s.verdict(ctx, out)
 	case "/skip":
-		s.end(attempts.Skip, "", nil, out)
+		s.end(attempts.Skip, ending{}, nil, out)
 	case "/giveup":
 		s.giveUp(out)
 	case "/flag":
@@ -318,16 +328,62 @@ func (s *Session) describe(out io.Writer) {
 	}
 }
 
-func (s *Session) chat(text string, out io.Writer) {
+func (s *Session) chat(ctx context.Context, text string, out io.Writer) {
 	if !s.requireActive(out) {
 		return
 	}
-	s.active.st.Transcript = append(s.active.st.Transcript, attempts.Message{Role: "learner", Text: text, At: s.now()})
-	if err := workspace.Save(s.active.dir, s.active.st); err != nil {
+	a := s.active
+	in := s.tutorInput()
+	a.st.Transcript = append(a.st.Transcript, attempts.Message{Role: "learner", Text: text, At: s.now()})
+	if err := workspace.Save(a.dir, a.st); err != nil {
 		fmt.Fprintln(out, "Can't save the chat:", err)
 		return
 	}
-	fmt.Fprintln(out, "(No Tutor yet: your message is kept with the Attempt and counts as stated reasoning. /verdict when ready.)")
+	if s.tutor == nil {
+		fmt.Fprintln(out, "(No Tutor: your message is kept with the Attempt and counts as stated reasoning. /verdict when ready.)")
+		return
+	}
+	reply, err := s.tutor.Say(ctx, &a.st.Tutor, in, text)
+	if err != nil {
+		fmt.Fprintln(out, "The Tutor couldn't reply:", err)
+		fmt.Fprintln(out, "Your message is kept and counts as stated reasoning.")
+		return
+	}
+	a.st.Transcript = append(a.st.Transcript, attempts.Message{Role: "tutor", Text: reply, At: s.now()})
+	if err := workspace.Save(a.dir, a.st); err != nil {
+		fmt.Fprintln(out, "Can't save the chat:", err)
+	}
+	fmt.Fprintln(out, tutorStyle(reply))
+}
+
+// tutorStyle marks Tutor replies so they stand apart from command output.
+func tutorStyle(reply string) string {
+	return "tutor: " + strings.ReplaceAll(reply, "\n", "\n       ")
+}
+
+// tutorInput is the state of the active Attempt for the Tutor.
+func (s *Session) tutorInput() tutor.Input {
+	a := s.active
+	k, _ := s.catalog.Concept(a.ex.Concept)
+	code, _ := workspace.Code(a.dir)
+	in := tutor.Input{Exercise: a.ex, ConceptTitle: k.Title, Code: code, Run: a.lastRun, Transcript: a.st.Transcript}
+	if o := a.lastCheck; o != nil {
+		in.Check = checkText(o)
+	}
+	return in
+}
+
+// checkText is an Outcome as text: the summary, and the relevant output on
+// failure.
+func checkText(o *check.Outcome) string {
+	if o.Passed {
+		return "✓ " + o.Summary()
+	}
+	text := o.Output
+	if o.CompileError != "" {
+		text = o.CompileError
+	}
+	return "✗ " + o.Summary() + "\n" + indent(trimOutput(text, 60))
 }
 
 // settings are the configured defaults with the exercise's own overrides.
@@ -379,16 +435,7 @@ func (s *Session) check(ctx context.Context, out io.Writer) {
 
 // report prints an Outcome: the summary, and the relevant output on failure.
 func report(o *check.Outcome, out io.Writer) {
-	if o.Passed {
-		fmt.Fprintln(out, "✓", o.Summary())
-		return
-	}
-	fmt.Fprintln(out, "✗", o.Summary())
-	text := o.Output
-	if o.CompileError != "" {
-		text = o.CompileError
-	}
-	fmt.Fprintln(out, indent(trimOutput(text, 60)))
+	fmt.Fprintln(out, checkText(o))
 }
 
 var tempDir = regexp.MustCompile(`/\S*/conq-(check|run)-\d+/`)
@@ -439,6 +486,9 @@ func (s *Session) run(ctx context.Context, out io.Writer) {
 		fmt.Fprintln(out, "Can't read the workspace:", err)
 		return
 	}
+	var captured strings.Builder
+	defer func() { s.active.lastRun = trimOutput(captured.String(), 80) }()
+	out = io.MultiWriter(out, &captured)
 	if s.active.ex.Kind == exercise.Analysis {
 		if !s.hasReasoning() {
 			fmt.Fprintln(out, "Give your answer in the chat first; /run is for seeing the behaviour afterwards.")
@@ -489,11 +539,32 @@ func (s *Session) verdict(ctx context.Context, out io.Writer) {
 			fmt.Fprintln(out, "The checks don't pass, so the best possible Verdict is partly correct.")
 		}
 	}
-	if !s.hasReasoning() {
+	reasoned := s.hasReasoning()
+	if !reasoned {
 		g.allowPass = false
 		fmt.Fprintln(out, "You haven't stated your reasoning in the chat, so the best possible Verdict is partly correct.")
 	}
-	fmt.Fprintln(out, "\nNo Tutor is available, so grade yourself against the Rubric.")
+	if s.tutor != nil {
+		gates := tutor.Gates{ChecksPass: ex.Kind != exercise.Construction || s.active.lastCheck.Passed, Reasoned: reasoned}
+		fmt.Fprintln(out, "Asking the Tutor for the Verdict…")
+		v, err := s.tutor.Verdict(ctx, &s.active.st.Tutor, s.tutorInput(), gates)
+		if err == nil {
+			s.showVerdict(v, out)
+			s.end(v.Outcome, ending{
+				justification: v.Justification, independence: v.Independence,
+				tutor: s.tutor.Name() + "/" + tutor.PromptVersion, showAnswer: true,
+			}, g.code, out)
+			return
+		}
+		if ctx.Err() != nil {
+			fmt.Fprintln(out, "Cancelled; the Attempt is still active.")
+			return
+		}
+		fmt.Fprintln(out, "The Tutor couldn't give a Verdict:", err)
+		fmt.Fprintln(out, "Grade yourself instead, or /cancel and try /verdict again.")
+	} else {
+		fmt.Fprintln(out, "\nNo Tutor is available, so grade yourself against the Rubric.")
+	}
 	if ex.Answer != "" {
 		fmt.Fprintf(out, "\nExpected answer:\n%s\n", indent(ex.Answer))
 	}
@@ -535,7 +606,7 @@ func (s *Session) grade(line string, out io.Writer) {
 		return
 	}
 	s.grading = nil
-	s.end(o, "self-graded", g.code, out)
+	s.end(o, ending{selfGraded: true, justification: "self-graded"}, g.code, out)
 }
 
 func (s *Session) giveUp(out io.Writer) {
@@ -543,12 +614,51 @@ func (s *Session) giveUp(out io.Writer) {
 		return
 	}
 	code, _ := workspace.Code(s.active.dir)
-	s.end(attempts.GiveUp, "", code, out)
+	s.end(attempts.GiveUp, ending{}, code, out)
+}
+
+// ending describes how a Verdict was reached.
+type ending struct {
+	selfGraded    bool
+	justification string
+	independence  string
+	tutor         string // backend/prompt version, for Tutor Verdicts
+	showAnswer    bool   // the expected answer wasn't shown during grading
+}
+
+// showVerdict prints a Tutor Verdict.
+func (s *Session) showVerdict(v tutor.Verdict, out io.Writer) {
+	rubric := s.active.ex.Rubric
+	fmt.Fprintf(out, "\nTutor Verdict: %s\n\n", v.Outcome)
+	mark := map[string]string{"matched": "✓", "missed": "·", "wrong": "✗"}
+	for _, p := range v.Rubric {
+		fmt.Fprintf(out, "  %s %d. %s\n", mark[p.Status], p.Point, rubric[p.Point-1])
+		if p.Note != "" {
+			fmt.Fprintf(out, "       %s: %s\n", p.Status, p.Note)
+		}
+	}
+	fmt.Fprintf(out, "\nIndependence: %s", v.Independence)
+	if v.IndependenceNote != "" {
+		fmt.Fprintf(out, " (%s)", v.IndependenceNote)
+	}
+	fmt.Fprintln(out)
+	if len(v.OutsideRubric) > 0 {
+		fmt.Fprintln(out, "Outside the Rubric (doesn't count against you):")
+		for _, x := range v.OutsideRubric {
+			fmt.Fprintf(out, "  - %s\n", x)
+		}
+	}
+	if v.Justification != "" {
+		fmt.Fprintf(out, "\n%s\n", v.Justification)
+	}
+	if len(v.Capped) > 0 {
+		fmt.Fprintf(out, "(Lowered to %s: %s.)\n", v.Outcome, strings.Join(v.Capped, "; "))
+	}
 }
 
 // end records the Attempt, shows what's appropriate and deletes the
 // workspace.
-func (s *Session) end(o attempts.Outcome, justification string, code check.Files, out io.Writer) {
+func (s *Session) end(o attempts.Outcome, how ending, code check.Files, out io.Writer) {
 	if !s.requireActive(out) {
 		return
 	}
@@ -557,8 +667,10 @@ func (s *Session) end(o attempts.Outcome, justification string, code check.Files
 		Exercise:      a.ex.ID,
 		Concept:       a.ex.Concept,
 		Outcome:       o,
-		SelfGraded:    o != attempts.Skip && o != attempts.GiveUp,
-		Justification: justification,
+		SelfGraded:    how.selfGraded,
+		Justification: how.justification,
+		Independence:  how.independence,
+		Tutor:         how.tutor,
 		Transcript:    a.st.Transcript,
 		Started:       a.st.Started,
 		Ended:         s.now(),
@@ -584,7 +696,11 @@ func (s *Session) end(o attempts.Outcome, justification string, code check.Files
 		}
 		fmt.Fprintf(out, "\n%s\n", strings.TrimSpace(a.ex.Explanation))
 	case attempts.Partly, attempts.Fail:
-		// The Rubric and Answer were just shown for grading.
+		// The Rubric was just shown for grading, and with self-grading
+		// the Answer too.
+		if how.showAnswer && a.ex.Answer != "" {
+			fmt.Fprintf(out, "\nExpected answer:\n%s\n", indent(a.ex.Answer))
+		}
 		fmt.Fprintf(out, "\n%s\n", notes(a.ex.Explanation))
 	}
 

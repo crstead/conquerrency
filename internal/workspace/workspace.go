@@ -13,6 +13,7 @@ import (
 
 	"github.com/crstead/conquerrency/internal/attempts"
 	"github.com/crstead/conquerrency/internal/check"
+	"github.com/crstead/conquerrency/internal/tutor"
 )
 
 // stateFile holds the Attempt in progress; hidden, so it's never copied
@@ -25,6 +26,7 @@ type State struct {
 	Concept    string             `json:"concept"`
 	Started    time.Time          `json:"started"`
 	Transcript []attempts.Message `json:"transcript,omitempty"`
+	Tutor      tutor.Conversation `json:"tutor,omitzero"`
 }
 
 // Create writes the exercise files and a go.mod into root/<id>/ and saves
