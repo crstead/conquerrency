@@ -55,7 +55,9 @@ See ADR 0001.
 - Each Concept sits in a Leitner **Box**; intervals are about 1, 3, 7, 16 and 35 days (ADR 0002).
 - pass → up one Box; partly correct → stays; fail or **Give up** → Box 1. **Skip** is recorded but has no effect.
 - A **Review** picks an exercise for the due Concept that you haven't seen recently, preferring higher Difficulty in higher Boxes.
-- What comes next: due Reviews (most overdue first), then the next new Concept in a fixed curriculum order where prerequisites come first. `/practice <topic|concept>` overrides this.
+- A Concept's first graded Attempt places it in Box 1 and then applies the outcome, so a first-time pass lands in Box 2. Box 5 is the ceiling. Due dates are calendar days.
+- Rotation: the exercises used in the Concept's last ⌊n/2⌋ Attempts (Skips included) are left out; of the rest, the Difficulty closest to the Box's target wins (Box 1 → 1, Boxes 2–3 → 2, Boxes 4–5 → 3), then the least recently seen.
+- What comes next: due Reviews (most overdue first), then the next new Concept in a fixed curriculum order where prerequisites come first; there's no daily cap on new Concepts. When nothing is due and every Concept has been started, `/next` says so and shows the next due date. `/practice <topic|concept>` overrides this.
 
 ## Interface
 
