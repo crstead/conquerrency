@@ -1,0 +1,6 @@
+id = "bounded-workers"
+title = "At most N calls at once"
+kind = "construction"
+concept = "buffered-vs-unbuffered"
+difficulty = 2
+claims = ["deadlock"]

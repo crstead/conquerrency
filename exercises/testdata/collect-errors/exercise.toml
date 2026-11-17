@@ -1,0 +1,6 @@
+id = "collect-errors"
+title = "Collecting errors in a buffered channel"
+kind = "analysis"
+concept = "buffered-vs-unbuffered"
+difficulty = 3
+claims = ["deadlock"]
