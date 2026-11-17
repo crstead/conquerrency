@@ -1,0 +1,85 @@
+# Conquerrency design
+
+The agreed design for v1. Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md); key decisions are recorded in [docs/adr/](adr/).
+
+## Purpose and audience
+
+A personal, local tool for someone who already uses goroutines, channels, `sync` and `context` but wants mastery: spotting subtle bugs, understanding the memory model, and writing idiomatic concurrent code. The goal is getting patterns and failure modes into long-term memory, not practising syntax. No accounts, no hosting.
+
+## Content
+
+- Two kinds of **Exercise**:
+  - **Construction exercise**: implement, fix or refactor concurrent code.
+  - **Analysis exercise**: examine given code and predict outputs, locate races, decide whether it can deadlock or leak, or name the pattern.
+- Each exercise belongs to one **Concept**; Concepts are grouped into **Topics**. Every exercise has a **Difficulty** of 1–3.
+- Target: ≥4 exercises per Concept (2 Construction, 2 Analysis), each in a different setting. Reaching ~30–40 Concepts means ~150 exercises.
+- In scope: goroutines, channels (buffered/unbuffered, closing, nil channels), `select`, `sync.Mutex`/`RWMutex`/`WaitGroup`/`Once`/`Cond`, `sync/atomic`, `context`, `errgroup`, semaphores; pipelines, fan-out/fan-in, worker pools, rate limiting, pub/sub, graceful shutdown; data races, deadlocks, goroutine leaks, livelock/starvation, closed-channel misuse; the Go memory model. Out of scope: distributed systems, other languages.
+- The assistant writes all content and the learner never reads it in advance (ADR 0003). Wrong exercises are reported with a **Flag**.
+- First batch: 6 Concepts (~24 exercises) covering buffered vs unbuffered blocking, closing and ranging over channels, `select` with `default` and nil channels, WaitGroup fan-in with close, a goroutine leak on an abandoned send, and a data race on a shared map or counter.
+
+### Exercise format
+
+One directory per exercise under `exercises/`, embedded in the binary with `go:embed`:
+
+- `exercise.toml`: id, kind, Concept, Topic, Difficulty
+- starter code (Construction) or subject code (Analysis)
+- hidden **Bespoke tests** (Construction)
+- **Reference solution**
+- `explanation.md`, including the **Rubric**: the exact expected answer plus 2–4 numbered key points
+
+`conq selftest` verifies every exercise: Reference solutions pass, starters fail, and claimed races, leaks and deadlocks really happen.
+
+## Checking
+
+- **Construction**: your code must pass the **Standard checks** (`-race`, repeated runs with `-count=N`, a goroutine-leak check, a deadlock timeout) plus the exercise's Bespoke tests. Tests that depend on timing use `testing/synctest`. Passing is a hard gate for a pass Verdict.
+- **Analysis**: you give your answer in your own words in the **Tutor chat**. At Verdict time the Tutor matches it against the Rubric item by item (matched, missed or wrong). Nothing outside the Rubric can count against you; it's recorded as "outside the Rubric" for review. After answering, `/run` lets you see the behaviour for real.
+
+## Tutor
+
+- Each **Attempt** has one **Tutor chat**, with the exercise already in context. You may ask anything.
+- Backend: `codex exec` (multi-turn via `codex exec resume`) or `claude -p`, chosen in config. It runs in a read-only sandbox in an empty temp directory; all context goes in the prompt: exercise statement, code, Rubric and explanation, Reference solution, your current workspace code (re-read every message) and the latest check results. The model defaults to the CLI's own config.
+- The Tutor answers Go semantics truthfully but doesn't solve the exercise; it points you towards the relevant Concept. If you explicitly demand the answer it gives it, and that means a fail on **Independence**.
+- You request the **Verdict** with `/verdict`. The Tutor returns schema-validated JSON:
+  - **pass**: correct and mostly your own reasoning
+  - **partly correct**: correct but with significant help, or gaps in your reasoning
+  - **fail**: wrong, or the Tutor did most of the work
+  
+  Independence counts against you only at Verdict time, with an explanation. A Verdict requires that you stated your reasoning in the chat; without that, the best possible result is partly correct.
+- Verdict prompts are versioned in the repo. `conq selftest --tutor` replays scripted chats (strong and independent, leaned on the Tutor, confidently wrong, demanded the answer) and checks the Verdicts. It runs on demand only.
+- If neither CLI is available, you grade yourself, and the Attempt is marked as self-graded.
+
+See ADR 0001.
+
+## Learning loop
+
+- Each Concept sits in a Leitner **Box**; intervals are about 1, 3, 7, 16 and 35 days (ADR 0002).
+- pass → up one Box; partly correct → stays; fail or **Give up** → Box 1. **Skip** is recorded but has no effect.
+- A **Review** picks an exercise for the due Concept that you haven't seen recently, preferring higher Difficulty in higher Boxes.
+- What comes next: due Reviews (most overdue first), then the next new Concept in a fixed curriculum order where prerequisites come first. `/practice <topic|concept>` overrides this.
+
+## Interface
+
+`conq` is a line-based session shell, kept in a terminal pane beside your editor (ADR 0004). The ASCII logo is its splash screen. Plain text goes to the Tutor; commands:
+
+| Command | Effect |
+|---|---|
+| `/next` | start the next exercise (refused while one is active) |
+| `/practice <topic\|concept>` | start an exercise from a specific Topic or Concept |
+| `/check` | run the Standard checks and Bespoke tests (Construction) |
+| `/run` | run the code to see its behaviour |
+| `/verdict` | end the Attempt and get the Verdict |
+| `/skip` | abandon without penalty |
+| `/giveup` | show the Reference solution; counts as a fail |
+| `/flag <note>` | report the exercise as possibly wrong |
+| `/stats` | Concepts by Box, upcoming Reviews, weakest Concepts |
+
+- One active exercise at a time, written to `./workspace/<exercise-id>/`, which is a Go module. Construction exercises get starter code plus visible example tests; `/check` copies your code into a temp directory together with the hidden Bespoke tests. Analysis exercises get the subject code as a `.go` file for reading in your editor.
+- When an Attempt ends, its workspace directory is deleted.
+
+## Storage
+
+An append-only JSONL Attempt log in `~/.local/share/conquerrency/`. Each Attempt records the exercise, Concept, Verdict and justification, whether it was self-graded, the full Tutor chat transcript and, for Construction exercises, your final code. Box state is derived by replaying the log.
+
+## Implementation
+
+Go 1.26, as a single binary with the exercises embedded.

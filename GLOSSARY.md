@@ -34,10 +34,25 @@ _Avoid_: Submission, try, run
 The carefully written, verified answer to an exercise, shown with explanatory notes only after you pass or give up.
 _Avoid_: Answer key, model solution
 
-
 **Rubric**:
 The written ground truth for an exercise (the expected answer plus the key points a correct explanation contains) that the Tutor judges against.
 _Avoid_: Answer key, grading criteria
+
+**Difficulty**:
+A 1–3 rating on each exercise; reviews of a well-learned concept favour harder exercises.
+_Avoid_: Level, tier
+
+**Standard checks**:
+The checks every Construction exercise must survive: race detection, many repeated runs, goroutine-leak detection, and a deadlock timeout.
+_Avoid_: Default tests, harness
+
+**Bespoke test**:
+A hidden test written for one exercise that checks its specific criteria (e.g. "at most 3 in flight").
+_Avoid_: Custom test, hidden test
+
+**Flag**:
+A note you attach to an exercise you believe is wrong, for later correction.
+_Avoid_: Report, bug, issue
 
 ### Tutoring
 
@@ -56,3 +71,21 @@ _Avoid_: Grade, score, result
 **Independence**:
 How much of the reasoning in an Attempt was yours rather than the Tutor's; part of every Verdict.
 _Avoid_: Effort, autonomy, help level
+
+### Scheduling
+
+**Box**:
+The level a concept sits at in the review schedule; higher boxes mean longer gaps until the next review.
+_Avoid_: Level, stage, bucket
+
+**Review**:
+Practising a concept again when it falls due, using an exercise you haven't seen recently.
+_Avoid_: Repetition, revision
+
+**Skip**:
+Abandoning the active exercise without penalty; recorded but not counted as a fail.
+_Avoid_: Abandon, pass (in the card-game sense)
+
+**Give up**:
+Ending the active exercise by revealing the Reference solution; counts as a fail.
+_Avoid_: Forfeit, reveal
