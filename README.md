@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.png" alt="conquerrency: a knight gopher with sword and fan-in shield" width="320">
+</p>
+
 ```
   ____   ___   _   _   ___   _   _  _____  ____   ____   _____  _   _   ____ __   __
  / ___| / _ \ | \ | | / _ \ | | | || ____||  _ \ |  _ \ | ____|| \ | | / ___|\ \ / /
