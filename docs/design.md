@@ -24,7 +24,7 @@ One directory per exercise under `exercises/testdata/` (a directory the go tool 
 - `exercise.toml`: id, title, kind, Concept, Difficulty, the problems the starter or subject code really has (`claims`: race, leak, deadlock), and optional `[check]` overrides (cpu, count, timeout)
 - `prompt.md`: the statement shown to the learner
 - Construction: `starter/` (copied to the workspace, including visible example tests), `tests/` (hidden **Bespoke tests**), `solution/` (the **Reference solution**, overlaid on the starter) and optional `wrong/<name>/` (tempting wrong fixes the hidden tests must reject)
-- Analysis: `subject/` (copied to the workspace) and `probe/` (hidden tests that demonstrate the claims; required when there are claims)
+- Analysis: `subject/` (copied to the workspace) and `probe/` (hidden tests that demonstrate the claims; required when there are claims); optionally `output` in `exercise.toml`, the exact output of running the subject, which selftest checks
 - `explanation.md`: notes, the **Rubric** under `## Rubric` (2–4 numbered key points) and, for Analysis exercises, the exact expected answer under `## Answer`
 
 `conq selftest` verifies every exercise: Reference solutions pass, starters and wrong fixes fail, and claimed races, leaks and deadlocks really happen. A buggy starter must fail reliably at the exercise's repetition settings, so the repetition count is measured, not guessed.
@@ -75,7 +75,11 @@ See ADR 0001.
 | `/flag <note>` | report the exercise as possibly wrong |
 | `/stats` | Concepts by Box, upcoming Reviews, weakest Concepts |
 | `/edit` | write a long message in `$EDITOR` |
+| `/show` | show the active exercise again |
+| `/quit` | leave; an active Attempt resumes next time |
 
+- `/run` for Analysis runs the program twice: first without `-race`, because the race detector stops the runtime from reporting deadlocks, then with `-race` if the first run finished. It's only available once you've answered in the chat. For Construction it runs your visible tests once.
+- Self-grading (no Tutor): `/verdict` shows the Rubric (and for Analysis the expected answer) and you choose. A pass needs the checks to pass (Construction) and your reasoning stated in the chat, as with the Tutor.
 - Input: Enter sends, Shift+Enter inserts a new line (Alt+Enter on terminals without the kitty keyboard protocol), `/edit` opens `$EDITOR` for long messages. The input box runs inline; the shell never takes over the full screen.
 - Settings live in `~/.config/conquerrency/config.toml`: Tutor backend, model override, default check repetition and timeout.
 - One active exercise at a time, written to `./workspace/<exercise-id>/`, which is a Go module. Construction exercises get starter code plus visible example tests; `/check` copies your code into a temp directory together with the hidden Bespoke tests. Analysis exercises get the subject code as a `.go` file for reading in your editor.

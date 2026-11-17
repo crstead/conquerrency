@@ -1,0 +1,260 @@
+package shell
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"strings"
+	"sync"
+
+	"charm.land/bubbles/v2/textarea"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+)
+
+// Run runs the session shell. On a terminal it uses an inline Bubble Tea
+// input box (Enter sends, Shift+Enter or Alt+Enter inserts a new line);
+// otherwise it reads plain lines from in, which is handy for scripting.
+func Run(ctx context.Context, s *Session, in io.Reader, out io.Writer, interactive bool) error {
+	PrintSplash(out)
+	fmt.Fprintln(out)
+	s.Resumed(out)
+	if !interactive {
+		sc := bufio.NewScanner(in)
+		for {
+			fmt.Fprint(out, s.Prompt())
+			if !sc.Scan() {
+				fmt.Fprintln(out)
+				return sc.Err()
+			}
+			if s.Handle(ctx, sc.Text(), out) {
+				return nil
+			}
+		}
+	}
+
+	m := newModel(ctx, s)
+	p := tea.NewProgram(m, tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out))
+	m.prog.Store(p)
+	_, err := p.Run()
+	if err == tea.ErrProgramKilled && ctx.Err() != nil {
+		return nil
+	}
+	return err
+}
+
+// progRef lets commands running in goroutines print through the program.
+type progRef struct {
+	mu sync.Mutex
+	p  *tea.Program
+}
+
+func (r *progRef) Store(p *tea.Program) { r.mu.Lock(); r.p = p; r.mu.Unlock() }
+func (r *progRef) Load() *tea.Program   { r.mu.Lock(); defer r.mu.Unlock(); return r.p }
+
+// lineWriter prints each complete line above the input box as it arrives,
+// so long-running output (like /run) streams.
+type lineWriter struct {
+	prog *progRef
+	buf  bytes.Buffer
+}
+
+func (w *lineWriter) Write(b []byte) (int, error) {
+	w.buf.Write(b)
+	for {
+		i := bytes.IndexByte(w.buf.Bytes(), '\n')
+		if i < 0 {
+			return len(b), nil
+		}
+		line := string(w.buf.Next(i + 1))
+		w.prog.Load().Println(strings.TrimSuffix(line, "\n"))
+	}
+}
+
+func (w *lineWriter) Flush() {
+	if w.buf.Len() > 0 {
+		w.prog.Load().Println(w.buf.String())
+		w.buf.Reset()
+	}
+}
+
+type model struct {
+	ctx    context.Context
+	s      *Session
+	prog   *progRef
+	input  textarea.Model
+	busy   bool
+	cancel context.CancelFunc // cancels the running command
+	width  int
+}
+
+type doneMsg struct{ quit bool }
+
+type editorMsg struct {
+	text string
+	err  error
+}
+
+var (
+	promptStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("6")).Bold(true)
+	echoStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
+	busyStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
+)
+
+func newModel(ctx context.Context, s *Session) *model {
+	ta := textarea.New()
+	ta.ShowLineNumbers = false
+	ta.DynamicHeight = true
+	ta.MinHeight = 1
+	ta.MaxHeight = 12
+	ta.CharLimit = 0
+	ta.Placeholder = "message, or /help"
+	ta.KeyMap.InsertNewline.SetKeys("shift+enter", "alt+enter", "ctrl+j")
+	styles := textarea.DefaultDarkStyles()
+	styles.Focused.CursorLine = lipgloss.NewStyle()
+	ta.SetStyles(styles)
+	ta.Focus()
+	m := &model{ctx: ctx, s: s, prog: &progRef{}, input: ta, width: 80}
+	m.setPrompt()
+	return m
+}
+
+func (m *model) setPrompt() {
+	label := m.s.Prompt()
+	w := len([]rune(label))
+	m.input.SetPromptFunc(w, func(info textarea.PromptInfo) string {
+		if info.LineNumber == 0 {
+			return promptStyle.Render(label)
+		}
+		return strings.Repeat(" ", w)
+	})
+	m.input.SetWidth(m.width)
+}
+
+func (m *model) Init() tea.Cmd { return textarea.Blink }
+
+func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width = msg.Width
+		m.input.SetWidth(msg.Width)
+		return m, nil
+
+	case doneMsg:
+		m.busy, m.cancel = false, nil
+		if msg.quit {
+			return m, tea.Quit
+		}
+		m.setPrompt()
+		return m, m.input.Focus()
+
+	case editorMsg:
+		if msg.err != nil {
+			return m, tea.Println("/edit: ", msg.err)
+		}
+		m.input.SetValue(strings.TrimRight(msg.text, "\n"))
+		return m, nil
+
+	case tea.KeyPressMsg:
+		switch msg.String() {
+		case "ctrl+c":
+			if m.busy && m.cancel != nil {
+				m.cancel()
+				return m, nil
+			}
+			if m.input.Value() != "" {
+				m.input.Reset()
+				return m, nil
+			}
+			return m, m.quit()
+		case "ctrl+d":
+			if !m.busy && m.input.Value() == "" {
+				return m, m.quit()
+			}
+		case "enter":
+			if m.busy {
+				return m, nil
+			}
+			return m, m.submit()
+		}
+		if m.busy {
+			return m, nil
+		}
+	}
+	var cmd tea.Cmd
+	m.input, cmd = m.input.Update(msg)
+	return m, cmd
+}
+
+func (m *model) quit() tea.Cmd {
+	m.busy = true
+	return m.exec("/quit")
+}
+
+func (m *model) submit() tea.Cmd {
+	text := m.input.Value()
+	m.input.Reset()
+	if strings.TrimSpace(text) == "" {
+		return nil
+	}
+	echo := tea.Println(echoStyle.Render(m.s.Prompt() + strings.ReplaceAll(text, "\n", "\n"+strings.Repeat(" ", len([]rune(m.s.Prompt()))))))
+	if strings.TrimSpace(text) == "/edit" {
+		return tea.Sequence(echo, m.editor())
+	}
+	m.busy = true
+	m.input.Blur()
+	return tea.Sequence(echo, m.exec(text))
+}
+
+// exec runs one line through the session in the background, streaming its
+// output above the input box.
+func (m *model) exec(line string) tea.Cmd {
+	ctx, cancel := context.WithCancel(m.ctx)
+	m.cancel = cancel
+	return func() tea.Msg {
+		defer cancel()
+		w := &lineWriter{prog: m.prog}
+		quit := m.s.Handle(ctx, line, w)
+		w.Flush()
+		return doneMsg{quit: quit}
+	}
+}
+
+// editor opens $EDITOR (or vi) on a temporary file and puts the result in
+// the input box, ready to send.
+func (m *model) editor() tea.Cmd {
+	f, err := os.CreateTemp("", "conq-message-*.md")
+	if err != nil {
+		return func() tea.Msg { return editorMsg{err: err} }
+	}
+	f.WriteString(m.input.Value())
+	f.Close()
+	editor := os.Getenv("VISUAL")
+	if editor == "" {
+		editor = os.Getenv("EDITOR")
+	}
+	if editor == "" {
+		editor = "vi"
+	}
+	fields := strings.Fields(editor)
+	cmd := exec.Command(fields[0], append(fields[1:], f.Name())...)
+	return tea.ExecProcess(cmd, func(err error) tea.Msg {
+		defer os.Remove(f.Name())
+		if err != nil {
+			return editorMsg{err: err}
+		}
+		data, err := os.ReadFile(f.Name())
+		return editorMsg{text: string(data), err: err}
+	})
+}
+
+func (m *model) View() tea.View {
+	if m.busy {
+		return tea.NewView(busyStyle.Render("  working… (ctrl+c cancels)"))
+	}
+	return tea.NewView(m.input.View())
+}

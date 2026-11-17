@@ -47,6 +47,7 @@ type Meta struct {
 	Concept    string   `toml:"concept"`
 	Difficulty int      `toml:"difficulty"`
 	Claims     []string `toml:"claims"` // problems the starter/subject really has: race, leak, deadlock
+	Output     string   `toml:"output"` // Analysis, optional: exact output of running the subject
 	Check      struct {
 		CPU     string `toml:"cpu"`
 		Count   int    `toml:"count"`
@@ -309,6 +310,9 @@ func loadOne(fsys fs.FS, dir string, c *Catalog) (*Exercise, error) {
 	}
 	e.Subject = files("subject", !construction)
 	e.Probe = files("probe", !construction && len(e.Claims) > 0)
+	if construction && e.Output != "" {
+		fail("output is only for analysis exercises")
+	}
 	if !construction && e.Answer == "" {
 		fail("explanation.md: Analysis exercises need an \"## Answer\" section")
 	}

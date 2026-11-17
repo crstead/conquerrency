@@ -75,6 +75,7 @@ type Reason string
 const (
 	DueReview  Reason = "review"
 	NewConcept Reason = "new concept"
+	Practice   Reason = "practice" // chosen by the learner, not yet due
 )
 
 // Pick is the exercise to practise next.
@@ -109,6 +110,26 @@ func Next(cur Curriculum, history []attempts.Attempt, now time.Time) (p Pick, ok
 		}
 	}
 	return Pick{}, false
+}
+
+// NextIn is Next restricted to the given Concepts, for /practice. When
+// none of them is due or new, it picks the soonest due anyway.
+func NextIn(cur Curriculum, history []attempts.Attempt, now time.Time, concepts []string) (Pick, bool) {
+	var sub Curriculum
+	for _, c := range cur {
+		if slices.Contains(concepts, c.ID) && len(c.Exercises) > 0 {
+			sub = append(sub, c)
+		}
+	}
+	if p, ok := Next(sub, history, now); ok {
+		return p, true
+	}
+	up := Upcoming(sub, history, now.Location())
+	if len(up) == 0 {
+		return Pick{}, false
+	}
+	i := slices.IndexFunc(sub, func(c ConceptExercises) bool { return c.ID == up[0].Concept })
+	return Pick{Exercise: choose(sub[i], up[0].Box, history), Concept: up[0].Concept, Reason: Practice}, true
 }
 
 // targetDifficulty is the preferred Difficulty for a Concept in box.

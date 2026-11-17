@@ -4,6 +4,7 @@
 package selftest
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"maps"
@@ -29,8 +30,12 @@ type Result struct {
 // OK reports whether the exercise verified cleanly.
 func (r Result) OK() bool { return len(r.Problems) == 0 }
 
-// runner is check.Run, replaceable in tests.
-var runner = check.Run
+// runner and programRunner are check.Run and check.RunProgram,
+// replaceable in tests.
+var (
+	runner        = check.Run
+	programRunner = check.RunProgram
+)
 
 // Exercise verifies one exercise with the given number of runs.
 func Exercise(ctx context.Context, e *exercise.Exercise, runs int) Result {
@@ -81,6 +86,13 @@ func Exercise(ctx context.Context, e *exercise.Exercise, runs int) Result {
 			expect("subject", check.Merge(e.Subject, e.Probe), len(e.Claims) == 0, e.Claims)
 		} else if err := check.Build(ctx, e.Subject); err != nil {
 			problem("subject doesn't build: %v", err)
+		}
+		if e.Output != "" {
+			var buf bytes.Buffer
+			err := programRunner(ctx, e.Subject, false, e.Settings.Timeout, &buf)
+			if err != nil || buf.String() != e.Output {
+				problem("subject output = %q (err %v), want %q", buf.String(), err, e.Output)
+			}
 		}
 	}
 	r.Duration = time.Since(start)

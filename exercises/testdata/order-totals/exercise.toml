@@ -4,3 +4,4 @@ kind = "analysis"
 concept = "close-and-range"
 difficulty = 3
 claims = ["leak"]
+output = "7 3\n"

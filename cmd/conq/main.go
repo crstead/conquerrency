@@ -12,13 +12,16 @@ import (
 	"time"
 
 	"github.com/crstead/conquerrency/exercises"
+	"github.com/crstead/conquerrency/internal/attempts"
+	"github.com/crstead/conquerrency/internal/config"
 	"github.com/crstead/conquerrency/internal/exercise"
 	"github.com/crstead/conquerrency/internal/selftest"
 	"github.com/crstead/conquerrency/internal/shell"
 )
 
 const usage = `usage:
-  conq                          start a practice session
+  conq                          start a practice session (workspace in ./workspace)
+  conq config                   show the config and data file locations
   conq selftest [-runs N] [-j N] [id...]
                                 verify exercises (all by default)
 `
@@ -27,11 +30,16 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	if len(os.Args) < 2 {
-		shell.PrintSplash(os.Stdout)
+		if err := runShell(ctx); err != nil {
+			fmt.Fprintln(os.Stderr, "conq:", err)
+			os.Exit(1)
+		}
 		return
 	}
 	var err error
 	switch os.Args[1] {
+	case "config":
+		err = showConfig()
 	case "selftest":
 		err = runSelftest(ctx, os.Args[2:])
 	case "help", "-h", "--help":
@@ -44,6 +52,70 @@ func main() {
 		fmt.Fprintln(os.Stderr, "conq:", err)
 		os.Exit(1)
 	}
+}
+
+func runShell(ctx context.Context) error {
+	cat, err := exercise.Load(exercises.FS)
+	if err != nil {
+		return fmt.Errorf("loading exercises:\n%w", err)
+	}
+	cfgPath, err := config.DefaultPath()
+	if err != nil {
+		return err
+	}
+	cfg, err := config.Load(cfgPath)
+	if err != nil {
+		return err
+	}
+	checks, err := cfg.CheckDefaults()
+	if err != nil {
+		return err
+	}
+	logPath, err := attempts.DefaultPath()
+	if err != nil {
+		return err
+	}
+	log, err := attempts.Open(logPath)
+	if err != nil {
+		return err
+	}
+	s, err := shell.NewSession(shell.Options{
+		Catalog:       cat,
+		Log:           log,
+		FlagsPath:     attempts.FlagsPath(logPath),
+		WorkspaceRoot: "workspace",
+		Checks:        checks,
+	})
+	if err != nil {
+		return err
+	}
+	return shell.Run(ctx, s, os.Stdin, os.Stdout, isTerminal(os.Stdin) && isTerminal(os.Stdout))
+}
+
+func isTerminal(f *os.File) bool {
+	info, err := f.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
+}
+
+func showConfig() error {
+	cfgPath, err := config.DefaultPath()
+	if err != nil {
+		return err
+	}
+	logPath, err := attempts.DefaultPath()
+	if err != nil {
+		return err
+	}
+	if _, err := config.Load(cfgPath); err != nil {
+		return err
+	}
+	exists := "not created yet; defaults apply"
+	if _, err := os.Stat(cfgPath); err == nil {
+		exists = "found"
+	}
+	fmt.Printf("config:   %s (%s)\nattempts: %s\nflags:    %s\n\nExample config:\n\n%s",
+		cfgPath, exists, logPath, attempts.FlagsPath(logPath), config.Example)
+	return nil
 }
 
 func runSelftest(ctx context.Context, args []string) error {

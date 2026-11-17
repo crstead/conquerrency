@@ -181,9 +181,11 @@ func Run(ctx context.Context, files Files, s Settings) (*Outcome, error) {
 	return o, nil
 }
 
-// RunProgram builds and runs the main package in files, streaming its
-// combined output to w. With race set, it's built with the race detector.
-// It returns the program's error (e.g. a non-zero exit), if any.
+// RunProgram builds the main package in files and runs it, streaming its
+// combined output to w. With race set, it's built with the race detector
+// (which disables the runtime's "all goroutines are asleep" detection, so a
+// deadlocked program then runs until the timeout). It returns the build or
+// program error (e.g. a non-zero exit), if any.
 func RunProgram(ctx context.Context, files Files, race bool, timeout time.Duration, w io.Writer) error {
 	dir, err := os.MkdirTemp("", "conq-run-")
 	if err != nil {
@@ -193,19 +195,28 @@ func RunProgram(ctx context.Context, files Files, race bool, timeout time.Durati
 	if err := writeModule(dir, files); err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	args := []string{"run"}
+	bin := filepath.Join(dir, "program")
+	args := []string{"build", "-o", bin}
 	if race {
 		args = append(args, "-race")
 	}
-	cmd := exec.CommandContext(ctx, "go", append(args, ".")...)
+	build := exec.CommandContext(ctx, "go", append(args, ".")...)
+	build.Dir = dir
+	build.Env = goEnv()
+	if out, err := build.CombinedOutput(); err != nil {
+		w.Write(out)
+		return fmt.Errorf("build failed: %w", err)
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin)
 	cmd.Dir = dir
-	cmd.Env = goEnv()
 	cmd.Stdout, cmd.Stderr = w, w
+	cmd.WaitDelay = time.Second
 	err = cmd.Run()
 	if ctx.Err() == context.DeadlineExceeded {
-		return fmt.Errorf("stopped after %s", timeout)
+		return fmt.Errorf("stopped after %s (still running: blocked or slow)", timeout)
 	}
 	return err
 }

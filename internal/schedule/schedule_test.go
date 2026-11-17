@@ -192,3 +192,26 @@ func TestUpcomingListsStartedConceptsBySoonestDue(t *testing.T) {
 		t.Fatalf("got  %+v\nwant %+v", got, want)
 	}
 }
+
+func TestPracticeWithinSubset(t *testing.T) {
+	history := []attempts.Attempt{
+		at(0, "c1", "c1-b", pass), // Box 2, due day 3
+		at(0, "c2", "c2-a", fail), // Box 1, due day 1
+	}
+	// Restricted to c1 before it's due: still practise it, as a Review
+	// that isn't due yet, at its Box's target Difficulty.
+	got, ok := NextIn(cur, history, on(1), []string{"c1"})
+	if !ok || got.Concept != "c1" || got.Reason != Practice || got.Exercise != "c1-a" {
+		t.Fatalf("got %+v, want early practice of c1 with c1-a", got)
+	}
+	// Restricted to both: the due one wins.
+	got, _ = NextIn(cur, history, on(1), []string{"c1", "c2"})
+	if got.Concept != "c2" || got.Reason != DueReview {
+		t.Fatalf("got %+v, want due review of c2", got)
+	}
+	// A not-yet-started Concept in the subset is offered as new.
+	got, _ = NextIn(cur, []attempts.Attempt{at(0, "c1", "c1-b", pass)}, on(1), []string{"c1", "c2"})
+	if got.Concept != "c2" || got.Reason != NewConcept {
+		t.Fatalf("got %+v, want c2 as new", got)
+	}
+}
