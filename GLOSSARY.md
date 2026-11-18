@@ -23,7 +23,7 @@ A short drill, identical every time, in which you write one fundamental concurre
 _Avoid_: Drill, gym, warm-up exercise
 
 **Clean run**:
-A Kata done within its target time with the checks passing first time.
+A Kata done with the checks passing first time. Katas aren't timed.
 _Avoid_: Perfect run, good run
 
 **Fluent**:
