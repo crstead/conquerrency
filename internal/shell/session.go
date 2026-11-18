@@ -105,6 +105,9 @@ func (s *Session) Resumed(out io.Writer) {
 		fmt.Fprintln(out, "No Tutor configured: Verdicts are self-graded. `conq config` shows how to set one.")
 	}
 	if s.active == nil {
+		if o := s.overview(); o != "" {
+			fmt.Fprintln(out, s.text.muted(o))
+		}
 		fmt.Fprintln(out, "Type /next to start, /help for commands.")
 		return
 	}
@@ -319,7 +322,13 @@ func (s *Session) describe(note string, out io.Writer) {
 	if note != "" {
 		first = note + " · " + first
 	}
-	meta := []string{first, "Concept: " + k.Title}
+	concept := "Concept: " + k.Title + " · new"
+	if h, err := s.log.All(); err == nil {
+		if st, ok := schedule.Strengths(h)[ex.Concept]; ok {
+			concept = "Concept: " + k.Title + " · Strength " + strength(st.Strength)
+		}
+	}
+	meta := []string{first, concept}
 	fmt.Fprintln(out, s.text.card(ex.Title, meta))
 	fmt.Fprintln(out)
 	fmt.Fprintln(out, s.text.md(ex.Prompt+"\n\n## How to finish\n"+s.howToFinish(), 0))
@@ -762,6 +771,9 @@ func (s *Session) end(o attempts.Outcome, how ending, code check.Files, out io.W
 	} else if o == attempts.Skip {
 		fmt.Fprintln(out, "Skipped; no effect on your schedule.")
 	}
+	if ov := s.overview(); ov != "" {
+		fmt.Fprintln(out, s.text.muted(ov))
+	}
 	fmt.Fprintln(out, "/next for the next exercise.")
 }
 
@@ -879,98 +891,40 @@ func (s *Session) when(due time.Time) string {
 	}
 }
 
-// Tone is how a part of the status bar is shown.
-type Tone int
-
-const (
-	Plain Tone = iota
-	Strong
-	Good
-	Bad
-)
-
-// StatusPart is one segment of the status bar.
-type StatusPart struct {
-	Text string
-	Tone Tone
-}
-
-// Status is a one-line summary of where things stand, for the status bar:
-// the active exercise, its Concept's Strength and the latest check, or
-// else what's due. Don't call it while a command is running.
-func (s *Session) Status() string {
-	var texts []string
-	for _, p := range s.StatusParts() {
-		texts = append(texts, p.Text)
-	}
-	return strings.Join(texts, " · ")
-}
-
-// StatusParts is Status in segments, each with a Tone.
-func (s *Session) StatusParts() []StatusPart {
+// overview is a one-line summary of what's due, for when no exercise is
+// active: Reviews due or the next one, and Concepts not started yet.
+func (s *Session) overview() string {
 	h, err := s.log.All()
 	if err != nil {
-		h = nil
+		return ""
 	}
 	now := s.now()
-	strengths := schedule.Strengths(h)
 	due := 0
 	var next time.Time
 	for _, d := range schedule.Upcoming(s.curriculum, h, now.Location()) {
-		if s.active != nil && d.Concept == s.active.ex.Concept {
-			continue
-		}
 		if !now.Before(d.At) {
 			due++
 		} else if next.IsZero() {
 			next = d.At
 		}
 	}
-	var reviews *StatusPart
-	switch due {
-	case 0:
-	case 1:
-		reviews = &StatusPart{"1 Review due", Strong}
-	default:
-		reviews = &StatusPart{fmt.Sprintf("%d Reviews due", due), Strong}
+	var parts []string
+	switch {
+	case due == 1:
+		parts = append(parts, "1 Review due")
+	case due > 1:
+		parts = append(parts, fmt.Sprintf("%d Reviews due", due))
+	case !next.IsZero():
+		parts = append(parts, "next Review "+s.when(next))
 	}
-
-	var parts []StatusPart
-	if a := s.active; a != nil {
-		k, _ := s.catalog.Concept(a.ex.Concept)
-		parts = append(parts, StatusPart{a.ex.ID, Strong}, StatusPart{k.Title, Plain})
-		if st, ok := strengths[a.ex.Concept]; ok {
-			parts = append(parts, StatusPart{"Strength " + strength(st.Strength), Plain})
-		} else {
-			parts = append(parts, StatusPart{"new Concept", Plain})
-		}
-		if a.ex.Kind == exercise.Construction {
-			switch o := a.lastCheck; {
-			case o == nil:
-				parts = append(parts, StatusPart{"not checked yet", Plain})
-			case o.Passed:
-				parts = append(parts, StatusPart{"✓ checks pass", Good})
-			default:
-				parts = append(parts, StatusPart{"✗ " + o.Summary(), Bad})
-			}
-		}
-		if reviews != nil {
-			parts = append(parts, *reviews)
-		}
-		return parts
-	}
-	if reviews != nil {
-		parts = append(parts, *reviews)
-	} else if !next.IsZero() {
-		parts = append(parts, StatusPart{"next Review " + s.when(next), Plain})
-	}
-	if n := len(s.catalog.Concepts) - len(strengths); n > 0 {
-		parts = append(parts, StatusPart{fmt.Sprintf("%d of %d Concepts not started", n, len(s.catalog.Concepts)), Plain})
+	if n := len(s.catalog.Concepts) - len(schedule.Strengths(h)); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d of %d Concepts not started", n, len(s.catalog.Concepts)))
 	}
 	if len(parts) == 0 {
-		parts = append(parts, StatusPart{"all caught up", Good})
+		return "All caught up."
 	}
-	return parts
+	t := strings.Join(parts, " · ")
+	return strings.ToUpper(t[:1]) + t[1:] + "."
 }
 
 // numbered is a markdown numbered list.

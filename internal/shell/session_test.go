@@ -283,17 +283,11 @@ func TestTutorFailureFallsBackToSelfGrading(t *testing.T) {
 	}
 }
 
-func TestStatus(t *testing.T) {
+func TestOverview(t *testing.T) {
 	e := newEnv(t)
-	if got := e.s.Status(); got != "6 of 6 Concepts not started" {
-		t.Errorf("idle status = %q", got)
+	if got := e.s.overview(); got != "6 of 6 Concepts not started." {
+		t.Errorf("idle overview = %q", got)
 	}
-	e.do("/next")
-	if got := e.s.Status(); !strings.Contains(got, "enqueue-all · Buffered vs unbuffered blocking · new Concept · not checked yet") {
-		t.Errorf("active status = %q", got)
-	}
-	e.do("/giveup")
-	if got := e.s.Status(); got != "next Review tomorrow · 5 of 6 Concepts not started" {
-		t.Errorf("after give-up status = %q", got)
-	}
+	e.must("/next", "Concept: Buffered vs unbuffered blocking · new")
+	e.must("/giveup", "Next Review tomorrow · 5 of 6 Concepts not started.")
 }

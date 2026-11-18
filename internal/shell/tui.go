@@ -107,7 +107,6 @@ type model struct {
 	width  int
 
 	// Refreshed between commands, never while one runs.
-	status  []StatusPart
 	actions []Action
 
 	menu     bool // the action menu has the focus
@@ -126,11 +125,6 @@ var (
 	promptStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("6")).Bold(true)
 	echoStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
 	busyStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
-	barStyle     = lipgloss.NewStyle().Background(lipgloss.Color("237")).Foreground(lipgloss.Color("252"))
-	barStrong    = barStyle.Bold(true).Foreground(lipgloss.Color("231"))
-	barGood      = barStyle.Foreground(lipgloss.Color("114")).Bold(true)
-	barBad       = barStyle.Foreground(lipgloss.Color("210")).Bold(true)
-	barSep       = barStyle.Foreground(lipgloss.Color("244"))
 	menuStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("250"))
 	menuSelStyle = lipgloss.NewStyle().Background(lipgloss.Color("111")).Foreground(lipgloss.Color("234")).Bold(true)
 	hintStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("244"))
@@ -300,9 +294,8 @@ func (m *model) editor() tea.Cmd {
 	})
 }
 
-// refresh reloads the status bar and the actions; only between commands.
+// refresh reloads the actions; only between commands.
 func (m *model) refresh() {
-	m.status = m.s.StatusParts()
 	m.actions = m.s.Actions()
 	m.menuSel = min(m.menuSel, max(len(m.actions)-1, 0))
 }
@@ -382,32 +375,6 @@ func (m *model) complete(c command) {
 	m.slashSel = 0
 }
 
-// statusBar renders the status as a full-width bar.
-func (m *model) statusBar() string {
-	var b strings.Builder
-	b.WriteString(barStyle.Render(" "))
-	for i, p := range m.status {
-		if i > 0 {
-			b.WriteString(barSep.Render(" · "))
-		}
-		st := barStyle
-		switch p.Tone {
-		case Strong:
-			st = barStrong
-		case Good:
-			st = barGood
-		case Bad:
-			st = barBad
-		}
-		b.WriteString(st.Render(p.Text))
-	}
-	line := ansi.Truncate(b.String(), max(m.width-1, 10), "…")
-	if pad := m.width - 1 - ansi.StringWidth(line); pad > 0 {
-		line += barStyle.Render(strings.Repeat(" ", pad))
-	}
-	return line
-}
-
 // menuBar renders the actions, highlighting the selection when the menu
 // has the focus.
 func (m *model) menuBar() string {
@@ -447,11 +414,13 @@ func (m *model) slashMenu(ms []command) string {
 
 func (m *model) View() tea.View {
 	if m.busy {
-		return tea.NewView(m.statusBar() + "\n" + busyStyle.Render("  working… (ctrl+c cancels)"))
+		return tea.NewView("\n" + busyStyle.Render("  working… (ctrl+c cancels)"))
 	}
 	below := m.menuBar()
 	if ms := m.slashMatches(); len(ms) > 0 && !m.menu {
 		below = m.slashMenu(ms)
 	}
-	return tea.NewView(m.statusBar() + "\n" + m.input.View() + "\n" + below)
+	// Blank lines set the input apart from the text above and the menu
+	// below.
+	return tea.NewView("\n" + m.input.View() + "\n\n" + below)
 }
