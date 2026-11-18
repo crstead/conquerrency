@@ -62,6 +62,29 @@ See ADR 0001.
 - Rotation: the exercises used in the Concept's last ⌊n/2⌋ Attempts (Skips included) are left out; of the rest, the Difficulty closest to the Mastery's target wins (Mastery 1 → 1, 2–3 → 2, 4–5 → 3), then the least recently seen.
 - What comes next: due Reviews (most overdue first), then the next new Concept in a fixed curriculum order where prerequisites come first; there's no daily cap on new Concepts. When nothing is due and every Concept has been started, `/next` says so and shows the next due date. `/practice <topic|concept>` overrides this.
 
+## Katas
+
+Exercises combine primitives and patterns into increasingly complex problems, eventually resembling real business systems; **Katas** drill those parts until writing them is automatic, so an exercise's difficulty stays in the reasoning.
+
+- A Kata is a fixed spec plus stubs (signatures and doc comments, empty bodies), identical every time. No visible tests: the first `/check` is the real test. It's judged by the full Standard checks plus hidden Bespoke tests alone: no Tutor Verdict, no stated reasoning, no effect on Mastery. Reps aren't timed.
+- A **Rep** ends when the checks pass, on `/skip` (nothing shown, not counted) or on `/giveup` (the Canonical version is shown; the Rep isn't clean). `/run` is free. You may ask the Tutor anything, but doing so means the Rep isn't clean.
+- A **Clean rep** passes on the first `/check`. A Kata is **Fluent** after Clean reps on three different days, or at once if its very first Rep is clean (testing out).
+- The **Canonical version**, with brief notes, is shown after your first-ever pass of a Kata, on Give up, and on request with `/reference`.
+- At most 2 non-fluent Katas are in play at once, introduced in list order. Fluent Katas come back for maintenance 7, 21 and then 60 days after becoming fluent (or after their last maintenance Rep); a maintenance Rep that isn't clean returns the Kata to play.
+- A **Warm-up** is 2 Reps: one in-play Kata, and one fluent Kata due for maintenance (or a second in-play Kata if none is due). `/warmup` starts it; the shell suggests it at the start of each day's first session but never forces it, and refuses it while an Attempt is in progress.
+- Katas may be tagged with Concepts. `/next` holds back an unstarted Concept until its tagged Katas are fluent, offering those Katas instead; `/practice` overrides this.
+- `/stats` has one Kata line: fluent, in play, not started, due for maintenance.
+
+### Kata format
+
+One directory per Kata under `exercises/testdata/katas/`, listed in order in `katas.toml`: `kata.toml` (id, title, Concept tags, check overrides), `spec.md` (what to write), `starter/` (stubs only), `tests/` (hidden), `canonical/` (the Canonical version) and `notes.md`. `conq selftest` verifies each: the Canonical version passes and the starter fails.
+
+### First batch
+
+35 Katas. Primitives: start N goroutines and wait (WaitGroup); the same with `WaitGroup.Go`; parallel results into their own slice slots; ping-pong over an unbuffered channel; a generator that sends and closes, ranged over by its consumer; `v, ok` to detect a closed channel; a buffered channel as a bounded queue; closing a `done` channel to stop many goroutines; select with a timeout; non-blocking send and receive with `default`; a select loop over several inputs plus quit; a nil channel to disable a select case; a mutex-guarded counter; a mutex-guarded map; a read-mostly cache with `RWMutex`; `sync.Once` / `sync.OnceValue` lazy initialisation; an `atomic.Int64` counter; a one-at-a-time flag with `CompareAndSwap`; a blocking bounded queue with `sync.Cond`; a loop that stops on `ctx.Done()`; a slow call under `context.WithTimeout`; cancelling a parent stops its children; a ticker loop with a clean stop. Patterns: a semaphore from a buffered channel; fan-out to N workers; fan-in merging N channels; a bounded worker pool with results; parallel map in input order; an owner goroutine behind request/reply channels; errgroup where the first error cancels the rest; errgroup with `SetLimit`; a rate limiter; retry with backoff that respects `ctx`; pub/sub with unsubscribe; single-flight.
+
+Composition (pipelines with cancellation, batchers, graceful shutdown and so on) is left to exercises on later, composite Concepts.
+
 ## Interface
 
 `conq` is a line-based session shell, kept in a terminal pane beside your editor (ADR 0004). The ASCII logo is its splash screen. Plain text goes to the Tutor; commands:
@@ -90,7 +113,7 @@ See ADR 0001.
 
 ## Storage
 
-An append-only JSONL Attempt log in `~/.local/share/conquerrency/`. Each Attempt records the exercise, Concept, Verdict and justification, whether it was self-graded, the full Tutor chat transcript and, for Construction exercises, your final code. Mastery is derived by replaying the log.
+An append-only JSONL Attempt log in `~/.local/share/conquerrency/`. Kata Reps are logged alongside Attempts (Kata, date, clean or not, how it ended); Fluency is derived the same way. Each Attempt records the exercise, Concept, Verdict and justification, whether it was self-graded, the full Tutor chat transcript and, for Construction exercises, your final code. Mastery is derived by replaying the log.
 
 ## Implementation
 

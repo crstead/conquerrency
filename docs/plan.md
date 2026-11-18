@@ -75,6 +75,13 @@ Scripted chats for each exercise kind (strong/independent, leaned on the Tutor, 
 
 Each Concept is finished and passing `selftest` before the next one is started. Content can't be reviewed by you (ADR 0003), so every claim that can be checked by running code gets checked that way.
 
+### 8. Katas
+See design.md, "Katas".
+- Kata model and loader (`katas.toml`, per-Kata directories), with `conq selftest` covering them: the Canonical version passes, the starter fails.
+- Reps in the log; Fluency, in-play and maintenance state derived from it.
+- Shell: `/warmup`, `/reference`, Kata-aware `/check`, `/skip`, `/giveup`, the first-session suggestion, the `/stats` line, and `/next` holding back Concepts whose Katas aren't fluent.
+- Content: the 35 Katas of the first batch, in order.
+
 ## Milestones
 
 | Milestone | After phase | You can… |
