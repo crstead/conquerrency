@@ -2,14 +2,42 @@
   <img src="docs/logo.png" alt="conquerrency: a knight gopher with sword and fan-in shield" width="320">
 </p>
 
-**conquerrency** is a local practice tool for getting Go concurrency into long-term memory. It's for people who already use goroutines, channels, `sync` and `context`, and want to reliably spot the subtle bugs: deadlocks, goroutine leaks, data races, misused closes, and so on.
+<h3 align="center">Practise Go concurrency until the bugs jump out at you.</h3>
+
+You know what a goroutine leak is. You've read the blog posts about closing channels, and you know `-race` exists. But a code review at the end of a long day still lets through a send nobody will ever receive, a `select` that spins on a closed channel, or a map written from two goroutines. *Knowing* the rule isn't the same as *seeing* the bug.
+
+**conquerrency** closes that gap. It's a local practice tool that drills the subtle failure modes of Go concurrency (deadlocks, leaks, data races, misused closes) with spaced repetition, so they stay with you for months, not just until the end of the week.
+
+## Why it sticks
+
+- **You retrieve, you don't reread.** Every exercise makes you produce the reasoning: fix the code, or explain in your own words what a program does and why. Recall is what builds long-term memory.
+- **Reality is the judge.** Your code runs under the race detector, many times over at GOMAXPROCS 1, 2 and 4, with a goroutine-leak check and a deadlock timeout. Analysis answers are checked against what the program really does.
+- **Spaced, not crammed.** Each Concept moves through a Leitner schedule: get it right and it comes back after 1, 3, 7, 16, then 35 days. Get it wrong and it's back tomorrow.
+- **Same idea, different code.** Each Review uses a different exercise in a new setting, so you learn the pattern, not one snippet.
+- **A Tutor that won't spoil it.** An LLM Tutor answers your questions with a question or a hint, never the fix, and records how much of the reasoning was yours.
+
+## How it works
 
 You work through short exercises in your own editor, while `conq` runs beside it in a terminal:
 
-- **Construction exercises**: write or fix concurrent code. `/check` runs it with the race detector, many times over at GOMAXPROCS 1, 2 and 4, with a goroutine-leak check, a deadlock timeout and hidden tests.
-- **Analysis exercises**: read a program and explain what it does and what's wrong with it, in your own words. Only once you've answered does `/run` show what it really does.
+```text
+conq> /next
+New Concept.
 
-An **LLM Tutor** (through the `codex` or `claude` CLI you already have) answers your questions without giving the answer away, and grades each Attempt against a Rubric. It records how much of the reasoning was yours. Your results feed a **Leitner schedule per Concept**: Concepts you get right come back after longer and longer gaps (1, 3, 7, 16, 35 days), a partly correct Attempt keeps its Concept in the same Box, and a fail sends it back to the start, due again tomorrow. Each Review uses a different exercise.
+Enqueue every job up front · construction exercise · Difficulty 1
+Concept: Buffered vs unbuffered blocking
+
+Enqueue should hand its caller a channel that already holds every job, in order,
+and is closed. Callers then receive as many jobs as they like, or none at all,
+without blocking and without leaving anything running.
+
+As written, any call to Enqueue with at least one job never returns. Fix it.
+```
+
+- **Construction exercises**: write or fix concurrent code. `/check` runs it through the checks above, plus hidden tests that reject the tempting wrong fixes.
+- **Analysis exercises**: read a program and explain what it does and what's wrong with it. Only once you've answered does `/run` show what it really does.
+
+The Tutor (through the `codex` or `claude` CLI you already have) grades each Attempt against a Rubric. A pass needs reasoning you stated yourself. Leaning on hints caps it at "partly correct", which keeps the Concept in its Box. A fail sends it back to the start.
 
 Every exercise is verified by running it (`conq selftest`). The buggy code really races, leaks or deadlocks, and does so on every run. The Reference solutions pass, and the tempting wrong fixes fail.
 
