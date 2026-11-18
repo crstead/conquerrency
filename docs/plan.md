@@ -21,7 +21,7 @@ exercises/           embed.go (package exercises); content in testdata/ (curricu
 
 ## Phases
 
-Status: all phases done, first batch of 24 exercises written and verified (M4).
+Status: all phases done, first batch written and verified (M4): 24 exercises, then 12 more (an Analysis at Difficulty 1 and a Construction at Difficulty 3 per Concept), 36 in all.
 
 ### 0. Skeleton
 Go module, `cmd/conq` that prints the splash screen, a `Makefile` (`build`, `test`, `selftest`), a `.gitignore` for `workspace/`.

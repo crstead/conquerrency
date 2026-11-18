@@ -43,7 +43,7 @@ Every exercise is verified by running it (`conq selftest`). The buggy code reall
 
 ## Curriculum
 
-The first batch has 24 exercises: 6 Concepts with 4 exercises each, 2 Construction and 2 Analysis per Concept, introduced in this order:
+There are 36 exercises: 6 Concepts with 6 exercises each, 3 Construction and 3 Analysis per Concept, one of each kind at every Difficulty from 1 to 3. Concepts are introduced in this order:
 
 1. Buffered vs unbuffered blocking
 2. Closing and ranging over channels
