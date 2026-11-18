@@ -7,4 +7,4 @@ Spaced review is tracked per Concept, not per Exercise: each Concept sits in a L
 - Every Concept needs several varied exercises (target ≥4: two Construction, two Analysis, in different surroundings), which makes content the main body of work.
 - The Attempt log records the Concept as well as the exercise; Box state is derived per Concept by replaying the log.
 
-_Note (2026-11-18): the Leitner Box is now called **Strength** in the UI, glossary and code; the decision is unchanged._
+_Note (2026-11-18): the Leitner Box is now called **Mastery** in the UI, glossary and code; the decision is unchanged._

@@ -154,7 +154,7 @@ func TestAnalysisSelfGradedPass(t *testing.T) {
 	e.must("/run", "all goroutines are asleep")
 	e.must("/verdict", "EXPECTED ANSWER", "RUBRIC", "[p]ass")
 	e.must("x", "Your Verdict")
-	e.must("p", "Recorded: pass", "Strength ●●○○○ 2/5")
+	e.must("p", "Recorded: pass", "Mastery ●●○○○ 2/5")
 	a := e.attempts()
 	last := a[len(a)-1]
 	if last.Exercise != "request-reply" || last.Outcome != attempts.Pass || !last.SelfGraded || len(last.Transcript) != 1 {
@@ -191,7 +191,7 @@ func TestConstructionPassNeedsPassingChecksAndReasoning(t *testing.T) {
 func TestGiveUpShowsSolutionAndCountsAsFail(t *testing.T) {
 	e := newEnv(t)
 	e.do("/next")
-	e.must("/giveup", "REFERENCE SOLUTION", "make(chan string, len(jobs))", "Strength ●○○○○ 1/5")
+	e.must("/giveup", "REFERENCE SOLUTION", "make(chan string, len(jobs))", "Mastery ●○○○○ 1/5")
 	if a := e.attempts(); a[0].Outcome != attempts.GiveUp || a[0].SelfGraded {
 		t.Fatalf("recorded %+v", a[0])
 	}
@@ -248,7 +248,7 @@ func TestTutorChatAndVerdict(t *testing.T) {
 	if len(ex.Rubric) != 4 {
 		t.Fatalf("test assumes 4 Rubric points, got %d", len(ex.Rubric))
 	}
-	e.must("/verdict", "Tutor Verdict: pass", "✓ 1.", "INDEPENDENCE\n  independent", "You traced the deadlock yourself", "Strength ●●○○○ 2/5")
+	e.must("/verdict", "Tutor Verdict: pass", "✓ 1.", "INDEPENDENCE\n  independent", "You traced the deadlock yourself", "Mastery ●●○○○ 2/5")
 	last := e.attempts()[1]
 	if last.Outcome != attempts.Pass || last.SelfGraded || last.Tutor != "fake/v1" || last.Independence != "independent" || len(last.Transcript) != 2 {
 		t.Fatalf("recorded %+v", last)
@@ -304,6 +304,6 @@ func TestOverview(t *testing.T) {
 	if got := e.s.overview(); got != "6 of 6 Concepts not started." {
 		t.Errorf("idle overview = %q", got)
 	}
-	e.must("/next", "Concept: Buffered vs unbuffered blocking · Strength not set yet")
+	e.must("/next", "Concept: Buffered vs unbuffered blocking · Mastery not set yet")
 	e.must("/giveup", "Next Review tomorrow · 5 of 6 Concepts not started.")
 }

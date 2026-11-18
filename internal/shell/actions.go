@@ -22,7 +22,7 @@ var commands = []command{
 	{"/verdict", "", "end the Attempt and get the Verdict"},
 	{"/skip", "", "abandon without penalty"},
 	{"/giveup", "", "show the Reference solution; counts as a fail"},
-	{"/stats", "", "Concepts by Strength, upcoming Reviews, most missed"},
+	{"/stats", "", "Concepts by Mastery, upcoming Reviews, most missed"},
 	{"/show", "", "show the active exercise again"},
 	{"/edit", "", "write a long message in $EDITOR"},
 	{"/tutor", "[codex|claude|none]", "show or switch the Tutor (saved)"},

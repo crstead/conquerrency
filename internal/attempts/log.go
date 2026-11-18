@@ -1,4 +1,4 @@
-// Package attempts stores Attempts in an append-only JSONL log. Strength
+// Package attempts stores Attempts in an append-only JSONL log. Mastery
 // is never stored; it's derived by replaying the log (ADR 0002).
 package attempts
 

@@ -27,9 +27,9 @@ Each Concept has 6 exercises (36 in all) at three Difficulties, so a Review give
 4. Explain your reasoning in the chat. A Tutor (the `codex` or `claude` CLI, if you have one) answers questions with hints, never the fix.
 5. `/verdict` ends the Attempt. The Tutor grades it against a Rubric (without a Tutor, you grade yourself against the Rubric). Then you see the Reference solution and an explanation.
 
-The result moves the Concept's **Strength** (1 to 5), which sets when it comes back: at Strength 1, 2, 3, 4 or 5 it's due again after 1, 3, 7, 16 or 35 days.
+The result moves the Concept's **Mastery** (1 to 5), which sets when it comes back: at Mastery 1, 2, 3, 4 or 5 it's due again after 1, 3, 7, 16 or 35 days.
 
-| Result | Strength |
+| Result | Mastery |
 |---|---|
 | Pass | up one (max 5) |
 | Partly correct | unchanged |
@@ -43,9 +43,9 @@ A pass needs passing checks (Construction) **and** reasoning you stated yourself
 ## What to expect
 
 - **Time:** one exercise is one sitting. Most days you'll have zero to two Reviews due.
-- **One Concept, passed every time:** you do it on day 0, 3, 10 and 26, reaching Strength 5, then about every five weeks.
-- **All six:** starting another Concept every other day or so and keeping up with Reviews, you'll have started all six within two weeks and, if you pass each time, reach Strength 5 on all of them in about five weeks. After that, keeping them takes around five exercises a month.
-- **Fails reset a Concept to Strength 1,** so in practice the weak spots get more repetitions. `/stats` shows each Concept's Strength, upcoming Reviews and the Concepts you miss most.
+- **One Concept, passed every time:** you do it on day 0, 3, 10 and 26, reaching Mastery 5, then about every five weeks.
+- **All six:** starting another Concept every other day or so and keeping up with Reviews, you'll have started all six within two weeks and, if you pass each time, reach Mastery 5 on all of them in about five weeks. After that, keeping them takes around five exercises a month.
+- **Fails reset a Concept to Mastery 1,** so in practice the weak spots get more repetitions. `/stats` shows each Concept's Mastery, upcoming Reviews and the Concepts you miss most.
 - **The aim:** to recognise these six bug patterns on sight in code review, explain why they happen, and know the fix that works rather than one that hides the symptom.
 
 Every exercise is verified by running it (`conq selftest`): the buggy code really races, leaks or deadlocks on every run, the Reference solutions pass, and the tempting wrong fixes fail.
@@ -98,7 +98,7 @@ conq
 | `/verdict` | end the Attempt and get the Verdict |
 | `/skip` | abandon without penalty |
 | `/giveup` | show the Reference solution; counts as a fail |
-| `/stats` | Concepts by Strength, upcoming Reviews, most missed Concepts |
+| `/stats` | Concepts by Mastery, upcoming Reviews, most missed Concepts |
 | `/show` | show the active exercise again |
 | `/edit` | write a long message in `$EDITOR` |
 | `/tutor [codex\|claude\|none]` | show or switch the Tutor; the choice is saved |

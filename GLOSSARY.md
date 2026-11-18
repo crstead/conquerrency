@@ -70,9 +70,9 @@ _Avoid_: Effort, autonomy, help level
 
 ### Scheduling
 
-**Strength**:
-How well a Concept is held in memory, from 1 to 5, as tracked by the review schedule; the higher the Strength, the longer the gap until its next Review.
-_Avoid_: Box, level, stage, bucket, mastery
+**Mastery**:
+How well a Concept is held in memory, from 1 to 5, as tracked by the review schedule; the higher the Mastery, the longer the gap until its next Review.
+_Avoid_: Box, level, stage, bucket, strength
 
 **Review**:
 Practising a concept again when it falls due, using an exercise you haven't seen recently.

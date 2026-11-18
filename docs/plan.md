@@ -12,7 +12,7 @@ internal/exercise/   exercise model, loading from the embedded files, validation
 internal/check/      Standard checks + Bespoke tests runner (go test -json → results)
 internal/workspace/  creating and deleting ./workspace/<id>/, copying into a temp directory for checks
 internal/attempts/   append-only JSONL Attempt log, replay
-internal/schedule/   Strength, due Reviews, exercise rotation, curriculum order
+internal/schedule/   Mastery, due Reviews, exercise rotation, curriculum order
 internal/tutor/      prompts, context assembly, Verdict schema and gates; backend/: codex + claude adapters
 internal/shell/      session shell, /commands, splash screen
 internal/selftest/   content and Tutor self-tests
@@ -43,7 +43,7 @@ ADR 0003 depends on selftest, so it comes before any real content.
 
 ### 3. Attempt log + scheduling
 - The JSONL Attempt record (exercise, Concept, outcome, self-graded flag, transcript, final code, timestamps).
-- Replay → Strength per Concept; due Reviews; rotation (not seen recently, preferring higher Difficulty at higher Strength); next new Concept by curriculum order.
+- Replay → Mastery per Concept; due Reviews; rotation (not seen recently, preferring higher Difficulty at higher Mastery); next new Concept by curriculum order.
 - Fully test-first, with a fake clock.
 
 ### 4. Session shell, self-graded (**first end-to-end milestone**)

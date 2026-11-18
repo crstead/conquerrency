@@ -382,11 +382,11 @@ func (s *Session) describe(note string, out io.Writer) {
 		first = note + " · " + first
 	}
 	fresh := true
-	concept := "Concept: " + k.Title + " · Strength not set yet"
+	concept := "Concept: " + k.Title + " · Mastery not set yet"
 	if h, err := s.log.All(); err == nil {
-		if st, ok := schedule.Strengths(h)[ex.Concept]; ok {
+		if st, ok := schedule.Masteries(h)[ex.Concept]; ok {
 			fresh = false
-			concept = "Concept: " + k.Title + " · Strength " + s.text.meter(strength(st.Strength))
+			concept = "Concept: " + k.Title + " · Mastery " + s.text.meter(mastery(st.Mastery))
 		}
 	}
 	fmt.Fprintln(out, s.text.card(ex.Title, []string{first, concept}, fresh))
@@ -822,9 +822,9 @@ func (s *Session) end(o attempts.Outcome, how ending, code check.Files, out io.W
 	s.active = nil
 
 	if h, ok := s.history(out); ok && o != attempts.Skip {
-		if st, ok := schedule.Strengths(h)[a.ex.Concept]; ok {
+		if st, ok := schedule.Masteries(h)[a.ex.Concept]; ok {
 			k, _ := s.catalog.Concept(a.ex.Concept)
-			fmt.Fprintf(out, "\nRecorded: %s. %s: Strength %s; next Review %s.\n", o, k.Title, strength(st.Strength), s.when(st.Due(s.now().Location())))
+			fmt.Fprintf(out, "\nRecorded: %s. %s: Mastery %s; next Review %s.\n", o, k.Title, mastery(st.Mastery), s.when(st.Due(s.now().Location())))
 		}
 	} else if o == attempts.Skip {
 		fmt.Fprintln(out, "Skipped; no effect on your schedule.")
@@ -849,21 +849,21 @@ func (s *Session) stats(out io.Writer) {
 		return
 	}
 	now := s.now()
-	strengths := schedule.Strengths(h)
+	masteries := schedule.Masteries(h)
 	title := func(id string) string { k, _ := s.catalog.Concept(id); return k.Title }
 
-	fmt.Fprintln(out, "Concepts by Strength")
+	fmt.Fprintln(out, "Concepts by Mastery")
 	started := 0
-	for b := schedule.MaxStrength; b >= 1; b-- {
+	for b := schedule.MaxMastery; b >= 1; b-- {
 		var names []string
 		for _, k := range s.catalog.Concepts {
-			if st, ok := strengths[k.ID]; ok && st.Strength == b {
+			if st, ok := masteries[k.ID]; ok && st.Mastery == b {
 				names = append(names, k.Title)
 			}
 		}
 		started += len(names)
 		if len(names) > 0 {
-			fmt.Fprintf(out, "  %s  %s\n", strength(b), strings.Join(names, "; "))
+			fmt.Fprintf(out, "  %s  %s\n", mastery(b), strings.Join(names, "; "))
 		}
 	}
 	fmt.Fprintf(out, "  Not started: %d of %d Concepts\n", len(s.catalog.Concepts)-started, len(s.catalog.Concepts))
@@ -871,7 +871,7 @@ func (s *Session) stats(out io.Writer) {
 	if up := schedule.Upcoming(s.curriculum, h, now.Location()); len(up) > 0 {
 		fmt.Fprintln(out, "\nUpcoming Reviews")
 		for _, d := range up[:min(len(up), 8)] {
-			fmt.Fprintf(out, "  %-20s %s  %s\n", s.when(d.At), strength(d.Strength), title(d.Concept))
+			fmt.Fprintf(out, "  %-20s %s  %s\n", s.when(d.At), mastery(d.Mastery), title(d.Concept))
 		}
 	}
 
@@ -913,9 +913,9 @@ func (s *Session) stats(out io.Writer) {
 	}
 }
 
-// strength shows a Strength as a meter, like "●●○○○ 2/5".
-func strength(n int) string {
-	return strings.Repeat("●", n) + strings.Repeat("○", schedule.MaxStrength-n) + fmt.Sprintf(" %d/%d", n, schedule.MaxStrength)
+// mastery shows a Mastery as a meter, like "●●○○○ 2/5".
+func mastery(n int) string {
+	return strings.Repeat("●", n) + strings.Repeat("○", schedule.MaxMastery-n) + fmt.Sprintf(" %d/%d", n, schedule.MaxMastery)
 }
 
 // when describes a due date relative to today, like "Thu 19 Nov (in 3 days)".
@@ -960,7 +960,7 @@ func (s *Session) overview() string {
 	case !next.IsZero():
 		parts = append(parts, "next Review "+s.when(next))
 	}
-	if n := len(s.catalog.Concepts) - len(schedule.Strengths(h)); n > 0 {
+	if n := len(s.catalog.Concepts) - len(schedule.Masteries(h)); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d of %d Concepts not started", n, len(s.catalog.Concepts)))
 	}
 	if len(parts) == 0 {

@@ -12,7 +12,7 @@ A personal, local tool for someone who already uses goroutines, channels, `sync`
   - **Construction exercise**: implement, fix or refactor concurrent code.
   - **Analysis exercise**: examine given code and predict outputs, locate races, decide whether it can deadlock or leak, or name the pattern.
 - Each exercise belongs to one **Concept**; Concepts are grouped into **Topics**. Every exercise has a **Difficulty** of 1–3.
-- Target: 6 exercises per Concept, one Construction and one Analysis at each Difficulty 1–3, each in a different setting. Two per Difficulty mean that relearning after a fail, which goes back to Difficulty 1, doesn't replay the exercise just seen; beyond about 8 per Concept, extra exercises add little, since Reviews at the top Strength are 35 days apart. Reaching ~30–40 Concepts means ~200 exercises.
+- Target: 6 exercises per Concept, one Construction and one Analysis at each Difficulty 1–3, each in a different setting. Two per Difficulty mean that relearning after a fail, which goes back to Difficulty 1, doesn't replay the exercise just seen; beyond about 8 per Concept, extra exercises add little, since Reviews at the top Mastery are 35 days apart. Reaching ~30–40 Concepts means ~200 exercises.
 - In scope: goroutines, channels (buffered/unbuffered, closing, nil channels), `select`, `sync.Mutex`/`RWMutex`/`WaitGroup`/`Once`/`Cond`, `sync/atomic`, `context`, `errgroup`, semaphores; pipelines, fan-out/fan-in, worker pools, rate limiting, pub/sub, graceful shutdown; data races, deadlocks, goroutine leaks, livelock/starvation, closed-channel misuse; the Go memory model. Out of scope: distributed systems, other languages.
 - The assistant writes all content and the learner never reads it in advance (ADR 0003). A wrong exercise is reported in conversation with the assistant, who fixes it.
 - First batch: 6 Concepts (36 exercises; 24 at first, then 12 more to fill Difficulties 1 and 3) covering buffered vs unbuffered blocking, closing and ranging over channels, `select` with `default` and nil channels, WaitGroup fan-in with close, a goroutine leak on an abandoned send, and a data race on a shared map or counter.
@@ -55,11 +55,11 @@ See ADR 0001.
 
 ## Learning loop
 
-- Each Concept has a **Strength** from 1 to 5 (its Leitner box), shown as a meter like ●●○○○; intervals are about 1, 3, 7, 16 and 35 days (ADR 0002).
-- pass → Strength up one; partly correct → stays; fail or **Give up** → Strength 1. **Skip** is recorded but has no effect.
-- A **Review** picks an exercise for the due Concept that you haven't seen recently, preferring higher Difficulty at higher Strength.
-- A Concept's first graded Attempt starts it at Strength 1 and then applies the outcome, so a first-time pass lands at Strength 2. Strength 5 is the ceiling. Due dates are calendar days.
-- Rotation: the exercises used in the Concept's last ⌊n/2⌋ Attempts (Skips included) are left out; of the rest, the Difficulty closest to the Strength's target wins (Strength 1 → 1, 2–3 → 2, 4–5 → 3), then the least recently seen.
+- Each Concept has a **Mastery** from 1 to 5 (its Leitner box), shown as a meter like ●●○○○; intervals are about 1, 3, 7, 16 and 35 days (ADR 0002).
+- pass → Mastery up one; partly correct → stays; fail or **Give up** → Mastery 1. **Skip** is recorded but has no effect.
+- A **Review** picks an exercise for the due Concept that you haven't seen recently, preferring higher Difficulty at higher Mastery.
+- A Concept's first graded Attempt starts it at Mastery 1 and then applies the outcome, so a first-time pass lands at Mastery 2. Mastery 5 is the ceiling. Due dates are calendar days.
+- Rotation: the exercises used in the Concept's last ⌊n/2⌋ Attempts (Skips included) are left out; of the rest, the Difficulty closest to the Mastery's target wins (Mastery 1 → 1, 2–3 → 2, 4–5 → 3), then the least recently seen.
 - What comes next: due Reviews (most overdue first), then the next new Concept in a fixed curriculum order where prerequisites come first; there's no daily cap on new Concepts. When nothing is due and every Concept has been started, `/next` says so and shows the next due date. `/practice <topic|concept>` overrides this.
 
 ## Interface
@@ -75,7 +75,7 @@ See ADR 0001.
 | `/verdict` | end the Attempt and get the Verdict |
 | `/skip` | abandon without penalty |
 | `/giveup` | show the Reference solution; counts as a fail |
-| `/stats` | Concepts by Strength, upcoming Reviews, most missed Concepts |
+| `/stats` | Concepts by Mastery, upcoming Reviews, most missed Concepts |
 | `/edit` | write a long message in `$EDITOR` |
 | `/show` | show the active exercise again |
 | `/quit` | leave; an active Attempt resumes next time |
@@ -83,14 +83,14 @@ See ADR 0001.
 - `/run` for Analysis runs the program twice: first without `-race`, because the race detector stops the runtime from reporting deadlocks, then with `-race` if the first run finished. It's only available once you've answered in the chat. For Construction it runs your visible tests once.
 - Self-grading (no Tutor): `/verdict` shows the Rubric (and for Analysis the expected answer) and you choose. A pass needs the checks to pass (Construction) and your reasoning stated in the chat, as with the Tutor.
 - Input: Enter sends, Shift+Enter inserts a new line (Alt+Enter on terminals without the kitty keyboard protocol), `/edit` opens `$EDITOR` for long messages. The input box runs inline, over an action menu of what makes sense now (Tab to focus, ←/→, Enter); typing `/` lists matching commands. The shell never takes over the full screen.
-- Where things stand is shown in the text, not a status bar: the lesson card gives the Concept's Strength, and a one-line overview (Reviews due, Concepts not started) follows startup and every recorded Attempt.
+- Where things stand is shown in the text, not a status bar: the lesson card gives the Concept's Mastery, and a one-line overview (Reviews due, Concepts not started) follows startup and every recorded Attempt.
 - Settings live in `~/.config/conquerrency/config.toml`: Tutor backend, model override, default check repetition and timeout.
 - One active exercise at a time, written to `./workspace/<exercise-id>/`, which is a Go module. Construction exercises get starter code plus visible example tests; `/check` copies your code into a temp directory together with the hidden Bespoke tests. Analysis exercises get the subject code as a `.go` file for reading in your editor.
 - When an Attempt ends, its workspace directory is deleted.
 
 ## Storage
 
-An append-only JSONL Attempt log in `~/.local/share/conquerrency/`. Each Attempt records the exercise, Concept, Verdict and justification, whether it was self-graded, the full Tutor chat transcript and, for Construction exercises, your final code. Strength is derived by replaying the log.
+An append-only JSONL Attempt log in `~/.local/share/conquerrency/`. Each Attempt records the exercise, Concept, Verdict and justification, whether it was self-graded, the full Tutor chat transcript and, for Construction exercises, your final code. Mastery is derived by replaying the log.
 
 ## Implementation
 
