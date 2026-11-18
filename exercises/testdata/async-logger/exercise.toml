@@ -1,0 +1,5 @@
+id = "async-logger"
+title = "Close a logger that others are still using"
+kind = "construction"
+concept = "close-and-range"
+difficulty = 3

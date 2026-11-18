@@ -1,0 +1,6 @@
+id = "send-reminders"
+title = "Sending reminders from a worker"
+kind = "analysis"
+concept = "close-and-range"
+difficulty = 1
+claims = ["deadlock"]
