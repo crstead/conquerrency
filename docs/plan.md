@@ -82,6 +82,37 @@ See design.md, "Katas".
 - Shell: `/warmup`, `/reference`, Kata-aware `/check`, `/skip`, `/giveup`, the first-session suggestion, the `/stats` line, and `/next` holding back Concepts whose Katas aren't fluent.
 - Content: the 35 Katas of the first batch, in order.
 
+## Under discussion
+
+### Full-screen shell
+
+Requested 2026-11-18: when `conq` starts, the terminal's earlier content should disappear until it exits, as with Neovim, and the app should show only its own content; `/show` shouldn't print the whole exercise again.
+
+This reverses part of ADR 0004 (a line-based, inline shell rather than a full-screen TUI), so settling it means a new ADR superseding that part.
+
+**What changes**
+- Run in the terminal's alternate screen. On exit the previous content returns and the session's output is gone, so print a short summary on quit (the exercise in progress, the next due Review).
+- The app owns the screen: a transcript viewport plus the input and menu, which stay pinned at the bottom. The transcript needs its own scrolling (PgUp/PgDn, the mouse wheel, Home/End to jump), since the terminal's scrollback no longer applies.
+- The exercise is shown once, not repeated: `/show` scrolls back to it or opens it in a pane, rather than printing it again.
+
+**Options**
+- **A. One transcript**: a single scrolling viewport, the same flow as today. `/show` jumps to the exercise card; a slim header line keeps the exercise title and the Concept's Mastery in view. The least work and closest to today.
+- **B. Split panes**: the exercise in a top or side pane that can be collapsed, with the chat and check output in a pane below it. The exercise is always to hand, but narrow terminal panes beside an editor leave little room for two panes.
+- **C. Stay inline**, with `/show` printing a compact summary (the title and Your task) instead of the full card. This fixes only the repetition.
+
+Leaning: A, with B's exercise pane as a toggle (say, `/show` or a key opens it over the transcript) if A feels thin.
+
+**Open questions**
+- Copying text: with mouse capture, selecting text needs Shift held in most terminals. Capture the mouse for wheel scrolling, or not?
+- Should scrolling or a search through the transcript (like `/` in less) be needed?
+- Is the transcript kept across a `/quit` and a resumed Attempt, or does a resumed Attempt start a fresh screen with the card?
+- Long output such as `/check` failures: shown in full in the transcript, or folded with a key to expand?
+- Should `--inline` keep today's behaviour for scripts and tests? (Non-interactive use already prints plain text and would stay as it is.)
+
+### `/map`
+
+The roadmap of where you are, drawn by levels (Primitives → Patterns → Composition → Systems) with Katas summarised on top; needs explicit prerequisite links between Concepts in `curriculum.toml`. Agreed in outline; queued.
+
 ## Milestones
 
 | Milestone | After phase | You can… |
