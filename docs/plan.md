@@ -48,7 +48,7 @@ ADR 0003 depends on selftest, so it comes before any real content.
 
 ### 4. Session shell, self-graded (**first end-to-end milestone**)
 - Workspace lifecycle: `/next`, `/practice`, `/skip`, `/giveup`, with the directory deleted when the Attempt ends.
-- `/check`, `/run`, `/flag`, `/stats`.
+- `/check`, `/run`, `/stats`.
 - Input via Bubble Tea v2 running inline (no full-screen takeover): Enter sends, Shift+Enter inserts a new line (kitty keyboard protocol), Alt+Enter as a fallback on other terminals, `/edit` opens `$EDITOR` for long messages.
 - Config at `~/.config/conquerrency/config.toml`: Tutor backend, model override, default check repetition and timeout.
 - `/verdict` in self-graded mode: show the explanation + Rubric, you choose pass / partly correct / fail.

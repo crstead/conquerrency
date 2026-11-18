@@ -25,7 +25,6 @@ type Session struct {
 	catalog    *exercise.Catalog
 	curriculum schedule.Curriculum
 	log        *attempts.Log
-	flagsPath  string
 	root       string         // workspace root, e.g. ./workspace
 	checks     check.Settings // configured defaults
 	now        func() time.Time
@@ -55,7 +54,6 @@ type grading struct {
 type Options struct {
 	Catalog       *exercise.Catalog
 	Log           *attempts.Log
-	FlagsPath     string
 	WorkspaceRoot string
 	Checks        check.Settings
 	Now           func() time.Time // defaults to time.Now
@@ -74,7 +72,6 @@ func NewSession(o Options) (*Session, error) {
 		catalog:    o.Catalog,
 		curriculum: schedule.FromCatalog(o.Catalog),
 		log:        o.Log,
-		flagsPath:  o.FlagsPath,
 		root:       o.WorkspaceRoot,
 		checks:     o.Checks.WithDefaults(),
 		now:        o.Now,
@@ -220,8 +217,6 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 		s.end(attempts.Skip, ending{}, nil, out)
 	case "/giveup":
 		s.giveUp(out)
-	case "/flag":
-		s.flag(arg, out)
 	case "/stats":
 		s.stats(out)
 	case "/show":
@@ -845,21 +840,6 @@ func notes(explanation string) string {
 		explanation = explanation[:i]
 	}
 	return strings.TrimSpace(explanation)
-}
-
-func (s *Session) flag(note string, out io.Writer) {
-	if !s.requireActive(out) {
-		return
-	}
-	if note == "" {
-		fmt.Fprintln(out, "Usage: /flag <what seems wrong>")
-		return
-	}
-	if err := attempts.AppendFlag(s.flagsPath, attempts.Flag{Exercise: s.active.ex.ID, Note: note, At: s.now()}); err != nil {
-		fmt.Fprintln(out, "Can't save the Flag:", err)
-		return
-	}
-	fmt.Fprintln(out, "Flagged. The exercise stays active.")
 }
 
 func (s *Session) stats(out io.Writer) {

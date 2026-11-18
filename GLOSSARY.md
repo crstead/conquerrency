@@ -50,10 +50,6 @@ _Avoid_: Default tests, harness
 A hidden test written for one exercise that checks its specific criteria (e.g. "at most 3 in flight").
 _Avoid_: Custom test, hidden test
 
-**Flag**:
-A note you attach to an exercise you believe is wrong, for later correction.
-_Avoid_: Report, bug, issue
-
 ### Tutoring
 
 **Tutor**:

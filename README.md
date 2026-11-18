@@ -70,7 +70,7 @@ Alternatively, run `make build` to get `./bin/conq`. Exercises are embedded in t
 Check that it all works:
 
 ```sh
-conq config      # shows the config, Attempt log and flags file locations
+conq config      # shows the config and Attempt log locations
 conq selftest    # verifies every exercise on your machine (a minute or two)
 ```
 
@@ -98,7 +98,6 @@ conq
 | `/verdict` | end the Attempt and get the Verdict |
 | `/skip` | abandon without penalty |
 | `/giveup` | show the Reference solution; counts as a fail |
-| `/flag <note>` | report the exercise as possibly wrong |
 | `/stats` | Concepts by Strength, upcoming Reviews, most missed Concepts |
 | `/show` | show the active exercise again |
 | `/edit` | write a long message in `$EDITOR` |
@@ -129,7 +128,7 @@ conq
 # timeout = "10s"
 ```
 
-The Attempt log (append-only JSONL) and flags are kept in `~/.local/share/conquerrency/` (or `$XDG_DATA_HOME/conquerrency/`). Tutor sessions run in `~/.cache/conquerrency/tutor`, so they also appear in that CLI's own session history.
+The Attempt log (append-only JSONL) is kept in `~/.local/share/conquerrency/` (or `$XDG_DATA_HOME/conquerrency/`). Tutor sessions run in `~/.cache/conquerrency/tutor`, so they also appear in that CLI's own session history.
 
 ## Development
 

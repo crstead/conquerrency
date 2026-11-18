@@ -92,7 +92,6 @@ func runShell(ctx context.Context) error {
 	s, err := shell.NewSession(shell.Options{
 		Catalog:       cat,
 		Log:           log,
-		FlagsPath:     attempts.FlagsPath(logPath),
 		WorkspaceRoot: "workspace",
 		Checks:        checks,
 		Tutor:         t,
@@ -180,8 +179,8 @@ func showConfig() error {
 	if _, err := os.Stat(cfgPath); err == nil {
 		exists = "found"
 	}
-	fmt.Printf("config:   %s (%s)\nattempts: %s\nflags:    %s\n\nExample config:\n\n%s",
-		cfgPath, exists, logPath, attempts.FlagsPath(logPath), config.Example)
+	fmt.Printf("config:   %s (%s)\nattempts: %s\n\nExample config:\n\n%s",
+		cfgPath, exists, logPath, config.Example)
 	return nil
 }
 

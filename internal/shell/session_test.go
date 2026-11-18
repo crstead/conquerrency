@@ -68,7 +68,7 @@ func newEnv(t *testing.T) *env {
 
 func (e *env) open() *Session {
 	o := Options{
-		Catalog: e.cat, Log: e.log, FlagsPath: filepath.Join(e.root, "..", "data", "flags.jsonl"),
+		Catalog: e.cat, Log: e.log,
 		WorkspaceRoot: e.root, Now: func() time.Time { return now },
 	}
 	if e.b != nil {
@@ -201,13 +201,8 @@ func TestPracticeAndStats(t *testing.T) {
 	e := newEnv(t)
 	e.must("/practice nothing-like-this", "No Topic or Concept matches")
 	e.must("/practice channels", "Enqueue every job up front")
-	e.must("/flag the prompt is ambiguous", "Flagged")
 	e.do("/giveup")
 	e.must("/stats", "●○○○○ 1/5  Buffered vs unbuffered blocking", "Not started: 5 of 6", "Most missed Concepts")
-	data, err := os.ReadFile(filepath.Join(e.root, "..", "data", "flags.jsonl"))
-	if err != nil || !strings.Contains(string(data), "ambiguous") {
-		t.Fatalf("flags: %s %v", data, err)
-	}
 }
 
 // scripted is a Tutor backend with canned replies.

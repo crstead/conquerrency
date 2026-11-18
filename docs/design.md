@@ -14,7 +14,7 @@ A personal, local tool for someone who already uses goroutines, channels, `sync`
 - Each exercise belongs to one **Concept**; Concepts are grouped into **Topics**. Every exercise has a **Difficulty** of 1–3.
 - Target: 6 exercises per Concept, one Construction and one Analysis at each Difficulty 1–3, each in a different setting. Two per Difficulty mean that relearning after a fail, which goes back to Difficulty 1, doesn't replay the exercise just seen; beyond about 8 per Concept, extra exercises add little, since Reviews at the top Strength are 35 days apart. Reaching ~30–40 Concepts means ~200 exercises.
 - In scope: goroutines, channels (buffered/unbuffered, closing, nil channels), `select`, `sync.Mutex`/`RWMutex`/`WaitGroup`/`Once`/`Cond`, `sync/atomic`, `context`, `errgroup`, semaphores; pipelines, fan-out/fan-in, worker pools, rate limiting, pub/sub, graceful shutdown; data races, deadlocks, goroutine leaks, livelock/starvation, closed-channel misuse; the Go memory model. Out of scope: distributed systems, other languages.
-- The assistant writes all content and the learner never reads it in advance (ADR 0003). Wrong exercises are reported with a **Flag**.
+- The assistant writes all content and the learner never reads it in advance (ADR 0003). A wrong exercise is reported in conversation with the assistant, who fixes it.
 - First batch: 6 Concepts (36 exercises; 24 at first, then 12 more to fill Difficulties 1 and 3) covering buffered vs unbuffered blocking, closing and ranging over channels, `select` with `default` and nil channels, WaitGroup fan-in with close, a goroutine leak on an abandoned send, and a data race on a shared map or counter.
 
 ### Exercise format
@@ -75,7 +75,6 @@ See ADR 0001.
 | `/verdict` | end the Attempt and get the Verdict |
 | `/skip` | abandon without penalty |
 | `/giveup` | show the Reference solution; counts as a fail |
-| `/flag <note>` | report the exercise as possibly wrong |
 | `/stats` | Concepts by Strength, upcoming Reviews, most missed Concepts |
 | `/edit` | write a long message in `$EDITOR` |
 | `/show` | show the active exercise again |
