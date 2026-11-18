@@ -47,13 +47,13 @@ const (
 
 // Meta is the content of exercise.toml.
 type Meta struct {
-	ID         string   `toml:"id"`
-	Title      string   `toml:"title"`
-	Kind       Kind     `toml:"kind"`
-	Concept    string   `toml:"concept"`
-	Difficulty int      `toml:"difficulty"`
-	Claims     []string `toml:"claims"` // problems the starter/subject really has: race, leak, deadlock
-	Output     string   `toml:"output"` // Analysis, optional: exact output of running the subject
+	ID         string         `toml:"id"`
+	Title      string         `toml:"title"`
+	Kind       Kind           `toml:"kind"`
+	Concept    string         `toml:"concept"`
+	Difficulty int            `toml:"difficulty"`
+	Claims     []string       `toml:"claims"` // problems the starter/subject really has: race, leak, deadlock
+	Output     string         `toml:"output"` // Analysis, optional: exact output of running the subject
 	Check      CheckOverrides `toml:"check"`
 }
 

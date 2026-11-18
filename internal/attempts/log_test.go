@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -94,5 +95,40 @@ func TestCorruptLineInTheMiddleIsAnError(t *testing.T) {
 	log, _ := Open(path)
 	if _, err := log.All(); err == nil {
 		t.Fatal("want an error for a corrupt line that isn't the last")
+	}
+}
+
+func TestRepsAndAttemptsShareTheLog(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "attempts.jsonl")
+	// A log written before Katas existed: Attempts only, no type field.
+	old := `{"exercise":"enqueue-all","concept":"buffered-vs-unbuffered","outcome":"pass","started":"2026-11-17T09:00:00Z","ended":"2026-11-17T09:10:00Z"}` + "\n"
+	if err := os.WriteFile(path, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	log, _ := Open(path)
+	rep := Rep{Kata: "wait-for-all", Outcome: Pass, Clean: true, Maintenance: true, Checks: 1, Started: t0, Ended: t0.Add(time.Minute)}
+	if err := log.AppendRep(rep); err != nil {
+		t.Fatal(err)
+	}
+	if err := log.Append(sample()); err != nil {
+		t.Fatal(err)
+	}
+	as, err := log.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(as) != 2 || as[0].Exercise != "enqueue-all" || as[1].Exercise != "enqueue-all" || as[1].Transcript == nil {
+		t.Fatalf("attempts = %+v", as)
+	}
+	reps, err := log.Reps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(reps, []Rep{rep}) {
+		t.Fatalf("reps = %+v, want %+v", reps, rep)
+	}
+	data, _ := os.ReadFile(path)
+	if !strings.Contains(string(data), `{"type":"rep","kata":"wait-for-all"`) {
+		t.Errorf("rep record not marked:\n%s", data)
 	}
 }

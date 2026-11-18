@@ -1,5 +1,10 @@
-// Package attempts stores Attempts in an append-only JSONL log. Mastery
-// is never stored; it's derived by replaying the log (ADR 0002).
+// Package attempts stores Attempts and Kata Reps in an append-only JSONL
+// log. Mastery and Fluency are never stored; they're derived by replaying
+// the log (ADR 0002).
+//
+// Each line is one record. Rep records carry "type": "rep"; Attempt
+// records have no type (so logs written before Katas existed read as they
+// are).
 package attempts
 
 import (
@@ -45,7 +50,30 @@ type Attempt struct {
 	Ended         time.Time         `json:"ended"`
 }
 
-// Log is an append-only Attempt log in a JSONL file.
+// Rep is one recorded go at a Kata.
+type Rep struct {
+	Kata    string  `json:"kata"`
+	Outcome Outcome `json:"outcome"` // Pass, Skip or GiveUp
+	// Clean: the first /check passed and no message went to the Tutor.
+	Clean bool `json:"clean"`
+	// Maintenance: the Kata was Fluent and due for maintenance.
+	Maintenance bool      `json:"maintenance,omitempty"`
+	Checks      int       `json:"checks,omitempty"`  // /check runs during the Rep
+	Tutored     bool      `json:"tutored,omitempty"` // a message went to the Tutor
+	Started     time.Time `json:"started"`
+	Ended       time.Time `json:"ended"`
+}
+
+// repType marks Rep records in the log.
+const repType = "rep"
+
+// repRecord is a Rep as stored, with its type.
+type repRecord struct {
+	Type string `json:"type"`
+	Rep
+}
+
+// Log is an append-only log of Attempts and Reps in a JSONL file.
 type Log struct {
 	path string
 }
@@ -60,8 +88,14 @@ func Open(path string) (*Log, error) {
 }
 
 // Append adds an Attempt to the end of the log.
-func (l *Log) Append(a Attempt) error {
-	line, err := json.Marshal(a)
+func (l *Log) Append(a Attempt) error { return l.append(a) }
+
+// AppendRep adds a Rep to the end of the log.
+func (l *Log) AppendRep(r Rep) error { return l.append(repRecord{Type: repType, Rep: r}) }
+
+// append adds one record to the end of the log.
+func (l *Log) append(rec any) error {
+	line, err := json.Marshal(rec)
 	if err != nil {
 		return err
 	}
@@ -93,34 +127,68 @@ func (l *Log) Append(a Attempt) error {
 
 // All returns every Attempt in the order they were appended.
 func (l *Log) All() ([]Attempt, error) {
+	var out []Attempt
+	err := l.each(func(typ string, line []byte) error {
+		if typ != "" {
+			return nil
+		}
+		var a Attempt
+		err := json.Unmarshal(line, &a)
+		out = append(out, a)
+		return err
+	})
+	return out, err
+}
+
+// Reps returns every Rep in the order they were appended.
+func (l *Log) Reps() ([]Rep, error) {
+	var out []Rep
+	err := l.each(func(typ string, line []byte) error {
+		if typ != repType {
+			return nil
+		}
+		var r repRecord
+		err := json.Unmarshal(line, &r)
+		out = append(out, r.Rep)
+		return err
+	})
+	return out, err
+}
+
+// each calls fn with every complete record and its type ("" for an
+// Attempt), in order.
+func (l *Log) each(fn func(typ string, line []byte) error) error {
 	f, err := os.Open(l.path)
 	if os.IsNotExist(err) {
-		return nil, nil
+		return nil
 	}
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer f.Close()
 	data, err := io.ReadAll(f)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	// A final line without a newline is a record torn by a crash; ignore it.
 	if i := bytes.LastIndexByte(data, '\n'); i < len(data)-1 {
 		data = data[:i+1]
 	}
-	var out []Attempt
 	for n, line := range bytes.Split(bytes.TrimSuffix(data, []byte("\n")), []byte("\n")) {
 		if len(line) == 0 {
 			continue
 		}
-		var a Attempt
-		if err := json.Unmarshal(line, &a); err != nil {
-			return nil, fmt.Errorf("%s:%d: %w", l.path, n+1, err)
+		var head struct {
+			Type string `json:"type"`
 		}
-		out = append(out, a)
+		if err := json.Unmarshal(line, &head); err != nil {
+			return fmt.Errorf("%s:%d: %w", l.path, n+1, err)
+		}
+		if err := fn(head.Type, line); err != nil {
+			return fmt.Errorf("%s:%d: %w", l.path, n+1, err)
+		}
 	}
-	return out, nil
+	return nil
 }
 
 // completeEnd returns the offset just after the last newline in f, i.e. the
