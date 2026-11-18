@@ -50,6 +50,7 @@ func PrintSplash(w io.Writer, styled bool, width int) {
 	for _, l := range art {
 		fmt.Fprintln(w, "  "+st.Render(l))
 	}
+	fmt.Fprintln(w)
 	fmt.Fprintln(w, "  "+mutedStyle.Render(tagline))
 }
 
