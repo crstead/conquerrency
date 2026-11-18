@@ -78,6 +78,9 @@ func TestKataValidation(t *testing.T) {
 		{"no canonical", func(f fstest.MapFS) { delete(f, "katas/first/canonical/k.go") }, "missing or empty canonical/"},
 		{"no tests", func(f fstest.MapFS) { delete(f, "katas/first/tests/k_test.go") }, "missing or empty tests/"},
 		{"empty notes", func(f fstest.MapFS) { f["katas/first/notes.md"] = &fstest.MapFile{Data: []byte("\n")} }, "notes.md is empty"},
+		{"heading in spec", func(f fstest.MapFS) {
+			f["katas/first/spec.md"] = &fstest.MapFile{Data: []byte("## Spec\nWrite it.\n")}
+		}, "no headings"},
 		{"boilerplate in spec", func(f fstest.MapFS) {
 			f["katas/first/spec.md"] = &fstest.MapFile{Data: []byte("Write it, then /check.\n")}
 		}, "added by the app"},

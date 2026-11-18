@@ -48,7 +48,7 @@ func TestWarmUpWithoutKatas(t *testing.T) {
 func TestWarmUpEndToEnd(t *testing.T) {
 	e := kataEnv(t)
 	out := e.must("/warmup", "Warm-up: 2 Reps", "Kata · Start N goroutines and wait for them", "Rep 1 of 2",
-		"first Rep: a clean one makes it fluent at once", "Drills: WaitGroup fan-in with close", "HOW TO FINISH", "No tests are provided")
+		"first Rep: a clean one makes it fluent at once", "Drills: WaitGroup fan-in with close", "WHAT TO WRITE", "HOW TO FINISH", "No tests are provided")
 	if strings.Contains(out, "sync.WaitGroup\n") || strings.Contains(out, "CANONICAL") {
 		t.Fatalf("the Canonical version showed before the first pass:\n%s", out)
 	}

@@ -164,7 +164,7 @@ func (s *Session) describeKata(note string, out io.Writer) {
 	}
 	fmt.Fprintln(out, s.text.card(r.k.Title, lines, kataBadge))
 	fmt.Fprintln(out)
-	fmt.Fprintln(out, s.text.md(strings.TrimSpace(r.k.Spec)+"\n\n## How to finish\n"+s.kataHowToFinish(), 0))
+	fmt.Fprintln(out, s.text.md("## What to write\n"+strings.TrimSpace(r.k.Spec)+"\n\n## How to finish\n"+s.kataHowToFinish(), 0))
 }
 
 // repStanding describes where the Kata stands, for its card.
