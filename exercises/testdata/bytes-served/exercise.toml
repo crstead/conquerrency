@@ -1,0 +1,6 @@
+id = "bytes-served"
+title = "Adding up bytes served"
+kind = "analysis"
+concept = "race-shared-state"
+difficulty = 1
+claims = ["race"]

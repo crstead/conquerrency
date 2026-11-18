@@ -1,0 +1,6 @@
+id = "endpoint-stats"
+title = "Request stats per endpoint"
+kind = "construction"
+concept = "race-shared-state"
+difficulty = 3
+claims = ["race"]
