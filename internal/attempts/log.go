@@ -1,4 +1,4 @@
-// Package attempts stores Attempts in an append-only JSONL log. Box state
+// Package attempts stores Attempts in an append-only JSONL log. Strength
 // is never stored; it's derived by replaying the log (ADR 0002).
 package attempts
 

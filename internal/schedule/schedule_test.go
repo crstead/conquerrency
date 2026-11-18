@@ -24,7 +24,7 @@ const (
 	giveUp = attempts.GiveUp
 )
 
-func TestBoxAfterOutcomes(t *testing.T) {
+func TestStrengthAfterOutcomes(t *testing.T) {
 	tests := []struct {
 		name     string
 		outcomes []attempts.Outcome
@@ -35,8 +35,8 @@ func TestBoxAfterOutcomes(t *testing.T) {
 		{"first fail", []attempts.Outcome{fail}, 1},
 		{"only skipped", []attempts.Outcome{skip}, 0},
 		{"pass then partly stays", []attempts.Outcome{pass, partly}, 2},
-		{"climbs one box per pass", []attempts.Outcome{pass, pass, pass}, 4},
-		{"tops out at box 5", []attempts.Outcome{pass, pass, pass, pass, pass, pass}, 5},
+		{"climbs one strength per pass", []attempts.Outcome{pass, pass, pass}, 4},
+		{"tops out at strength 5", []attempts.Outcome{pass, pass, pass, pass, pass, pass}, 5},
 		{"fail resets", []attempts.Outcome{pass, pass, pass, fail}, 1},
 		{"give up resets", []attempts.Outcome{pass, pass, giveUp}, 1},
 		{"skip changes nothing", []attempts.Outcome{pass, pass, skip}, 3},
@@ -47,9 +47,9 @@ func TestBoxAfterOutcomes(t *testing.T) {
 			for i, o := range tt.outcomes {
 				history = append(history, at(i, "c1", "c1-a", o))
 			}
-			got := Boxes(history)["c1"].Box
+			got := Strengths(history)["c1"].Strength
 			if got != tt.want {
-				t.Fatalf("box = %d, want %d", got, tt.want)
+				t.Fatalf("strength = %d, want %d", got, tt.want)
 			}
 		})
 	}
@@ -72,7 +72,7 @@ func TestNextStartsWithFirstConceptAtEasiestExercise(t *testing.T) {
 }
 
 func TestNotYetDueConceptLeavesRoomForNewOne(t *testing.T) {
-	history := []attempts.Attempt{at(0, "c1", "c1-b", pass)} // Box 2: due on day 3
+	history := []attempts.Attempt{at(0, "c1", "c1-b", pass)} // Strength 2: due on day 3
 	got, _ := Next(cur, history, on(2))
 	if got.Concept != "c2" || got.Reason != NewConcept {
 		t.Fatalf("day 2: got %+v, want new concept c2", got)
@@ -80,7 +80,7 @@ func TestNotYetDueConceptLeavesRoomForNewOne(t *testing.T) {
 }
 
 func TestDueReviewComesBeforeNewConcept(t *testing.T) {
-	history := []attempts.Attempt{at(0, "c1", "c1-b", pass)} // Box 2: due on day 3
+	history := []attempts.Attempt{at(0, "c1", "c1-b", pass)} // Strength 2: due on day 3
 	got, _ := Next(cur, history, on(3))
 	if got.Concept != "c1" || got.Reason != DueReview {
 		t.Fatalf("day 3: got %+v, want a review of c1", got)
@@ -88,7 +88,7 @@ func TestDueReviewComesBeforeNewConcept(t *testing.T) {
 }
 
 func TestDueDatesCountCalendarDays(t *testing.T) {
-	late := at(0, "c1", "c1-b", fail) // Box 1: due the next day
+	late := at(0, "c1", "c1-b", fail) // Strength 1: due the next day
 	late.Ended = time.Date(2026, 11, 17, 21, 0, 0, 0, time.UTC)
 	nextMorning := time.Date(2026, 11, 18, 8, 0, 0, 0, time.UTC)
 	got, _ := Next(cur, []attempts.Attempt{late}, nextMorning)
@@ -99,8 +99,8 @@ func TestDueDatesCountCalendarDays(t *testing.T) {
 
 func TestMostOverdueReviewFirst(t *testing.T) {
 	history := []attempts.Attempt{
-		at(0, "c1", "c1-b", pass), // Box 2: due day 3
-		at(0, "c2", "c2-a", fail), // Box 1: due day 1, so more overdue
+		at(0, "c1", "c1-b", pass), // Strength 2: due day 3
+		at(0, "c2", "c2-a", fail), // Strength 1: due day 1, so more overdue
 	}
 	got, _ := Next(cur, history, on(5))
 	if got.Concept != "c2" || got.Reason != DueReview {
@@ -111,7 +111,7 @@ func TestMostOverdueReviewFirst(t *testing.T) {
 func TestReviewAvoidsRecentlyUsedExercises(t *testing.T) {
 	history := []attempts.Attempt{
 		at(0, "c1", "c1-b", fail),
-		at(1, "c1", "c1-a", pass), // Box 2 (target Difficulty 2), due day 4
+		at(1, "c1", "c1-a", pass), // Strength 2 (target Difficulty 2), due day 4
 	}
 	// c1-a and c1-b were the last 2 used; of c1-c (3) and c1-d (2), c1-d is
 	// closer to the target.
@@ -126,7 +126,7 @@ func TestReviewTiesGoToLeastRecentlySeen(t *testing.T) {
 		at(0, "c1", "c1-d", fail),
 		at(1, "c1", "c1-a", fail),
 		at(2, "c1", "c1-b", pass),
-		at(3, "c1", "c1-c", pass), // Box 3 (target 2), due day 10
+		at(3, "c1", "c1-c", pass), // Strength 3 (target 2), due day 10
 	}
 	// c1-a and c1-d are both Difficulty 2; c1-d was seen longer ago.
 	got, _ := Next(cur, history, on(10))
@@ -135,11 +135,11 @@ func TestReviewTiesGoToLeastRecentlySeen(t *testing.T) {
 	}
 }
 
-func TestHighBoxPrefersHardExercises(t *testing.T) {
+func TestHighStrengthPrefersHardExercises(t *testing.T) {
 	history := []attempts.Attempt{
 		at(0, "c1", "c1-b", pass),
 		at(1, "c1", "c1-a", pass),
-		at(2, "c1", "c1-d", pass), // Box 4 (target 3), due day 18
+		at(2, "c1", "c1-d", pass), // Strength 4 (target 3), due day 18
 	}
 	got, _ := Next(cur, history, on(18))
 	if got.Exercise != "c1-c" {
@@ -150,7 +150,7 @@ func TestHighBoxPrefersHardExercises(t *testing.T) {
 func TestSkippedExerciseCountsAsRecentlySeen(t *testing.T) {
 	history := []attempts.Attempt{
 		at(0, "c1", "c1-a", fail),
-		at(0, "c1", "c1-b", skip), // Box 1 (target 1), due day 1
+		at(0, "c1", "c1-b", skip), // Strength 1 (target 1), due day 1
 	}
 	// c1-b is the only Difficulty 1 exercise, but it was just skipped.
 	got, _ := Next(cur, history, on(1))
@@ -179,14 +179,14 @@ func TestNothingToDoWhenAllStartedAndNoneDue(t *testing.T) {
 
 func TestUpcomingListsStartedConceptsBySoonestDue(t *testing.T) {
 	history := []attempts.Attempt{
-		at(0, "c1", "c1-b", pass), // Box 2: due day 3
-		at(1, "c2", "c2-a", fail), // Box 1: due day 2
+		at(0, "c1", "c1-b", pass), // Strength 2: due day 3
+		at(1, "c2", "c2-a", fail), // Strength 1: due day 2
 		at(1, "gone", "x", fail),  // no longer in the curriculum
 	}
 	got := Upcoming(cur, history, time.UTC)
 	want := []Due{
-		{Concept: "c2", Box: 1, At: on(2).Truncate(24 * time.Hour)},
-		{Concept: "c1", Box: 2, At: on(3).Truncate(24 * time.Hour)},
+		{Concept: "c2", Strength: 1, At: on(2).Truncate(24 * time.Hour)},
+		{Concept: "c1", Strength: 2, At: on(3).Truncate(24 * time.Hour)},
 	}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 		t.Fatalf("got  %+v\nwant %+v", got, want)
@@ -195,11 +195,11 @@ func TestUpcomingListsStartedConceptsBySoonestDue(t *testing.T) {
 
 func TestPracticeWithinSubset(t *testing.T) {
 	history := []attempts.Attempt{
-		at(0, "c1", "c1-b", pass), // Box 2, due day 3
-		at(0, "c2", "c2-a", fail), // Box 1, due day 1
+		at(0, "c1", "c1-b", pass), // Strength 2, due day 3
+		at(0, "c2", "c2-a", fail), // Strength 1, due day 1
 	}
 	// Restricted to c1 before it's due: still practise it, as a Review
-	// that isn't due yet, at its Box's target Difficulty.
+	// that isn't due yet, at its Strength's target Difficulty.
 	got, ok := NextIn(cur, history, on(1), []string{"c1"})
 	if !ok || got.Concept != "c1" || got.Reason != Practice || got.Exercise != "c1-a" {
 		t.Fatalf("got %+v, want early practice of c1 with c1-a", got)

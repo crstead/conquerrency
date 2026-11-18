@@ -154,7 +154,7 @@ func TestAnalysisSelfGradedPass(t *testing.T) {
 	e.must("/run", "all goroutines are asleep")
 	e.must("/verdict", "Expected answer", "Rubric:", "[p]ass")
 	e.must("x", "Your Verdict")
-	e.must("p", "Recorded: pass", "Box 2")
+	e.must("p", "Recorded: pass", "Strength ●●○○○ 2/5")
 	a := e.attempts()
 	last := a[len(a)-1]
 	if last.Exercise != "request-reply" || last.Outcome != attempts.Pass || !last.SelfGraded || len(last.Transcript) != 1 {
@@ -191,7 +191,7 @@ func TestConstructionPassNeedsPassingChecksAndReasoning(t *testing.T) {
 func TestGiveUpShowsSolutionAndCountsAsFail(t *testing.T) {
 	e := newEnv(t)
 	e.do("/next")
-	e.must("/giveup", "Reference solution", "make(chan string, len(jobs))", "Box 1")
+	e.must("/giveup", "Reference solution", "make(chan string, len(jobs))", "Strength ●○○○○ 1/5")
 	if a := e.attempts(); a[0].Outcome != attempts.GiveUp || a[0].SelfGraded {
 		t.Fatalf("recorded %+v", a[0])
 	}
@@ -203,7 +203,7 @@ func TestPracticeAndStats(t *testing.T) {
 	e.must("/practice channels", "Enqueue every job up front")
 	e.must("/flag the prompt is ambiguous", "Flagged")
 	e.do("/giveup")
-	e.must("/stats", "Box 1: Buffered vs unbuffered blocking", "Not started: 5 of 6", "Weakest Concepts")
+	e.must("/stats", "●○○○○ 1/5  Buffered vs unbuffered blocking", "Not started: 5 of 6", "Most missed Concepts")
 	data, err := os.ReadFile(filepath.Join(e.root, "..", "data", "flags.jsonl"))
 	if err != nil || !strings.Contains(string(data), "ambiguous") {
 		t.Fatalf("flags: %s %v", data, err)
@@ -253,7 +253,7 @@ func TestTutorChatAndVerdict(t *testing.T) {
 	if len(ex.Rubric) != 4 {
 		t.Fatalf("test assumes 4 Rubric points, got %d", len(ex.Rubric))
 	}
-	e.must("/verdict", "Tutor Verdict: pass", "✓ 1.", "Independence: independent", "You traced the deadlock yourself", "Box 2")
+	e.must("/verdict", "Tutor Verdict: pass", "✓ 1.", "Independence: independent", "You traced the deadlock yourself", "Strength ●●○○○ 2/5")
 	last := e.attempts()[1]
 	if last.Outcome != attempts.Pass || last.SelfGraded || last.Tutor != "fake/v1" || last.Independence != "independent" || len(last.Transcript) != 2 {
 		t.Fatalf("recorded %+v", last)
@@ -280,5 +280,20 @@ func TestTutorFailureFallsBackToSelfGrading(t *testing.T) {
 	e.must("c", "Recorded: partly correct")
 	if a := e.attempts()[0]; !a.SelfGraded || a.Tutor != "" {
 		t.Fatalf("recorded %+v", a)
+	}
+}
+
+func TestStatus(t *testing.T) {
+	e := newEnv(t)
+	if got := e.s.Status(); got != "6 of 6 Concepts not started" {
+		t.Errorf("idle status = %q", got)
+	}
+	e.do("/next")
+	if got := e.s.Status(); !strings.Contains(got, "enqueue-all · Buffered vs unbuffered blocking · new Concept · not checked yet") {
+		t.Errorf("active status = %q", got)
+	}
+	e.do("/giveup")
+	if got := e.s.Status(); got != "next Review tomorrow · 5 of 6 Concepts not started" {
+		t.Errorf("after give-up status = %q", got)
 	}
 }

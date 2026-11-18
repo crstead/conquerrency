@@ -12,7 +12,7 @@ You know what a goroutine leak is. You've read the blog posts about closing chan
 
 - **You retrieve, you don't reread.** Every exercise makes you produce the reasoning: fix the code, or explain in your own words what a program does and why. Recall is what builds long-term memory.
 - **Reality is the judge.** Your code runs under the race detector, many times over at GOMAXPROCS 1, 2 and 4, with a goroutine-leak check and a deadlock timeout. Analysis answers are checked against what the program really does.
-- **Spaced, not crammed.** Each Concept moves through a Leitner schedule: get it right and it comes back after 1, 3, 7, 16, then 35 days. Get it wrong and it's back tomorrow.
+- **Spaced, not crammed.** Each Concept has a Strength from 1 to 5 (●●○○○). Get it right and it comes back after longer and longer gaps: 1, 3, 7, 16, then 35 days. Get it wrong and its Strength drops back to 1, so it's back tomorrow.
 - **Same idea, different code.** Each Review uses a different exercise in a new setting, so you learn the pattern, not one snippet.
 - **A Tutor that won't spoil it.** An LLM Tutor answers your questions with a question or a hint, never the fix, and records how much of the reasoning was yours.
 
@@ -37,7 +37,7 @@ As written, any call to Enqueue with at least one job never returns. Fix it.
 - **Construction exercises**: write or fix concurrent code. `/check` runs it through the checks above, plus hidden tests that reject the tempting wrong fixes.
 - **Analysis exercises**: read a program and explain what it does and what's wrong with it. Only once you've answered does `/run` show what it really does.
 
-The Tutor (through the `codex` or `claude` CLI you already have) grades each Attempt against a Rubric. A pass needs reasoning you stated yourself. Leaning on hints caps it at "partly correct", which keeps the Concept in its Box. A fail sends it back to the start.
+The Tutor (through the `codex` or `claude` CLI you already have) grades each Attempt against a Rubric. A pass needs reasoning you stated yourself. Leaning on hints caps it at "partly correct", which leaves the Concept's Strength where it is. A fail drops it back to 1.
 
 Every exercise is verified by running it (`conq selftest`). The buggy code really races, leaks or deadlocks, and does so on every run. The Reference solutions pass, and the tempting wrong fixes fail.
 
@@ -97,7 +97,7 @@ conq
 | `/skip` | abandon without penalty |
 | `/giveup` | show the Reference solution; counts as a fail |
 | `/flag <note>` | report the exercise as possibly wrong |
-| `/stats` | Concepts by Box, upcoming Reviews, weakest Concepts |
+| `/stats` | Concepts by Strength, upcoming Reviews, most missed Concepts |
 | `/show` | show the active exercise again |
 | `/edit` | write a long message in `$EDITOR` |
 | `/quit` | leave; an unfinished Attempt resumes next time |

@@ -186,7 +186,7 @@ const help = `Commands:
   /skip                 abandon without penalty
   /giveup               show the Reference solution; counts as a fail
   /flag <note>          report the exercise as possibly wrong
-  /stats                Concepts by Box, upcoming Reviews, weakest Concepts
+  /stats                Concepts by Strength, upcoming Reviews, most missed
   /show                 show the active exercise again
   /edit                 write a long message in $EDITOR
   /quit                 leave (an active Attempt resumes next time)
@@ -714,9 +714,9 @@ func (s *Session) end(o attempts.Outcome, how ending, code check.Files, out io.W
 	s.active = nil
 
 	if h, ok := s.history(out); ok && o != attempts.Skip {
-		if st, ok := schedule.Boxes(h)[a.ex.Concept]; ok {
+		if st, ok := schedule.Strengths(h)[a.ex.Concept]; ok {
 			k, _ := s.catalog.Concept(a.ex.Concept)
-			fmt.Fprintf(out, "\nRecorded: %s. %s is in Box %d; next Review %s.\n", o, k.Title, st.Box, st.Due(s.now().Location()).Format("Mon 2 Jan"))
+			fmt.Fprintf(out, "\nRecorded: %s. %s: Strength %s; next Review %s.\n", o, k.Title, strength(st.Strength), s.when(st.Due(s.now().Location())))
 		}
 	} else if o == attempts.Skip {
 		fmt.Fprintln(out, "Skipped; no effect on your schedule.")
@@ -753,21 +753,21 @@ func (s *Session) stats(out io.Writer) {
 		return
 	}
 	now := s.now()
-	boxes := schedule.Boxes(h)
+	strengths := schedule.Strengths(h)
 	title := func(id string) string { k, _ := s.catalog.Concept(id); return k.Title }
 
-	fmt.Fprintln(out, "Concepts by Box")
+	fmt.Fprintln(out, "Concepts by Strength")
 	started := 0
-	for b := 1; b <= schedule.MaxBox; b++ {
+	for b := schedule.MaxStrength; b >= 1; b-- {
 		var names []string
 		for _, k := range s.catalog.Concepts {
-			if st, ok := boxes[k.ID]; ok && st.Box == b {
+			if st, ok := strengths[k.ID]; ok && st.Strength == b {
 				names = append(names, k.Title)
 			}
 		}
 		started += len(names)
 		if len(names) > 0 {
-			fmt.Fprintf(out, "  Box %d: %s\n", b, strings.Join(names, "; "))
+			fmt.Fprintf(out, "  %s  %s\n", strength(b), strings.Join(names, "; "))
 		}
 	}
 	fmt.Fprintf(out, "  Not started: %d of %d Concepts\n", len(s.catalog.Concepts)-started, len(s.catalog.Concepts))
@@ -775,11 +775,7 @@ func (s *Session) stats(out io.Writer) {
 	if up := schedule.Upcoming(s.curriculum, h, now.Location()); len(up) > 0 {
 		fmt.Fprintln(out, "\nUpcoming Reviews")
 		for _, d := range up[:min(len(up), 8)] {
-			when := d.At.Format("Mon 2 Jan")
-			if !now.Before(d.At) {
-				when = "due now"
-			}
-			fmt.Fprintf(out, "  %-10s %s (Box %d)\n", when, title(d.Concept), d.Box)
+			fmt.Fprintf(out, "  %-20s %s  %s\n", s.when(d.At), strength(d.Strength), title(d.Concept))
 		}
 	}
 
@@ -814,9 +810,99 @@ func (s *Session) stats(out io.Writer) {
 		return strings.Compare(a.id, b.id)
 	})
 	if len(ws) > 0 {
-		fmt.Fprintln(out, "\nWeakest Concepts")
+		fmt.Fprintln(out, "\nMost missed Concepts")
 		for _, w := range ws[:min(len(ws), 3)] {
 			fmt.Fprintf(out, "  %s: %d of the last %d Attempts failed\n", title(w.id), w.fails, w.of)
 		}
 	}
+}
+
+// strength shows a Strength as a meter, like "●●○○○ 2/5".
+func strength(n int) string {
+	return strings.Repeat("●", n) + strings.Repeat("○", schedule.MaxStrength-n) + fmt.Sprintf(" %d/%d", n, schedule.MaxStrength)
+}
+
+// when describes a due date relative to today, like "Thu 19 Nov (in 3 days)".
+func (s *Session) when(due time.Time) string {
+	now := s.now().In(due.Location())
+	y, m, d := now.Date()
+	today := time.Date(y, m, d, 0, 0, 0, 0, due.Location())
+	days := int(due.Sub(today).Hours()+12) / 24
+	switch {
+	case days <= 0:
+		return "due now"
+	case days == 1:
+		return "tomorrow"
+	default:
+		return fmt.Sprintf("%s (in %d days)", due.Format("Mon 2 Jan"), days)
+	}
+}
+
+// Status is a one-line summary of where things stand, for the status bar:
+// the active exercise, its Concept's Strength and the latest check, or
+// else what's due. Don't call it while a command is running.
+func (s *Session) Status() string {
+	h, err := s.log.All()
+	if err != nil {
+		h = nil
+	}
+	now := s.now()
+	strengths := schedule.Strengths(h)
+	due := 0
+	var next time.Time
+	for _, d := range schedule.Upcoming(s.curriculum, h, now.Location()) {
+		if s.active != nil && d.Concept == s.active.ex.Concept {
+			continue
+		}
+		if !now.Before(d.At) {
+			due++
+		} else if next.IsZero() {
+			next = d.At
+		}
+	}
+	reviews := ""
+	switch due {
+	case 0:
+	case 1:
+		reviews = "1 Review due"
+	default:
+		reviews = fmt.Sprintf("%d Reviews due", due)
+	}
+
+	var parts []string
+	if a := s.active; a != nil {
+		k, _ := s.catalog.Concept(a.ex.Concept)
+		parts = append(parts, a.ex.ID, k.Title)
+		if st, ok := strengths[a.ex.Concept]; ok {
+			parts = append(parts, "Strength "+strength(st.Strength))
+		} else {
+			parts = append(parts, "new Concept")
+		}
+		if a.ex.Kind == exercise.Construction {
+			switch o := a.lastCheck; {
+			case o == nil:
+				parts = append(parts, "not checked yet")
+			case o.Passed:
+				parts = append(parts, "✓ checks pass")
+			default:
+				parts = append(parts, "✗ "+o.Summary())
+			}
+		}
+		if reviews != "" {
+			parts = append(parts, reviews)
+		}
+		return strings.Join(parts, " · ")
+	}
+	if reviews != "" {
+		parts = append(parts, reviews)
+	} else if !next.IsZero() {
+		parts = append(parts, "next Review "+s.when(next))
+	}
+	if n := len(s.catalog.Concepts) - len(strengths); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d of %d Concepts not started", n, len(s.catalog.Concepts)))
+	}
+	if len(parts) == 0 {
+		return "all caught up"
+	}
+	return strings.Join(parts, " · ")
 }

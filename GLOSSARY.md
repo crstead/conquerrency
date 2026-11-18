@@ -74,9 +74,9 @@ _Avoid_: Effort, autonomy, help level
 
 ### Scheduling
 
-**Box**:
-The level a concept sits at in the review schedule; higher boxes mean longer gaps until the next review.
-_Avoid_: Level, stage, bucket
+**Strength**:
+How well a Concept is held in memory, from 1 to 5, as tracked by the review schedule; the higher the Strength, the longer the gap until its next Review.
+_Avoid_: Box, level, stage, bucket, mastery
 
 **Review**:
 Practising a concept again when it falls due, using an exercise you haven't seen recently.

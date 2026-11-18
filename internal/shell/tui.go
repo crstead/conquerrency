@@ -14,6 +14,7 @@ import (
 	"charm.land/bubbles/v2/textarea"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // Run runs the session shell. On a terminal it uses an inline Bubble Tea
@@ -71,8 +72,11 @@ func (w *lineWriter) Write(b []byte) (int, error) {
 		if i < 0 {
 			return len(b), nil
 		}
-		line := string(w.buf.Next(i + 1))
-		w.prog.Load().Println(strings.TrimSuffix(line, "\n"))
+		line := strings.TrimSuffix(string(w.buf.Next(i+1)), "\n")
+		if line == "" {
+			line = " " // Println drops empty lines, and with them paragraph breaks
+		}
+		w.prog.Load().Println(line)
 	}
 }
 
@@ -91,6 +95,7 @@ type model struct {
 	busy   bool
 	cancel context.CancelFunc // cancels the running command
 	width  int
+	status string // refreshed between commands, never while one runs
 }
 
 type doneMsg struct{ quit bool }
@@ -104,6 +109,7 @@ var (
 	promptStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("6")).Bold(true)
 	echoStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
 	busyStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
+	statusStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
 )
 
 func newModel(ctx context.Context, s *Session) *model {
@@ -119,7 +125,7 @@ func newModel(ctx context.Context, s *Session) *model {
 	styles.Focused.CursorLine = lipgloss.NewStyle()
 	ta.SetStyles(styles)
 	ta.Focus()
-	m := &model{ctx: ctx, s: s, prog: &progRef{}, input: ta, width: 80}
+	m := &model{ctx: ctx, s: s, prog: &progRef{}, input: ta, width: 80, status: s.Status()}
 	m.setPrompt()
 	return m
 }
@@ -151,6 +157,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.quit {
 			return m, tea.Quit
 		}
+		m.status = m.s.Status()
 		m.setPrompt()
 		return m, m.input.Focus()
 
@@ -255,8 +262,9 @@ func (m *model) editor() tea.Cmd {
 }
 
 func (m *model) View() tea.View {
+	status := statusStyle.Render(ansi.Truncate("── "+m.status+" ", max(m.width-1, 10), "…"))
 	if m.busy {
-		return tea.NewView(busyStyle.Render("  working… (ctrl+c cancels)"))
+		return tea.NewView(status + "\n" + busyStyle.Render("  working… (ctrl+c cancels)"))
 	}
-	return tea.NewView(m.input.View())
+	return tea.NewView(status + "\n" + m.input.View())
 }
