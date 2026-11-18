@@ -34,7 +34,7 @@ The result moves the Concept's **Strength** (1 to 5), which sets when it comes b
 | Pass | up one (max 5) |
 | Partly correct | unchanged |
 | Fail or give up | back to 1 |
-| Skip | unchanged, and the Attempt isn't recorded |
+| Skip | unchanged; no effect on when it comes back |
 
 A pass needs passing checks (Construction) **and** reasoning you stated yourself. Leaning on the Tutor's hints caps the result at partly correct. The app enforces this whatever the Tutor says.
 
