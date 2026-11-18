@@ -1,6 +1,10 @@
-A send on an unbuffered channel completes only when another goroutine receives at the same moment. Here every goroutine sends to acquire before it does any work, and the only receives are the releases that come after the work. So every goroutine blocks on its acquire, no one ever reaches a release, and `wg.Wait` waits forever. An unbuffered channel is a semaphore with zero permits.
+A send on an unbuffered channel completes only when another goroutine receives at the same moment. Here every goroutine sends to acquire before it does any work, and the only receives are the releases that come after the work.
 
-A buffered channel's send blocks only when the buffer is full, so its capacity is exactly the number of sends that can complete with no receiver. With `make(chan struct{}, limit)`, the first `limit` goroutines fill the buffer and run `work`; the rest block on the acquire until a running call finishes and receives, which frees one slot and lets one waiting goroutine in.
+So every goroutine blocks on its acquire, no one ever reaches a release, and `wg.Wait` waits forever. An unbuffered channel is a semaphore with zero permits.
+
+A buffered channel's send blocks only when the buffer is full, so its capacity is exactly the number of sends that can complete with no receiver.
+
+With `make(chan struct{}, limit)`, the first `limit` goroutines fill the buffer and run `work`; the rest block on the acquire until a running call finishes and receives, which frees one slot and lets one waiting goroutine in.
 
 The capacity is the limit, so the tempting values are wrong in different ways. `len(items)` never blocks anyone, so every call runs at once and the limit means nothing. `1` turns the semaphore into a mutex: it's safe, but only one call ever runs, however large `limit` is.
 

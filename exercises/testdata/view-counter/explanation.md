@@ -1,4 +1,6 @@
-`c.n++` looks like one step but is three: load `n`, add 1, store the result. Two goroutines can both load 41 and both store 42, and one view is lost. Run without `-race` on a multi-core machine, the example's 8000 views often come out short, sometimes by thousands. Even when the total happens to be right, the program has a data race: two goroutines access `n`, at least one of them writes, and nothing orders the accesses. The race detector reports it whether or not an update was actually lost.
+`c.n++` looks like one step but is three: load `n`, add 1, store the result. Two goroutines can both load 41 and both store 42, and one view is lost. Run without `-race` on a multi-core machine, the example's 8000 views often come out short, sometimes by thousands.
+
+Even when the total happens to be right, the program has a data race: two goroutines access `n`, at least one of them writes, and nothing orders the accesses. The race detector reports it whether or not an update was actually lost.
 
 Either fix works:
 

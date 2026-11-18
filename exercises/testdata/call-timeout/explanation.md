@@ -1,4 +1,8 @@
-When the deadline wins the `select`, `Call` returns, and nothing will ever receive from `ch` again. The goroutine is still running `f`. When `f` finishes, the goroutine tries `ch <- f()` on an unbuffered channel, which needs a receiver at the same moment, and there will never be one. It blocks forever: a goroutine leak, one for every call that times out. `Call` itself returns the right thing at the right time, which is why the bug is easy to miss.
+When the deadline wins the `select`, `Call` returns, and nothing will ever receive from `ch` again. The goroutine is still running `f`.
+
+When `f` finishes, the goroutine tries `ch <- f()` on an unbuffered channel, which needs a receiver at the same moment, and there will never be one. It blocks forever: a goroutine leak, one for every call that times out.
+
+`Call` itself returns the right thing at the right time, which is why the bug is easy to miss.
 
 The fix is to give the one result somewhere to go: `make(chan int, 1)`. A buffered send blocks only when the buffer is full, so the send completes whether or not `Call` is still waiting, and the goroutine exits. One sender needs one slot.
 

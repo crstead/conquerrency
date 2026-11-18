@@ -1,6 +1,8 @@
 `for r := range ch` only ends when the channel is **closed** and drained. `PingAll` starts one goroutine per host, each of them sends one `Result` and exits, but nothing ever closes `out`. After the last result the caller waits for a next value or a close that can never come, and the program deadlocks.
 
-Only the senders know when there is nothing more to send, and here there are several of them, so no single one can close: the channel must be closed once, after **all** of them have sent. That is what the `WaitGroup` is for. `wg.Go` adds 1 to the counter before it starts each goroutine and calls `Done` when the goroutine returns, so `wg.Wait` returns exactly when every pinger has sent. Then close:
+Only the senders know when there is nothing more to send, and here there are several of them, so no single one can close: the channel must be closed once, after **all** of them have sent.
+
+That is what the `WaitGroup` is for. `wg.Go` adds 1 to the counter before it starts each goroutine and calls `Done` when the goroutine returns, so `wg.Wait` returns exactly when every pinger has sent. Then close:
 
 ```go
 go func() {

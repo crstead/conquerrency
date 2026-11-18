@@ -2,7 +2,11 @@ A buffered channel doesn't remove blocking, it postpones it: a send completes wi
 
 The first call has three negative records. All three error sends fit in the buffer, every goroutine finishes, `wg.Wait` returns, and the loop drains the buffer after `close`. It prints `3`. The ordering of goroutines doesn't matter; only the count of errors does.
 
-The second call has four negative records. Three sends fill the buffer and the fourth blocks, whichever goroutine it happens to be. That goroutine never calls `Done`, so `wg.Wait` never returns, so main never reaches the receiving loop that would make room. Every goroutine is blocked and the runtime aborts with `fatal error: all goroutines are asleep - deadlock!`. It's deterministic: four sends into three slots with no receiver always leaves one stuck.
+The second call has four negative records. Three sends fill the buffer and the fourth blocks, whichever goroutine it happens to be.
+
+That goroutine never calls `Done`, so `wg.Wait` never returns, so main never reaches the receiving loop that would make room. Every goroutine is blocked and the runtime aborts with `fatal error: all goroutines are asleep - deadlock!`.
+
+It's deterministic: four sends into three slots with no receiver always leaves one stuck.
 
 Two fixes work for any input:
 
@@ -12,7 +16,11 @@ Two fixes work for any input:
 Merely moving the receiving loop above `wg.Wait` doesn't work: `range errs` ends only when `errs` is closed, and the close comes after `wg.Wait`, so main now waits on the range forever.
 
 ## Answer
-It prints `3` and then crashes with `fatal error: all goroutines are asleep - deadlock!`. The first call produces 3 errors, which all fit in the buffer of 3, so every goroutine finishes, `wg.Wait` returns and the errors are drained. The second call produces 4 errors: three fill the buffer, the fourth send blocks because nothing receives until after `wg.Wait`, that goroutine never calls `Done`, and `wg.Wait` blocks forever. Fix: `make(chan error, len(records))`, so every goroutine's single send always has room; or close `errs` from a goroutine that does `wg.Wait(); close(errs)` and range over `errs` in `validateAll` immediately, so receives happen while senders are still running.
+It prints `3` and then crashes with `fatal error: all goroutines are asleep - deadlock!`.
+
+- The first call produces 3 errors, which all fit in the buffer of 3, so every goroutine finishes, `wg.Wait` returns and the errors are drained.
+- The second call produces 4 errors: three fill the buffer, the fourth send blocks because nothing receives until after `wg.Wait`, that goroutine never calls `Done`, and `wg.Wait` blocks forever.
+- Fix: `make(chan error, len(records))`, so every goroutine's single send always has room; or close `errs` from a goroutine that does `wg.Wait(); close(errs)` and range over `errs` in `validateAll` immediately, so receives happen while senders are still running.
 
 ## Rubric
 1. The first call prints `3`: its three errors all fit in the buffer of 3, so no send blocks and `wg.Wait` returns.

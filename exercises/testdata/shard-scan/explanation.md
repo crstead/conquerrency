@@ -1,6 +1,12 @@
-"The sender closes" is the right rule when there is one sender. `scanShard` follows it, and with one shard `Scan` works. With several shards there are several senders on the same channel, and each of them closes it when it's done. The first scanner to finish closes `out`, which ends the caller's range early; every other scanner then panics, with "send on closed channel" if it still has a row to send, or "close of closed channel" when it reaches its own `close`.
+"The sender closes" is the right rule when there is one sender. `scanShard` follows it, and with one shard `Scan` works.
 
-With several senders, none of them knows it's the last, so none of them may close. Take the close out of `scanShard` and give it to the one place that can know when every scanner is done: a `sync.WaitGroup`. Start each scanner with `wg.Go` (Go 1.25+; it adds 1 to the counter before starting the goroutine and calls `Done` when it returns), then close once after `wg.Wait`:
+With several shards there are several senders on the same channel, and each of them closes it when it's done.
+
+The first scanner to finish closes `out`, which ends the caller's range early; every other scanner then panics, with "send on closed channel" if it still has a row to send, or "close of closed channel" when it reaches its own `close`.
+
+With several senders, none of them knows it's the last, so none of them may close.
+
+Take the close out of `scanShard` and give it to the one place that can know when every scanner is done: a `sync.WaitGroup`. Start each scanner with `wg.Go` (Go 1.25+; it adds 1 to the counter before starting the goroutine and calls `Done` when it returns), then close once after `wg.Wait`:
 
 ```go
 go func() {

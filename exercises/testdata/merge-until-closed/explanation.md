@@ -1,4 +1,6 @@
-The starter returns as soon as *either* input is closed. In the example, `quick` is closed with its values already buffered, so `Merge` forwards 1, 2 and 3, sees `quick` closed and closes `out`, long before the slow feed sends 10. The values still to come on the other input are never received, and the goroutine sending them blocks forever on its next send: a goroutine leak.
+The starter returns as soon as *either* input is closed. In the example, `quick` is closed with its values already buffered, so `Merge` forwards 1, 2 and 3, sees `quick` closed and closes `out`, long before the slow feed sends 10.
+
+The values still to come on the other input are never received, and the goroutine sending them blocks forever on its next send: a goroutine leak.
 
 Waiting for both inputs means remembering which ones have closed and no longer selecting on them. Two facts make that easy:
 

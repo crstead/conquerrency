@@ -1,6 +1,14 @@
-Every map access in the starter happens with the mutex held, so there is no data race, and the race detector reports nothing. The bug is in what happens between the locked steps. `Price` checks the map, releases the lock, fetches, and only later locks again to store. Five goroutines asking for `lamp` at the same time all check before any of them has stored, all see a miss, and all call the pricing service: the example test sees 5 calls instead of 1.
+Every map access in the starter happens with the mutex held, so there is no data race, and the race detector reports nothing.
 
-This is a check-then-act race. Each step is safe on its own, but the decision ("it's missing, so fetch it") is based on a state that can change before the action completes. Locking each access separately can't fix that; the lock has to be held from the check through to the store, so that "check, fetch, store" is one critical section. Then the first caller fetches while the rest wait on the mutex, and when they get it the price is already in the map.
+The bug is in what happens between the locked steps. `Price` checks the map, releases the lock, fetches, and only later locks again to store.
+
+Five goroutines asking for `lamp` at the same time all check before any of them has stored, all see a miss, and all call the pricing service: the example test sees 5 calls instead of 1.
+
+This is a check-then-act race. Each step is safe on its own, but the decision ("it's missing, so fetch it") is based on a state that can change before the action completes.
+
+Locking each access separately can't fix that; the lock has to be held from the check through to the store, so that "check, fetch, store" is one critical section.
+
+Then the first caller fetches while the rest wait on the mutex, and when they get it the price is already in the map.
 
 Tempting fixes that fail:
 
