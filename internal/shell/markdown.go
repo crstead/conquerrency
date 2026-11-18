@@ -40,7 +40,6 @@ var (
 	codeStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("116"))
 	codeBlockStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("152"))
 	labelStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("176")).Bold(true)
-	sectionStyle   = lipgloss.NewStyle().Foreground(accent).Bold(true)
 	markerStyle    = lipgloss.NewStyle().Foreground(muted)
 	mutedStyle     = lipgloss.NewStyle().Foreground(muted)
 	titleStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("231")).Bold(true)
@@ -124,7 +123,7 @@ func (f *textFormat) md(s string, indent int) string {
 				out = append(out, "")
 			}
 			name := heading.ReplaceAllString(line, "")
-			out = append(out, pad+f.sectionLabel(name))
+			out = append(out, pad+f.sectionLabel(name, indent))
 			prefix = pad + f.bar(name)
 			blank = false
 		case listItem.MatchString(line):
@@ -151,17 +150,33 @@ func (f *textFormat) md(s string, indent int) string {
 // for the checklist.
 var callouts = map[string]color.Color{"your task": callout, "questions": callout, "how to finish": accent}
 
-// sectionLabel renders a section heading: coloured capitals on a terminal,
-// plain capitals otherwise.
-func (f *textFormat) sectionLabel(name string) string {
+// heading is the colour of section labels that aren't callouts.
+var headingColor = lipgloss.Color("80") // teal
+
+// sectionLabel renders a section heading: plain capitals off a terminal; on
+// one, coloured capitals behind a marker, followed by a faint rule to the
+// measure so each section is clearly separated from the last.
+func (f *textFormat) sectionLabel(name string, indent int) string {
 	label := strings.ToUpper(name)
 	if !f.styled.Load() {
 		return label
 	}
-	if c, ok := callouts[strings.ToLower(name)]; ok {
-		return lipgloss.NewStyle().Foreground(c).Bold(true).Render("▶ " + label)
+	c, ok := callouts[strings.ToLower(name)]
+	mark := "▌ "
+	if ok {
+		mark = "▶ "
+	} else {
+		c = headingColor
 	}
-	return sectionStyle.Render(label)
+	head := lipgloss.NewStyle().Foreground(c).Bold(true).Render(mark + label)
+	w := f.measure(indent)
+	if w == 0 {
+		w = 60
+	}
+	if n := w - ansi.StringWidth(mark+label) - 1; n > 0 {
+		head += " " + lipgloss.NewStyle().Foreground(lipgloss.Color("239")).Render(strings.Repeat("─", n))
+	}
+	return head
 }
 
 // bar is the prefix for body lines of a section: a coloured bar for

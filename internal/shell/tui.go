@@ -15,12 +15,23 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/charmbracelet/x/term"
 )
 
 // Run runs the session shell. On a terminal it uses an inline Bubble Tea
 // input box (Enter sends, Shift+Enter or Alt+Enter inserts a new line);
 // otherwise it reads plain lines from in, which is handy for scripting.
 func Run(ctx context.Context, s *Session, in io.Reader, out io.Writer, interactive bool) error {
+	if interactive {
+		// Style and size the text before the first lesson card, which
+		// may be printed before the input box starts.
+		s.SetStyled(true)
+		if f, ok := out.(interface{ Fd() uintptr }); ok {
+			if w, _, err := term.GetSize(f.Fd()); err == nil {
+				s.SetWidth(w)
+			}
+		}
+	}
 	PrintSplash(out)
 	fmt.Fprintln(out)
 	s.Resumed(out)
@@ -38,7 +49,6 @@ func Run(ctx context.Context, s *Session, in io.Reader, out io.Writer, interacti
 		}
 	}
 
-	s.SetStyled(true)
 	m := newModel(ctx, s)
 	p := tea.NewProgram(m, tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out))
 	m.prog.Store(p)

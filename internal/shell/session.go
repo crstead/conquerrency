@@ -673,7 +673,7 @@ type ending struct {
 func (s *Session) showVerdict(v tutor.Verdict, out io.Writer) {
 	rubric := s.active.ex.Rubric
 	fmt.Fprintf(out, "\n%s\n\n", s.text.verdict("Tutor Verdict: "+string(v.Outcome), v.Outcome == attempts.Pass))
-	fmt.Fprintln(out, s.text.sectionLabel("Rubric"))
+	fmt.Fprintln(out, s.text.sectionLabel("Rubric", 0))
 	mark := map[string]string{"matched": "✓", "missed": "·", "wrong": "✗"}
 	for _, p := range v.Rubric {
 		fmt.Fprintln(out, s.text.labelled(fmt.Sprintf("  %s %d. ", mark[p.Status], p.Point), rubric[p.Point-1]))
