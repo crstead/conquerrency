@@ -108,8 +108,8 @@ func (s *Session) Resumed(out io.Writer) {
 		fmt.Fprintln(out, "Type /next to start, /help for commands.")
 		return
 	}
-	fmt.Fprintf(out, "Resuming %s (started %s).\n\n", s.active.ex.ID, s.active.st.Started.Format("Mon 2 Jan 15:04"))
-	s.describe(out)
+	fmt.Fprintln(out)
+	s.describe("Resumed · started "+s.active.st.Started.Format("Mon 2 Jan 15:04"), out)
 }
 
 // Prompt is the label shown before the input box.
@@ -161,10 +161,10 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 		s.stats(out)
 	case "/show":
 		if s.requireActive(out) {
-			s.describe(out)
+			s.describe("", out)
 		}
 	case "/help":
-		fmt.Fprint(out, help)
+		fmt.Fprint(out, helpText())
 	case "/quit", "/exit":
 		if s.active != nil {
 			fmt.Fprintln(out, "Your Attempt is saved; it resumes next time you start conq.")
@@ -175,24 +175,6 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 	}
 	return false
 }
-
-const help = `Commands:
-  /next                 start the next exercise
-  /practice <topic|concept>
-                        start an exercise from a specific Topic or Concept
-  /check                run the Standard checks and Bespoke tests (Construction)
-  /run                  run the code to see its behaviour
-  /verdict              end the Attempt and get the Verdict
-  /skip                 abandon without penalty
-  /giveup               show the Reference solution; counts as a fail
-  /flag <note>          report the exercise as possibly wrong
-  /stats                Concepts by Strength, upcoming Reviews, most missed
-  /show                 show the active exercise again
-  /edit                 write a long message in $EDITOR
-  /quit                 leave (an active Attempt resumes next time)
-Anything else is a message for the Tutor chat.
-Enter sends; Shift+Enter or Alt+Enter inserts a new line.
-`
 
 func (s *Session) history(out io.Writer) ([]attempts.Attempt, bool) {
 	h, err := s.log.All()
@@ -314,26 +296,84 @@ func (s *Session) start(p schedule.Pick, out io.Writer) {
 	s.active = &active{ex: ex, dir: dir, st: st}
 	switch p.Reason {
 	case schedule.DueReview:
-		fmt.Fprint(out, "Review due.\n\n")
+		s.describe("Review due", out)
 	case schedule.NewConcept:
-		fmt.Fprint(out, "New Concept.\n\n")
+		s.describe("New Concept", out)
+	default:
+		s.describe("Practice", out)
 	}
-	s.describe(out)
 }
 
-func (s *Session) describe(out io.Writer) {
+// describe shows the active exercise as a lesson card: a header with the
+// title and where it sits, the prompt's sections, then a generated "How
+// to finish" checklist. note says why it's showing (New Concept, Review
+// due…), if anything.
+func (s *Session) describe(note string, out io.Writer) {
 	ex := s.active.ex
 	k, _ := s.catalog.Concept(ex.Concept)
-	fmt.Fprintf(out, "%s · %s exercise · Difficulty %d\n", ex.Title, ex.Kind, ex.Difficulty)
-	fmt.Fprintf(out, "Concept: %s\n\n", k.Title)
-	fmt.Fprintln(out, s.text.md(ex.Prompt, 0))
-	files := slices.Sorted(maps.Keys(ex.Workspace()))
-	fmt.Fprintf(out, "\nWorkspace: %s/ (%s)\n", s.active.dir, strings.Join(files, ", "))
-	if ex.Kind == exercise.Construction {
-		fmt.Fprintln(out, "Commands: /check · /verdict · /skip · /giveup · /help")
-	} else {
-		fmt.Fprintln(out, "Commands: answer in the chat · /run · /verdict · /skip · /giveup · /help")
+	kind := "Construction"
+	if ex.Kind == exercise.Analysis {
+		kind = "Analysis"
 	}
+	first := fmt.Sprintf("%s · Difficulty %s", kind, difficulty(ex.Difficulty))
+	if note != "" {
+		first = note + " · " + first
+	}
+	meta := []string{first, "Concept: " + k.Title}
+	fmt.Fprintln(out, s.text.card(ex.Title, meta))
+	fmt.Fprintln(out)
+	fmt.Fprintln(out, s.text.md(ex.Prompt+"\n\n## How to finish\n"+s.howToFinish(), 0))
+	fmt.Fprintln(out)
+	fmt.Fprintln(out, s.text.muted("Stuck? Ask the Tutor anything; it hints rather than tells. /skip leaves without penalty; /giveup shows the solution and counts as a fail."))
+}
+
+// difficulty shows a Difficulty as a meter, like "●●○".
+func difficulty(n int) string {
+	return strings.Repeat("●", n) + strings.Repeat("○", max(3-n, 0))
+}
+
+// howToFinish is the numbered checklist of what a pass requires, for the
+// active exercise.
+func (s *Session) howToFinish() string {
+	ex := s.active.ex
+	dir := "`" + s.active.dir + "/`"
+	var edit, tests []string
+	for _, name := range slices.Sorted(maps.Keys(ex.Workspace())) {
+		switch {
+		case name == "go.mod" || name == "go.sum":
+		case strings.HasSuffix(name, "_test.go"):
+			tests = append(tests, "`"+name+"`")
+		default:
+			edit = append(edit, "`"+name+"`")
+		}
+	}
+	verdict := "`/verdict` to finish: the Tutor grades your Attempt."
+	if s.tutor == nil {
+		verdict = "`/verdict` to finish: you grade yourself against the Rubric."
+	}
+	if ex.Kind == exercise.Analysis {
+		return strings.Join([]string{
+			"1. Read " + strings.Join(edit, ", ") + " in " + dir + " Don't run it yet.",
+			"2. Answer every question in the chat, in your own words.",
+			"3. `/run` to see what it really does. It works once you've answered.",
+			"4. " + verdict,
+		}, "\n")
+	}
+	example := ""
+	if len(tests) > 0 {
+		example = " " + strings.Join(tests, ", ") + " has an example test you can run with `go test`."
+	}
+	cpu := strings.Split(s.settings(ex).CPU, ",")
+	cpus := cpu[0]
+	if len(cpu) > 1 {
+		cpus = strings.Join(cpu[:len(cpu)-1], ", ") + " and " + cpu[len(cpu)-1]
+	}
+	return strings.Join([]string{
+		"1. Edit " + strings.Join(edit, ", ") + " in " + dir + "." + example,
+		"2. `/check` until everything passes: the race detector, repeated runs on " + cpus + " CPUs, leak and deadlock checks, and hidden tests.",
+		"3. In the chat, explain why the original code failed and why your fix works. A pass needs this reasoning, in your own words.",
+		"4. " + verdict,
+	}, "\n")
 }
 
 func (s *Session) chat(ctx context.Context, text string, out io.Writer) {
@@ -569,13 +609,12 @@ func (s *Session) verdict(ctx context.Context, out io.Writer) {
 	} else {
 		fmt.Fprintln(out, "\nNo Tutor is available, so grade yourself against the Rubric.")
 	}
+	md := ""
 	if ex.Answer != "" {
-		fmt.Fprintf(out, "\nExpected answer:\n%s\n", s.text.md(ex.Answer, 2))
+		md += "## Expected answer\n" + ex.Answer + "\n\n"
 	}
-	fmt.Fprintln(out, "\nRubric:")
-	for i, r := range ex.Rubric {
-		fmt.Fprintln(out, s.text.labelled(fmt.Sprintf("  %d. ", i+1), r))
-	}
+	md += "## Rubric\n" + numbered(ex.Rubric)
+	fmt.Fprintf(out, "\n%s\n", s.text.md(md, 0))
 	s.grading = g
 	fmt.Fprintln(out, "\n"+gradeChoices(g))
 }
@@ -633,7 +672,8 @@ type ending struct {
 // showVerdict prints a Tutor Verdict.
 func (s *Session) showVerdict(v tutor.Verdict, out io.Writer) {
 	rubric := s.active.ex.Rubric
-	fmt.Fprintf(out, "\nTutor Verdict: %s\n\n", v.Outcome)
+	fmt.Fprintf(out, "\n%s\n\n", s.text.verdict("Tutor Verdict: "+string(v.Outcome), v.Outcome == attempts.Pass))
+	fmt.Fprintln(out, s.text.sectionLabel("Rubric"))
 	mark := map[string]string{"matched": "✓", "missed": "·", "wrong": "✗"}
 	for _, p := range v.Rubric {
 		fmt.Fprintln(out, s.text.labelled(fmt.Sprintf("  %s %d. ", mark[p.Status], p.Point), rubric[p.Point-1]))
@@ -641,20 +681,17 @@ func (s *Session) showVerdict(v tutor.Verdict, out io.Writer) {
 			fmt.Fprintln(out, s.text.labelled("       ", p.Status+": "+p.Note))
 		}
 	}
-	fmt.Fprintf(out, "\nIndependence: %s", v.Independence)
+	md := "## Independence\n" + v.Independence
 	if v.IndependenceNote != "" {
-		fmt.Fprintf(out, " (%s)", v.IndependenceNote)
+		md += " (" + v.IndependenceNote + ")"
 	}
-	fmt.Fprintln(out)
 	if len(v.OutsideRubric) > 0 {
-		fmt.Fprintln(out, "Outside the Rubric (doesn't count against you):")
-		for _, x := range v.OutsideRubric {
-			fmt.Fprintln(out, s.text.labelled("  - ", x))
-		}
+		md += "\n\n## Outside the Rubric\nThese don't count against you.\n\n- " + strings.Join(v.OutsideRubric, "\n- ")
 	}
 	if v.Justification != "" {
-		fmt.Fprintf(out, "\n%s\n", s.text.md(v.Justification, 0))
+		md += "\n\n## Why\n" + v.Justification
 	}
+	fmt.Fprintf(out, "\n%s\n", s.text.md(md, 0))
 	if len(v.Capped) > 0 {
 		fmt.Fprintf(out, "(Lowered to %s: %s.)\n", v.Outcome, strings.Join(v.Capped, "; "))
 	}
@@ -692,20 +729,24 @@ func (s *Session) end(o attempts.Outcome, how ending, code check.Files, out io.W
 
 	switch o {
 	case attempts.Pass, attempts.GiveUp:
+		md := ""
 		if a.ex.Kind == exercise.Construction {
-			fmt.Fprintln(out, "\nReference solution:")
+			md += "## Reference solution\n"
 			for _, name := range slices.Sorted(maps.Keys(a.ex.Solution)) {
-				fmt.Fprintf(out, "\n── %s\n%s\n", name, strings.TrimRight(string(a.ex.Solution[name]), "\n"))
+				md += "`" + name + "`\n```go\n" + strings.TrimRight(string(a.ex.Solution[name]), "\n") + "\n```\n\n"
 			}
 		}
-		fmt.Fprintf(out, "\n%s\n", s.text.md(a.ex.Explanation, 0))
+		md += "## Explanation\n" + notes(a.ex.Explanation) + "\n\n## Key points\n" + numbered(a.ex.Rubric)
+		fmt.Fprintf(out, "\n%s\n", s.text.md(md, 0))
 	case attempts.Partly, attempts.Fail:
 		// The Rubric was just shown for grading, and with self-grading
 		// the Answer too.
+		md := ""
 		if how.showAnswer && a.ex.Answer != "" {
-			fmt.Fprintf(out, "\nExpected answer:\n%s\n", s.text.md(a.ex.Answer, 2))
+			md += "## Expected answer\n" + a.ex.Answer + "\n\n"
 		}
-		fmt.Fprintf(out, "\n%s\n", s.text.md(notes(a.ex.Explanation), 0))
+		md += "## Explanation\n" + notes(a.ex.Explanation)
+		fmt.Fprintf(out, "\n%s\n", s.text.md(md, 0))
 	}
 
 	if err := workspace.Remove(a.dir); err != nil {
@@ -838,10 +879,35 @@ func (s *Session) when(due time.Time) string {
 	}
 }
 
+// Tone is how a part of the status bar is shown.
+type Tone int
+
+const (
+	Plain Tone = iota
+	Strong
+	Good
+	Bad
+)
+
+// StatusPart is one segment of the status bar.
+type StatusPart struct {
+	Text string
+	Tone Tone
+}
+
 // Status is a one-line summary of where things stand, for the status bar:
 // the active exercise, its Concept's Strength and the latest check, or
 // else what's due. Don't call it while a command is running.
 func (s *Session) Status() string {
+	var texts []string
+	for _, p := range s.StatusParts() {
+		texts = append(texts, p.Text)
+	}
+	return strings.Join(texts, " · ")
+}
+
+// StatusParts is Status in segments, each with a Tone.
+func (s *Session) StatusParts() []StatusPart {
 	h, err := s.log.All()
 	if err != nil {
 		h = nil
@@ -860,49 +926,58 @@ func (s *Session) Status() string {
 			next = d.At
 		}
 	}
-	reviews := ""
+	var reviews *StatusPart
 	switch due {
 	case 0:
 	case 1:
-		reviews = "1 Review due"
+		reviews = &StatusPart{"1 Review due", Strong}
 	default:
-		reviews = fmt.Sprintf("%d Reviews due", due)
+		reviews = &StatusPart{fmt.Sprintf("%d Reviews due", due), Strong}
 	}
 
-	var parts []string
+	var parts []StatusPart
 	if a := s.active; a != nil {
 		k, _ := s.catalog.Concept(a.ex.Concept)
-		parts = append(parts, a.ex.ID, k.Title)
+		parts = append(parts, StatusPart{a.ex.ID, Strong}, StatusPart{k.Title, Plain})
 		if st, ok := strengths[a.ex.Concept]; ok {
-			parts = append(parts, "Strength "+strength(st.Strength))
+			parts = append(parts, StatusPart{"Strength " + strength(st.Strength), Plain})
 		} else {
-			parts = append(parts, "new Concept")
+			parts = append(parts, StatusPart{"new Concept", Plain})
 		}
 		if a.ex.Kind == exercise.Construction {
 			switch o := a.lastCheck; {
 			case o == nil:
-				parts = append(parts, "not checked yet")
+				parts = append(parts, StatusPart{"not checked yet", Plain})
 			case o.Passed:
-				parts = append(parts, "✓ checks pass")
+				parts = append(parts, StatusPart{"✓ checks pass", Good})
 			default:
-				parts = append(parts, "✗ "+o.Summary())
+				parts = append(parts, StatusPart{"✗ " + o.Summary(), Bad})
 			}
 		}
-		if reviews != "" {
-			parts = append(parts, reviews)
+		if reviews != nil {
+			parts = append(parts, *reviews)
 		}
-		return strings.Join(parts, " · ")
+		return parts
 	}
-	if reviews != "" {
-		parts = append(parts, reviews)
+	if reviews != nil {
+		parts = append(parts, *reviews)
 	} else if !next.IsZero() {
-		parts = append(parts, "next Review "+s.when(next))
+		parts = append(parts, StatusPart{"next Review " + s.when(next), Plain})
 	}
 	if n := len(s.catalog.Concepts) - len(strengths); n > 0 {
-		parts = append(parts, fmt.Sprintf("%d of %d Concepts not started", n, len(s.catalog.Concepts)))
+		parts = append(parts, StatusPart{fmt.Sprintf("%d of %d Concepts not started", n, len(s.catalog.Concepts)), Plain})
 	}
 	if len(parts) == 0 {
-		return "all caught up"
+		parts = append(parts, StatusPart{"all caught up", Good})
 	}
-	return strings.Join(parts, " · ")
+	return parts
+}
+
+// numbered is a markdown numbered list.
+func numbered(items []string) string {
+	var b strings.Builder
+	for i, it := range items {
+		fmt.Fprintf(&b, "%d. %s\n", i+1, it)
+	}
+	return b.String()
 }

@@ -85,7 +85,13 @@ mkdir -p ~/go-practice && cd ~/go-practice
 conq
 ```
 
-`conq` writes the active exercise to `./workspace/<exercise-id>/`. Open it in your editor, then talk to the Tutor and run commands in the `conq` prompt. Plain text goes to the Tutor. Enter sends; Shift+Enter (or Alt+Enter) inserts a new line.
+`conq` writes the active exercise to `./workspace/<exercise-id>/`. Open it in your editor, then talk to the Tutor and run commands in the `conq` prompt.
+
+Each exercise opens as a lesson card. *What it should do* and *What goes wrong* set the scene, *Your task* (or *Questions*) says exactly what's asked of you, and *How to finish* lists what a pass needs.
+
+- Plain text goes to the Tutor. Enter sends; Shift+Enter (or Alt+Enter) inserts a new line.
+- **Tab** opens the action menu under the input, which lists only what makes sense right now. Use ←/→ and Enter to run an action.
+- Typing **/** lists the matching commands. Use ↑/↓, then Tab to complete or Enter to run.
 
 | Command | |
 |---|---|

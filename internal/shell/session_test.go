@@ -152,7 +152,7 @@ func TestAnalysisSelfGradedPass(t *testing.T) {
 	e.must("/check", "for Construction exercises")
 	e.do("Deadlock: server blocked on reply send, main on second request send. Buffer reply by 1.")
 	e.must("/run", "all goroutines are asleep")
-	e.must("/verdict", "Expected answer", "Rubric:", "[p]ass")
+	e.must("/verdict", "EXPECTED ANSWER", "RUBRIC", "[p]ass")
 	e.must("x", "Your Verdict")
 	e.must("p", "Recorded: pass", "Strength ●●○○○ 2/5")
 	a := e.attempts()
@@ -181,7 +181,7 @@ func TestConstructionPassNeedsPassingChecksAndReasoning(t *testing.T) {
 	}
 	e.do("An unbuffered send blocks until a receiver is ready; buffer len(jobs).")
 	e.must("/verdict", "✓ all checks passed", "[p]ass")
-	e.must("p", "Reference solution", "Recorded: pass")
+	e.must("p", "REFERENCE SOLUTION", "Recorded: pass")
 	last := e.attempts()[0]
 	if last.Outcome != attempts.Pass || !strings.Contains(last.FinalCode["enqueue.go"], "len(jobs)") {
 		t.Fatalf("recorded %+v", last)
@@ -191,7 +191,7 @@ func TestConstructionPassNeedsPassingChecksAndReasoning(t *testing.T) {
 func TestGiveUpShowsSolutionAndCountsAsFail(t *testing.T) {
 	e := newEnv(t)
 	e.do("/next")
-	e.must("/giveup", "Reference solution", "make(chan string, len(jobs))", "Strength ●○○○○ 1/5")
+	e.must("/giveup", "REFERENCE SOLUTION", "make(chan string, len(jobs))", "Strength ●○○○○ 1/5")
 	if a := e.attempts(); a[0].Outcome != attempts.GiveUp || a[0].SelfGraded {
 		t.Fatalf("recorded %+v", a[0])
 	}
@@ -253,7 +253,7 @@ func TestTutorChatAndVerdict(t *testing.T) {
 	if len(ex.Rubric) != 4 {
 		t.Fatalf("test assumes 4 Rubric points, got %d", len(ex.Rubric))
 	}
-	e.must("/verdict", "Tutor Verdict: pass", "✓ 1.", "Independence: independent", "You traced the deadlock yourself", "Strength ●●○○○ 2/5")
+	e.must("/verdict", "Tutor Verdict: pass", "✓ 1.", "INDEPENDENCE\n  independent", "You traced the deadlock yourself", "Strength ●●○○○ 2/5")
 	last := e.attempts()[1]
 	if last.Outcome != attempts.Pass || last.SelfGraded || last.Tutor != "fake/v1" || last.Independence != "independent" || len(last.Transcript) != 2 {
 		t.Fatalf("recorded %+v", last)
@@ -276,7 +276,7 @@ func TestTutorFailureFallsBackToSelfGrading(t *testing.T) {
 	e := withTutor(t, &scripted{err: errors.New("codex: not logged in")})
 	e.do("/next")
 	e.must("my reasoning", "The Tutor couldn't reply", "not logged in", "counts as stated reasoning")
-	e.must("/verdict", "couldn't give a Verdict", "Rubric:", "[c] partly correct")
+	e.must("/verdict", "couldn't give a Verdict", "RUBRIC", "[c] partly correct")
 	e.must("c", "Recorded: partly correct")
 	if a := e.attempts()[0]; !a.SelfGraded || a.Tutor != "" {
 		t.Fatalf("recorded %+v", a)

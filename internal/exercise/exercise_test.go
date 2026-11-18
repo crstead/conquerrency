@@ -1,6 +1,7 @@
 package exercise
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -27,6 +28,20 @@ It deadlocks.
 2. Second point.
 `
 
+const constructionPrompt = `## What it should do
+Hands back every job.
+
+## What goes wrong
+It never returns.
+
+## Your task
+Fix it.
+`
+
+const analysisPrompt = `## Questions
+1. What happens?
+`
+
 func validConstruction() fstest.MapFS {
 	return fstest.MapFS{
 		"curriculum.toml": {Data: []byte(curriculum)},
@@ -40,7 +55,7 @@ claims = ["deadlock"]
 count = 10
 timeout = "3s"
 `)},
-		"ex-one/prompt.md":            {Data: []byte("Do it.")},
+		"ex-one/prompt.md":            {Data: []byte(constructionPrompt)},
 		"ex-one/explanation.md":       {Data: []byte(explanation)},
 		"ex-one/starter/x.go":         {Data: []byte("package x")},
 		"ex-one/starter/x_test.go":    {Data: []byte("package x")},
@@ -104,7 +119,7 @@ concept = "blocking"
 difficulty = 1
 claims = ["deadlock"]
 `)},
-		"an-one/prompt.md":       {Data: []byte("What happens?")},
+		"an-one/prompt.md":       {Data: []byte(analysisPrompt)},
 		"an-one/explanation.md":  {Data: []byte("## Rubric\n1. a\n2. b\n")},
 		"an-one/subject/main.go": {Data: []byte("package main")},
 	}
@@ -123,7 +138,7 @@ kind = "analysis"
 concept = "blocking"
 difficulty = 1
 `)},
-		"an-one/prompt.md":           {Data: []byte("What happens?")},
+		"an-one/prompt.md":           {Data: []byte(analysisPrompt)},
 		"an-one/explanation.md":      {Data: []byte(explanation)},
 		"an-one/subject/main.go":     {Data: []byte("package main")},
 		"an-one/probe/probe_test.go": {Data: []byte("package main")},
@@ -134,5 +149,32 @@ difficulty = 1
 	}
 	if e, _ := c.Exercise("an-one"); len(e.Probe) != 1 {
 		t.Errorf("probe not loaded: %v", e.Probe)
+	}
+}
+
+func TestPromptSections(t *testing.T) {
+	for _, tt := range []struct {
+		name, prompt string
+		construction bool
+		wantErr      string
+	}{
+		{"construction ok", constructionPrompt, true, ""},
+		{"analysis ok", analysisPrompt, false, ""},
+		{"analysis with the program", "## The program\nIt sums.\n\n## Questions\n1. What?\n", false, ""},
+		{"text first", "Hello.\n\n" + constructionPrompt, true, "text before the first section"},
+		{"missing task", "## What it should do\nA.\n\n## What goes wrong\nB.\n", true, "sections are"},
+		{"out of order", "## Questions\n1. What?\n\n## The program\nIt.\n", false, "sections are"},
+		{"questions not numbered", "## Questions\nWhat?\n", false, "numbered list"},
+		{"empty section", "## What it should do\n\n## What goes wrong\nB.\n\n## Your task\nC.\n", true, "is empty"},
+		{"boilerplate", constructionPrompt + "\nYour workspace has x.go.\n", true, "added by the app"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var errs []string
+			checkPrompt(tt.prompt, tt.construction, func(f string, a ...any) { errs = append(errs, fmt.Sprintf(f, a...)) })
+			got := strings.Join(errs, "; ")
+			if tt.wantErr == "" && got != "" || tt.wantErr != "" && !strings.Contains(got, tt.wantErr) {
+				t.Errorf("errors = %q, want %q", got, tt.wantErr)
+			}
+		})
 	}
 }

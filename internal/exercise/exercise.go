@@ -4,7 +4,10 @@
 // Layout of one exercise directory:
 //
 //	exercise.toml    metadata (see Meta)
-//	prompt.md        the statement shown to the learner
+//	prompt.md        the statement shown to the learner, in sections (see
+//	                 checkPrompt): Construction "## What it should do",
+//	                 "## What goes wrong", "## Your task"; Analysis
+//	                 optionally "## The program", then "## Questions"
 //	explanation.md   notes, with "## Rubric" (2–4 numbered key points) and,
 //	                 for Analysis exercises, "## Answer"
 //	starter/         Construction: files copied to the workspace, incl. example tests
@@ -22,6 +25,7 @@ import (
 	"fmt"
 	"io/fs"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -319,6 +323,7 @@ func loadOne(fsys fs.FS, dir string, c *Catalog) (*Exercise, error) {
 	if construction && e.Output != "" {
 		fail("output is only for analysis exercises")
 	}
+	checkPrompt(e.Prompt, construction, fail)
 	if !construction && e.Answer == "" {
 		fail("explanation.md: Analysis exercises need an \"## Answer\" section")
 	}
@@ -361,6 +366,52 @@ func readTree(fsys fs.FS, dir string) (check.Files, error) {
 }
 
 // splitSections maps lower-cased "## " headings to their bodies.
+// Prompt sections, in order. Construction prompts have all three; Analysis
+// prompts have Questions, optionally after The program. The app adds how
+// to work and finish, so prompts don't say it.
+var (
+	constructionSections = []string{"what it should do", "what goes wrong", "your task"}
+	analysisSections     = []string{"the program", "questions"}
+)
+
+// checkPrompt checks prompt.md has the sections for its kind, in order,
+// with nothing before the first.
+func checkPrompt(prompt string, construction bool, fail func(string, ...any)) {
+	if before, _, _ := strings.Cut("\n"+prompt, "\n## "); strings.TrimSpace(before) != "" {
+		fail("prompt.md: text before the first section")
+	}
+	var got []string
+	for line := range strings.Lines(prompt) {
+		if h, ok := strings.CutPrefix(line, "## "); ok {
+			got = append(got, strings.ToLower(strings.TrimSpace(h)))
+		}
+	}
+	want := constructionSections
+	if !construction {
+		want = analysisSections
+		if len(got) > 0 && got[0] != "the program" {
+			want = want[1:]
+		}
+	}
+	if !slices.Equal(got, want) {
+		fail("prompt.md: sections are %q, want %q", got, want)
+	}
+	sections := splitSections(prompt)
+	for _, name := range got {
+		if strings.TrimSpace(sections[name]) == "" {
+			fail("prompt.md: %q is empty", name)
+		}
+	}
+	if !construction && len(numberedItems(sections["questions"])) == 0 {
+		fail("prompt.md: \"## Questions\" must be a numbered list")
+	}
+	for _, phrase := range []string{"Your workspace has", "/check runs", "Answer in your own words", "/run shows"} {
+		if strings.Contains(prompt, phrase) {
+			fail("prompt.md: %q is added by the app; leave it out", phrase)
+		}
+	}
+}
+
 func splitSections(md string) map[string]string {
 	out := map[string]string{}
 	var cur string

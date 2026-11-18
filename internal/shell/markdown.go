@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"image/color"
 	"regexp"
 	"strings"
 	"sync/atomic"
@@ -26,11 +27,24 @@ type textFormat struct {
 	styled atomic.Bool
 }
 
+// The palette, in 256-colour terms; lipgloss degrades it on smaller
+// terminals.
 var (
-	headingStyle = lipgloss.NewStyle().Bold(true).Underline(true)
-	boldStyle    = lipgloss.NewStyle().Bold(true)
-	codeStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("6"))
-	labelStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("5")).Bold(true)
+	accent  = lipgloss.Color("111") // soft blue: titles, section labels
+	callout = lipgloss.Color("215") // orange: what's required of you
+	muted   = lipgloss.Color("246")
+	good    = lipgloss.Color("114")
+	bad     = lipgloss.Color("210")
+
+	boldStyle      = lipgloss.NewStyle().Bold(true)
+	codeStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("116"))
+	codeBlockStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("152"))
+	labelStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("176")).Bold(true)
+	sectionStyle   = lipgloss.NewStyle().Foreground(accent).Bold(true)
+	markerStyle    = lipgloss.NewStyle().Foreground(muted)
+	mutedStyle     = lipgloss.NewStyle().Foreground(muted)
+	titleStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("231")).Bold(true)
+	cardStyle      = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(accent).Padding(0, 1)
 
 	listItem = regexp.MustCompile(`^(\d+\.|[-*]) +`)
 	boldSpan = regexp.MustCompile(`\*\*([^*]+)\*\*`)
@@ -51,9 +65,13 @@ func (f *textFormat) measure(indent int) int {
 	return w
 }
 
-// md renders markdown, indenting every line by indent spaces.
+// md renders markdown, indenting every line by indent spaces. A "## "
+// heading starts a section: its label sits at the indent and its body is
+// indented two more, behind a coloured bar for callout sections (see
+// callouts).
 func (f *textFormat) md(s string, indent int) string {
 	pad := strings.Repeat(" ", indent)
+	prefix := pad // before every body line
 	var out []string
 	var para []string // lines of the current paragraph or list item
 	marker := ""      // list marker of the current item, "" for a paragraph
@@ -65,15 +83,19 @@ func (f *textFormat) md(s string, indent int) string {
 		}
 		text := f.inline(keepCodeTogether(strings.Join(para, " ")))
 		if blank && len(out) > 0 {
-			out = append(out, "")
+			out = append(out, strings.TrimRight(prefix, " "))
 		}
 		hang := strings.Repeat(" ", ansi.StringWidth(marker))
-		wrapped := strings.ReplaceAll(f.wrap(text, indent+len(hang)), nbsp, " ")
+		marked := marker
+		if marker != "" && f.styled.Load() {
+			marked = markerStyle.Render(marker)
+		}
+		wrapped := strings.ReplaceAll(f.wrap(text, ansi.StringWidth(prefix)+len(hang)), nbsp, " ")
 		for i, l := range strings.Split(wrapped, "\n") {
 			if i == 0 {
-				out = append(out, pad+marker+l)
+				out = append(out, prefix+marked+l)
 			} else {
-				out = append(out, pad+hang+l)
+				out = append(out, prefix+hang+l)
 			}
 		}
 		para, marker, blank = nil, "", false
@@ -86,11 +108,11 @@ func (f *textFormat) md(s string, indent int) string {
 		case strings.HasPrefix(strings.TrimSpace(line), "```"):
 			flush()
 			if len(out) > 0 {
-				out = append(out, "")
+				out = append(out, strings.TrimRight(prefix, " "))
 			}
 			// Code is shown as is, without its fences.
 			for i++; i < len(lines) && !strings.HasPrefix(strings.TrimSpace(lines[i]), "```"); i++ {
-				out = append(out, pad+"    "+strings.TrimRight(lines[i], " \t"))
+				out = append(out, prefix+"    "+f.code(strings.TrimRight(lines[i], " \t")))
 			}
 			blank = true
 		case line == "":
@@ -101,11 +123,9 @@ func (f *textFormat) md(s string, indent int) string {
 			if len(out) > 0 {
 				out = append(out, "")
 			}
-			h := line
-			if f.styled.Load() {
-				h = headingStyle.Render(heading.ReplaceAllString(line, ""))
-			}
-			out = append(out, pad+h)
+			name := heading.ReplaceAllString(line, "")
+			out = append(out, pad+f.sectionLabel(name))
+			prefix = pad + f.bar(name)
 			blank = false
 		case listItem.MatchString(line):
 			b := blank
@@ -124,6 +144,41 @@ func (f *textFormat) md(s string, indent int) string {
 	}
 	flush()
 	return strings.Join(out, "\n")
+}
+
+// callouts are the sections that say what's required of the learner, with
+// the colour that makes them stand out: orange for the task itself, blue
+// for the checklist.
+var callouts = map[string]color.Color{"your task": callout, "questions": callout, "how to finish": accent}
+
+// sectionLabel renders a section heading: coloured capitals on a terminal,
+// plain capitals otherwise.
+func (f *textFormat) sectionLabel(name string) string {
+	label := strings.ToUpper(name)
+	if !f.styled.Load() {
+		return label
+	}
+	if c, ok := callouts[strings.ToLower(name)]; ok {
+		return lipgloss.NewStyle().Foreground(c).Bold(true).Render("▶ " + label)
+	}
+	return sectionStyle.Render(label)
+}
+
+// bar is the prefix for body lines of a section: a coloured bar for
+// callouts on a terminal, else two spaces.
+func (f *textFormat) bar(name string) string {
+	if c, ok := callouts[strings.ToLower(name)]; ok && f.styled.Load() {
+		return lipgloss.NewStyle().Foreground(c).Render("┃") + " "
+	}
+	return "  "
+}
+
+// code styles a line of a code block.
+func (f *textFormat) code(line string) string {
+	if !f.styled.Load() {
+		return line
+	}
+	return codeBlockStyle.Render(line)
 }
 
 // wrap word-wraps text for the given indent; text with ANSI styling wraps
@@ -188,4 +243,43 @@ func (f *textFormat) label(label, s string, style bool) string {
 		label = labelStyle.Render(label)
 	}
 	return label + body
+}
+
+// card renders a header card: a bold title over muted lines, in a rounded
+// box on a terminal.
+func (f *textFormat) card(title string, lines []string) string {
+	if !f.styled.Load() {
+		return title + "\n" + strings.Join(lines, "\n")
+	}
+	body := titleStyle.Render(title)
+	for _, l := range lines {
+		body += "\n" + mutedStyle.Render(l)
+	}
+	st := cardStyle
+	if w := f.measure(0); w > 0 {
+		st = st.Width(w)
+	}
+	return st.Render(body)
+}
+
+// muted renders a wrapped, de-emphasised note.
+func (f *textFormat) muted(s string) string {
+	s = f.wrap(s, 0)
+	if !f.styled.Load() {
+		return s
+	}
+	return mutedStyle.Render(s)
+}
+
+// verdict renders a Verdict headline, green for a pass and orange
+// otherwise.
+func (f *textFormat) verdict(text string, pass bool) string {
+	if !f.styled.Load() {
+		return text
+	}
+	c := callout
+	if pass {
+		c = good
+	}
+	return lipgloss.NewStyle().Foreground(c).Bold(true).Render("■ " + text)
 }
