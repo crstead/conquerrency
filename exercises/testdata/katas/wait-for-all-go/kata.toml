@@ -1,0 +1,3 @@
+id = "wait-for-all-go"
+title = "Start N goroutines and wait, with WaitGroup.Go"
+concepts = ["waitgroup-fan-in"]

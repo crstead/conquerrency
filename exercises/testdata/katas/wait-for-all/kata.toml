@@ -1,0 +1,3 @@
+id = "wait-for-all"
+title = "Start N goroutines and wait for them"
+concepts = ["waitgroup-fan-in"]

@@ -1,0 +1,4 @@
+- `make([]R, len(in))` before starting anything: each goroutine then owns `out[i]`, and distinct slice elements are distinct memory locations, so there's no race and no lock.
+- Never `append` from the goroutines: `append` reads and writes the slice header (length, maybe a new backing array), which is shared, so it races; and even under a mutex the results land in finishing order, not input order.
+- The `Wait` is what makes the writes visible to the caller: everything a goroutine did before its `Done` happens before `Wait` returns.
+- Don't take `&out[i]` into a slice that might grow later; here the length is fixed, so it's safe.

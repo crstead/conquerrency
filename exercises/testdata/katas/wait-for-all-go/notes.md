@@ -1,0 +1,4 @@
+- `wg.Go(f)` does the `Add(1)`, the `go` statement and the deferred `Done` for you, so the two classic mistakes (`Add` inside the goroutine, a missing `Done`) can't happen.
+- The function passed to `Go` takes no arguments; it captures `i`, which is safe because each loop iteration has its own `i` (Go 1.22 and later).
+- `Wait` still belongs in the goroutine that started the work, after the loop.
+- `Go` doesn't recover panics: a panic in `work` still crashes the program, as with a plain `go` statement.

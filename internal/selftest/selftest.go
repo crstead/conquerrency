@@ -1,6 +1,7 @@
-// Package selftest verifies exercises by running them (ADR 0003): Reference
-// solutions pass, starters and known wrong fixes fail, and every claimed
-// race, leak and deadlock really happens, on every run.
+// Package selftest verifies exercises and Katas by running them (ADR 0003):
+// Reference solutions and Canonical versions pass, starters and known wrong
+// fixes fail, and every claimed race, leak and deadlock really happens, on
+// every run.
 package selftest
 
 import (
@@ -37,41 +38,55 @@ var (
 	programRunner = check.RunProgram
 )
 
+// verifier runs files under the checks and records problems in a Result.
+type verifier struct {
+	ctx      context.Context
+	runs     int
+	settings check.Settings
+	r        *Result
+}
+
+func (v verifier) problem(format string, args ...any) {
+	v.r.Problems = append(v.r.Problems, fmt.Sprintf(format, args...))
+}
+
+// expect runs files `runs` times; wantPass selects whether every run must
+// pass or must fail, and every claim must show up on every run.
+func (v verifier) expect(label string, files check.Files, wantPass bool, claims []check.Problem) {
+	ctx, runs, problem := v.ctx, v.runs, v.problem
+	for i := 1; i <= runs; i++ {
+		o, err := runner(ctx, files, v.settings)
+		if err != nil {
+			problem("%s: run %d: %v", label, i, err)
+			return
+		}
+		if o.CompileError != "" {
+			problem("%s doesn't build:\n%s", label, o.CompileError)
+			return
+		}
+		if wantPass && !o.Passed {
+			problem("%s should pass but run %d/%d failed: %s\n%s", label, i, runs, o.Summary(), o.Output)
+			return
+		}
+		if !wantPass && o.Passed {
+			problem("%s should fail but run %d/%d passed", label, i, runs)
+			return
+		}
+		for _, c := range claims {
+			if !o.Has(c) {
+				problem("%s: claimed %s didn't happen on run %d/%d (got: %s)", label, c, i, runs, o.Summary())
+				return
+			}
+		}
+	}
+}
+
 // Exercise verifies one exercise with the given number of runs.
 func Exercise(ctx context.Context, e *exercise.Exercise, runs int) Result {
 	start := time.Now()
 	r := Result{ID: e.ID}
-	problem := func(format string, args ...any) { r.Problems = append(r.Problems, fmt.Sprintf(format, args...)) }
-
-	// expect runs files `runs` times; wantPass selects whether every run
-	// must pass or must fail, and every claim must show up on every run.
-	expect := func(label string, files check.Files, wantPass bool, claims []check.Problem) {
-		for i := 1; i <= runs; i++ {
-			o, err := runner(ctx, files, e.Settings)
-			if err != nil {
-				problem("%s: run %d: %v", label, i, err)
-				return
-			}
-			if o.CompileError != "" {
-				problem("%s doesn't build:\n%s", label, o.CompileError)
-				return
-			}
-			if wantPass && !o.Passed {
-				problem("%s should pass but run %d/%d failed: %s\n%s", label, i, runs, o.Summary(), o.Output)
-				return
-			}
-			if !wantPass && o.Passed {
-				problem("%s should fail but run %d/%d passed", label, i, runs)
-				return
-			}
-			for _, c := range claims {
-				if !o.Has(c) {
-					problem("%s: claimed %s didn't happen on run %d/%d (got: %s)", label, c, i, runs, o.Summary())
-					return
-				}
-			}
-		}
-	}
+	v := verifier{ctx: ctx, runs: runs, settings: e.Settings, r: &r}
+	expect, problem := v.expect, v.problem
 
 	switch e.Kind {
 	case exercise.Construction:
@@ -95,6 +110,19 @@ func Exercise(ctx context.Context, e *exercise.Exercise, runs int) Result {
 			}
 		}
 	}
+	r.Duration = time.Since(start)
+	return r
+}
+
+// Kata verifies one Kata with the given number of runs: the starter fails
+// the hidden tests (it must still build) and the Canonical version passes.
+// Its Result ID is "kata/<id>".
+func Kata(ctx context.Context, k *exercise.Kata, runs int) Result {
+	start := time.Now()
+	r := Result{ID: "kata/" + k.ID}
+	v := verifier{ctx: ctx, runs: runs, settings: k.Settings, r: &r}
+	v.expect("starter", check.Merge(k.Starter, k.Tests), false, nil)
+	v.expect("Canonical version", check.Merge(k.CanonicalFiles(), k.Tests), true, nil)
 	r.Duration = time.Since(start)
 	return r
 }

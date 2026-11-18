@@ -1,0 +1,4 @@
+- `Add` goes before the `go` statement, in the goroutine that will call `Wait`. Calling `Add` inside the new goroutine races with `Wait`: `Wait` can see a zero counter and return before the work has even started.
+- `defer wg.Done()` as the first line of the goroutine, so it runs even if `work` panics or returns early. Forgetting `Done` (or calling it twice) means `Wait` blocks for ever or panics with a negative counter.
+- Since Go 1.22 each loop iteration has its own `i`, so the closure can use it directly; on older Go it had to be passed as an argument.
+- `wg.Add(n)` once before the loop is equally fine.

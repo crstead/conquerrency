@@ -26,7 +26,8 @@ const usage = `usage:
   conq                          start a practice session (workspace in ./workspace)
   conq config                   show the config and data file locations
   conq selftest [-runs N] [-j N] [id...]
-                                verify exercises (all by default)
+                                verify exercises and Katas (all by default;
+                                name a Kata as kata/<id> or <id>)
   conq selftest -tutor [-backend codex|claude] [-j N] [-v] [case...]
                                 replay scripted chats against the Tutor and
                                 check its Verdicts (cases: exercise or exercise/name)
@@ -200,30 +201,49 @@ func runSelftest(ctx context.Context, args []string) error {
 	if *withTutor {
 		return runTutorSelftest(ctx, cat, *backendName, *jobs, *verbose, fs.Args())
 	}
-	todo := cat.Exercises
+	// A job verifies one exercise or Kata.
+	type job struct {
+		id  string
+		run func() selftest.Result
+	}
+	var todo []job
+	addExercise := func(e *exercise.Exercise) {
+		todo = append(todo, job{e.ID, func() selftest.Result { return selftest.Exercise(ctx, e, *runs) }})
+	}
+	addKata := func(k *exercise.Kata) {
+		todo = append(todo, job{"kata/" + k.ID, func() selftest.Result { return selftest.Kata(ctx, k, *runs) }})
+	}
 	if ids := fs.Args(); len(ids) > 0 {
-		todo = nil
 		for _, id := range ids {
-			e, ok := cat.Exercise(id)
-			if !ok {
-				return fmt.Errorf("no exercise %q", id)
+			if e, ok := cat.Exercise(id); ok {
+				addExercise(e)
+			} else if k, ok := cat.Kata(strings.TrimPrefix(id, "kata/")); ok {
+				addKata(k)
+			} else {
+				return fmt.Errorf("no exercise or Kata %q", id)
 			}
-			todo = append(todo, e)
+		}
+	} else {
+		for _, e := range cat.Exercises {
+			addExercise(e)
+		}
+		for _, k := range cat.Katas {
+			addKata(k)
 		}
 	}
-	fmt.Printf("loaded %d exercises across %d concepts; verifying %d (%d runs each)\n",
-		len(cat.Exercises), len(cat.Concepts), len(todo), *runs)
+	fmt.Printf("loaded %d exercises across %d concepts and %d Katas; verifying %d (%d runs each)\n",
+		len(cat.Exercises), len(cat.Concepts), len(cat.Katas), len(todo), *runs)
 
 	start := time.Now()
 	results := make([]selftest.Result, len(todo))
 	sem := make(chan struct{}, max(*jobs, 1))
 	var wg sync.WaitGroup
 	var mu sync.Mutex
-	for i, e := range todo {
+	for i, j := range todo {
 		wg.Go(func() {
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			r := selftest.Exercise(ctx, e, *runs)
+			r := j.run()
 			results[i] = r
 			mu.Lock()
 			defer mu.Unlock()
@@ -244,7 +264,7 @@ func runSelftest(ctx context.Context, args []string) error {
 	}
 	fmt.Printf("%d/%d verified in %s\n", len(todo)-failed, len(todo), time.Since(start).Round(time.Second))
 	if failed > 0 {
-		return fmt.Errorf("%d exercise(s) failed selftest", failed)
+		return fmt.Errorf("%d exercise(s) or Kata(s) failed selftest", failed)
 	}
 	return nil
 }

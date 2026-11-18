@@ -1,0 +1,10 @@
+# Katas in the order they're introduced: at most 2 that aren't Fluent are
+# in play at once, taken from the top of this list. Each id is a directory
+# here; see internal/exercise/kata.go for the layout.
+#
+# First batch (design.md, "Katas"): 35 in all, the rest still to be written.
+katas = [
+  "wait-for-all",
+  "wait-for-all-go",
+  "results-in-slots",
+]

@@ -69,3 +69,32 @@ func TestConstruction(t *testing.T) {
 		})
 	}
 }
+
+func TestKata(t *testing.T) {
+	failed := check.Outcome{FailedTests: []string{"TestX"}}
+	passed := check.Outcome{Passed: true}
+	k := &exercise.Kata{Starter: check.Files{"x.go": nil}, Canonical: check.Files{"solved": nil}}
+	k.ID = "kt"
+	for _, tt := range []struct {
+		name               string
+		starter, canonical check.Outcome
+		want               string
+	}{
+		{"ok", failed, passed, ""},
+		{"starter passes", passed, passed, "starter should fail"},
+		{"canonical fails", failed, failed, "Canonical version should pass"},
+		{"starter doesn't build", check.Outcome{CompileError: "boom"}, passed, "starter doesn't build"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			fakeRunner(t, tt.starter, tt.canonical, 0)
+			r := Kata(context.Background(), k, 3)
+			got := strings.Join(r.Problems, "\n")
+			if r.ID != "kata/kt" {
+				t.Errorf("ID = %q", r.ID)
+			}
+			if tt.want == "" && !r.OK() || tt.want != "" && !strings.Contains(got, tt.want) {
+				t.Fatalf("want %q, got %q", tt.want, got)
+			}
+		})
+	}
+}
