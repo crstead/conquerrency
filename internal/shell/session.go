@@ -382,7 +382,7 @@ func (s *Session) describe(note string, out io.Writer) {
 		first = note + " · " + first
 	}
 	fresh := true
-	concept := "Concept: " + k.Title + " · Strength not set yet: this Attempt sets it"
+	concept := "Concept: " + k.Title + " · Strength not set yet"
 	if h, err := s.log.All(); err == nil {
 		if st, ok := schedule.Strengths(h)[ex.Concept]; ok {
 			fresh = false

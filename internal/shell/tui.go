@@ -32,7 +32,7 @@ func Run(ctx context.Context, s *Session, in io.Reader, out io.Writer, interacti
 			}
 		}
 	}
-	PrintSplash(out)
+	PrintSplash(out, interactive)
 	fmt.Fprintln(out)
 	s.Resumed(out)
 	if !interactive {
