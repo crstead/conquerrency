@@ -1,0 +1,7 @@
+id = "deploy-preflight"
+title = "Stop at the first failed check"
+kind = "analysis"
+concept = "leak-abandoned-send"
+difficulty = 1
+claims = ["leak"]
+output = "preflight: dns: no such host\ngoroutines: 3\n"

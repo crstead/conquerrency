@@ -1,0 +1,6 @@
+id = "typeahead"
+title = "First suggestions from many sources"
+kind = "construction"
+concept = "leak-abandoned-send"
+difficulty = 3
+claims = ["leak"]
