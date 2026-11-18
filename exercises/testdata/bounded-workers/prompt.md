@@ -1,5 +1,11 @@
 ## What it should do
-`ForEach` calls `work` once for every item, running **up to `limit` calls at the same time** (never more), and returns once every call has finished.
+`ForEach` runs `work` over a slice of items concurrently, but caps how many calls run at once.
+
+- `work` is called exactly once for every item, in any order; `limit` is at least 1.
+- **At no moment are more than `limit` calls to `work` running.**
+- Whenever there are calls still waiting to start, `limit` calls are running: 10 one-second calls with a `limit` of 3 take 4 seconds.
+- If there are fewer items than `limit`, they all run at once.
+- `ForEach` returns once every call has finished; with no items it returns at once, without calling `work`.
 
 ## What goes wrong
 Any call to `ForEach` with at least one item never returns.

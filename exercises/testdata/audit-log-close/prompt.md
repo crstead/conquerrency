@@ -1,7 +1,12 @@
 ## What it should do
-`Log` writes audit entries in a background goroutine, so that `Add` returns **without waiting for a write** while there is room in the queue.
+A `Log` hands audit entries to a background goroutine that writes them with `write`, so callers of `Add` don't wait for slow writes.
 
-`Close` returns **only once every added entry has been written**, so the caller can read whatever `write` wrote to straight away, without any locking.
+- `New(capacity, write)` starts the writer; `capacity` is at least 1.
+- `Add` may be called from several goroutines at once, but never after `Close`.
+- While fewer than `capacity` entries are queued, `Add` returns without waiting for any write.
+- Entries are written one at a time (calls to `write` never overlap), in the order they were added.
+- `Close` is called once, after the last `Add`. **When `Close` returns, every added entry has been written**, so the caller can read whatever `write` wrote to straight away, without any locking.
+- If nothing was added, `write` is never called.
 
 ## What goes wrong
 `Close` can return while entries are still waiting or being written.

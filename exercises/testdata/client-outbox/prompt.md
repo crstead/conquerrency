@@ -1,11 +1,10 @@
 ## What it should do
-In a chat server, one hub goroutine sends every message to every connected client. Each client gets an `Outbox`: the hub sends into it, and the client's connection writer receives from it at whatever speed the network allows.
+In a chat server, one hub goroutine sends every message to every connected client. Each client gets an `Outbox`: the hub sends into its input channel `in`, and the client's connection writer receives from the channel `Outbox` returns, at whatever speed the network allows.
 
-One slow client never holds up the hub, and so every other client.
-
-`Outbox` queues whatever its client isn't ready for, delivers every message in order, and closes its output once the hub has closed the input and everything queued has been delivered.
-
-While it has nothing it can do it blocks, not burning CPU.
+- **A send on `in` never waits for the client**, however far behind it falls (thousands of messages), so one slow client never holds up the hub and every other client.
+- Every message sent on `in` is delivered to the client, in the order it was sent.
+- After the hub closes `in`, messages still waiting are delivered, and then the output channel is closed. If nothing was sent, it is closed as soon as `in` is.
+- `Outbox` runs a single goroutine, and while that goroutine has nothing it can do, it is blocked rather than using CPU.
 
 ## What goes wrong
 The hub stalls once a client falls 16 messages behind.

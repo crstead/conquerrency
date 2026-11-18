@@ -1,9 +1,11 @@
 ## What it should do
-`Cache` sits in front of a slow pricing service. Many request handlers call `Price` at the same time, often for the same product, and the pricing service is called **at most once per sku**.
+A `Cache` sits in front of a slow pricing service and remembers each price it has fetched.
 
-It's fine for callers to wait while a fetch is in progress.
-
-Every access to the map is already done with the mutex held.
+- `Price` is called from many request handlers at once, often for the same sku.
+- `Price(sku)` returns the price the pricing service gives for that sku.
+- **The pricing service is called at most once per sku**, however many goroutines ask for it, even at the same moment.
+- Every price is remembered, including a price of 0.
+- Callers may wait while a fetch is in progress.
 
 ## What goes wrong
 The example test fails.

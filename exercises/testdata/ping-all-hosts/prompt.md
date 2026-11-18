@@ -1,7 +1,10 @@
 ## What it should do
-`PingAll` pings every host at the same time and sends each host's result on one channel **as soon as that ping finishes**.
+`PingAll` checks the round-trip time to a list of hosts, calling `ping` once for each.
 
-The channel is closed after the last result, so callers can simply `range` over it.
+- `PingAll` returns its channel at once, and pings every host at the same time.
+- Each host's `Result` (its name and the time `ping` returned) is sent on the channel as soon as that host's ping finishes, so faster hosts arrive first.
+- **The channel is closed right after the last `Result`**, so the caller can `range` over it and gets one `Result` per host.
+- With no hosts, the channel is simply closed and empty.
 
 ## What goes wrong
 Ranging over the channel never ends.
