@@ -35,6 +35,9 @@ var titleColor = lipgloss.Color("44")
 // for it, the name in block letters over the tagline; otherwise one line.
 func PrintSplash(w io.Writer, styled bool, width int) {
 	art := blockText(name)
+	if styled {
+		fmt.Fprintln(w) // breathing room below the shell prompt that ran conq
+	}
 	if !styled || width < ansiWidth(art[0])+2 {
 		if styled {
 			fmt.Fprintln(w, lipgloss.NewStyle().Foreground(titleColor).Bold(true).Render(name)+"  "+mutedStyle.Render(tagline))
