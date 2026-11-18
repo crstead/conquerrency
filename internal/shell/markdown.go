@@ -43,6 +43,8 @@ var (
 	markerStyle    = lipgloss.NewStyle().Foreground(muted)
 	mutedStyle     = lipgloss.NewStyle().Foreground(muted)
 	titleStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("231")).Bold(true)
+	newBadgeStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("16")).Background(callout).Bold(true).Padding(0, 1)
+	meterStyle     = lipgloss.NewStyle().Foreground(good)
 	cardStyle      = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(accent).Padding(0, 1)
 
 	listItem = regexp.MustCompile(`^(\d+\.|[-*]) +`)
@@ -261,20 +263,40 @@ func (f *textFormat) label(label, s string, style bool) string {
 }
 
 // card renders a header card: a bold title over muted lines, in a rounded
-// box on a terminal.
-func (f *textFormat) card(title string, lines []string) string {
+// box on a terminal. A card for a Concept you haven't met yet (fresh) has
+// an orange border and a NEW CONCEPT badge before the title, so it can't be
+// mistaken for a Review.
+func (f *textFormat) card(title string, lines []string, fresh bool) string {
 	if !f.styled.Load() {
+		if fresh {
+			title = "New Concept · " + title
+		}
 		return title + "\n" + strings.Join(lines, "\n")
 	}
-	body := titleStyle.Render(title)
+	head := titleStyle.Render(title)
+	st := cardStyle
+	if fresh {
+		head = newBadgeStyle.Render("✦ NEW CONCEPT") + " " + head
+		st = st.BorderForeground(callout)
+	}
+	body := head
 	for _, l := range lines {
 		body += "\n" + mutedStyle.Render(l)
 	}
-	st := cardStyle
 	if w := f.measure(0); w > 0 {
 		st = st.Width(w)
 	}
 	return st.Render(body)
+}
+
+// meter colours the filled dots of a meter such as "●●○○○ 2/5" on a
+// terminal.
+func (f *textFormat) meter(m string) string {
+	if !f.styled.Load() {
+		return m
+	}
+	n := strings.Count(m, "●")
+	return meterStyle.Render(strings.Repeat("●", n)) + mutedStyle.Render(strings.TrimLeft(m, "●"))
 }
 
 // muted renders a wrapped, de-emphasised note.

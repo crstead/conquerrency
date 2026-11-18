@@ -304,6 +304,6 @@ func TestOverview(t *testing.T) {
 	if got := e.s.overview(); got != "6 of 6 Concepts not started." {
 		t.Errorf("idle overview = %q", got)
 	}
-	e.must("/next", "Concept: Buffered vs unbuffered blocking · new")
+	e.must("/next", "Concept: Buffered vs unbuffered blocking · new: first time")
 	e.must("/giveup", "Next Review tomorrow · 5 of 6 Concepts not started.")
 }

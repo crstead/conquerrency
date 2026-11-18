@@ -123,7 +123,7 @@ type editorMsg struct {
 
 var (
 	promptStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("6")).Bold(true)
-	echoStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
+	echoStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("252"))
 	busyStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
 	menuStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("250"))
 	menuSelStyle = lipgloss.NewStyle().Background(lipgloss.Color("111")).Foreground(lipgloss.Color("234")).Bold(true)
@@ -243,7 +243,12 @@ func (m *model) submit() tea.Cmd {
 	if strings.TrimSpace(text) == "" {
 		return nil
 	}
-	echo := tea.Println(echoStyle.Render(m.s.Prompt() + strings.ReplaceAll(text, "\n", "\n"+strings.Repeat(" ", len([]rune(m.s.Prompt()))))))
+	// Your message sits between blank lines, so it stands apart from the
+	// output above and the reply below. (Println drops empty lines, hence
+	// the spaces.)
+	prompt := m.s.Prompt()
+	body := strings.ReplaceAll(text, "\n", "\n"+strings.Repeat(" ", len([]rune(prompt))))
+	echo := tea.Println(" \n" + promptStyle.Render(prompt) + echoStyle.Render(body) + "\n ")
 	if strings.TrimSpace(text) == "/edit" {
 		return tea.Sequence(echo, m.editor())
 	}

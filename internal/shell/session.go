@@ -378,17 +378,18 @@ func (s *Session) describe(note string, out io.Writer) {
 		kind = "Analysis"
 	}
 	first := fmt.Sprintf("%s · Difficulty %s", kind, difficulty(ex.Difficulty))
-	if note != "" {
+	if note != "" && note != "New Concept" { // a new Concept gets its own badge
 		first = note + " · " + first
 	}
-	concept := "Concept: " + k.Title + " · new"
+	fresh := true
+	concept := "Concept: " + k.Title + " · new: first time you'll meet it"
 	if h, err := s.log.All(); err == nil {
 		if st, ok := schedule.Strengths(h)[ex.Concept]; ok {
-			concept = "Concept: " + k.Title + " · Strength " + strength(st.Strength)
+			fresh = false
+			concept = "Concept: " + k.Title + " · Strength " + s.text.meter(strength(st.Strength))
 		}
 	}
-	meta := []string{first, concept}
-	fmt.Fprintln(out, s.text.card(ex.Title, meta))
+	fmt.Fprintln(out, s.text.card(ex.Title, []string{first, concept}, fresh))
 	fmt.Fprintln(out)
 	fmt.Fprintln(out, s.text.md(ex.Prompt+"\n\n## How to finish\n"+s.howToFinish(), 0))
 }
