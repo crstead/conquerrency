@@ -37,6 +37,7 @@ func Run(ctx context.Context, s *Session, in io.Reader, out io.Writer, interacti
 		}
 	}
 
+	s.SetStyled(true)
 	m := newModel(ctx, s)
 	p := tea.NewProgram(m, tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out))
 	m.prog.Store(p)
@@ -141,6 +142,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
+		m.s.SetWidth(msg.Width)
 		m.input.SetWidth(msg.Width)
 		return m, nil
 

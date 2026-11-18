@@ -30,6 +30,7 @@ type Session struct {
 	checks     check.Settings // configured defaults
 	now        func() time.Time
 	tutor      *tutor.Tutor // nil: self-grading
+	text       textFormat
 
 	active  *active
 	grading *grading // non-nil while waiting for a self-graded Verdict
@@ -88,6 +89,13 @@ func NewSession(o Options) (*Session, error) {
 	}
 	return s, nil
 }
+
+// SetWidth sets the terminal width that text is wrapped to; 0 turns
+// wrapping off. It's safe to call while a command runs.
+func (s *Session) SetWidth(w int) { s.text.width.Store(int64(w)) }
+
+// SetStyled turns terminal styling of exercise text on or off.
+func (s *Session) SetStyled(on bool) { s.text.styled.Store(on) }
 
 // Resumed describes the Attempt resumed at startup, if any.
 func (s *Session) Resumed(out io.Writer) {
@@ -318,7 +326,7 @@ func (s *Session) describe(out io.Writer) {
 	k, _ := s.catalog.Concept(ex.Concept)
 	fmt.Fprintf(out, "%s · %s exercise · Difficulty %d\n", ex.Title, ex.Kind, ex.Difficulty)
 	fmt.Fprintf(out, "Concept: %s\n\n", k.Title)
-	fmt.Fprintln(out, strings.TrimSpace(ex.Prompt))
+	fmt.Fprintln(out, s.text.md(ex.Prompt, 0))
 	files := slices.Sorted(maps.Keys(ex.Workspace()))
 	fmt.Fprintf(out, "\nWorkspace: %s/ (%s)\n", s.active.dir, strings.Join(files, ", "))
 	if ex.Kind == exercise.Construction {
@@ -353,12 +361,8 @@ func (s *Session) chat(ctx context.Context, text string, out io.Writer) {
 	if err := workspace.Save(a.dir, a.st); err != nil {
 		fmt.Fprintln(out, "Can't save the chat:", err)
 	}
-	fmt.Fprintln(out, tutorStyle(reply))
-}
-
-// tutorStyle marks Tutor replies so they stand apart from command output.
-func tutorStyle(reply string) string {
-	return "tutor: " + strings.ReplaceAll(reply, "\n", "\n       ")
+	// Tutor replies are marked so they stand apart from command output.
+	fmt.Fprintln(out, s.text.label("tutor: ", reply, true))
 }
 
 // tutorInput is the state of the active Attempt for the Tutor.
@@ -566,11 +570,11 @@ func (s *Session) verdict(ctx context.Context, out io.Writer) {
 		fmt.Fprintln(out, "\nNo Tutor is available, so grade yourself against the Rubric.")
 	}
 	if ex.Answer != "" {
-		fmt.Fprintf(out, "\nExpected answer:\n%s\n", indent(ex.Answer))
+		fmt.Fprintf(out, "\nExpected answer:\n%s\n", s.text.md(ex.Answer, 2))
 	}
 	fmt.Fprintln(out, "\nRubric:")
 	for i, r := range ex.Rubric {
-		fmt.Fprintf(out, "  %d. %s\n", i+1, r)
+		fmt.Fprintln(out, s.text.labelled(fmt.Sprintf("  %d. ", i+1), r))
 	}
 	s.grading = g
 	fmt.Fprintln(out, "\n"+gradeChoices(g))
@@ -632,9 +636,9 @@ func (s *Session) showVerdict(v tutor.Verdict, out io.Writer) {
 	fmt.Fprintf(out, "\nTutor Verdict: %s\n\n", v.Outcome)
 	mark := map[string]string{"matched": "✓", "missed": "·", "wrong": "✗"}
 	for _, p := range v.Rubric {
-		fmt.Fprintf(out, "  %s %d. %s\n", mark[p.Status], p.Point, rubric[p.Point-1])
+		fmt.Fprintln(out, s.text.labelled(fmt.Sprintf("  %s %d. ", mark[p.Status], p.Point), rubric[p.Point-1]))
 		if p.Note != "" {
-			fmt.Fprintf(out, "       %s: %s\n", p.Status, p.Note)
+			fmt.Fprintln(out, s.text.labelled("       ", p.Status+": "+p.Note))
 		}
 	}
 	fmt.Fprintf(out, "\nIndependence: %s", v.Independence)
@@ -645,11 +649,11 @@ func (s *Session) showVerdict(v tutor.Verdict, out io.Writer) {
 	if len(v.OutsideRubric) > 0 {
 		fmt.Fprintln(out, "Outside the Rubric (doesn't count against you):")
 		for _, x := range v.OutsideRubric {
-			fmt.Fprintf(out, "  - %s\n", x)
+			fmt.Fprintln(out, s.text.labelled("  - ", x))
 		}
 	}
 	if v.Justification != "" {
-		fmt.Fprintf(out, "\n%s\n", v.Justification)
+		fmt.Fprintf(out, "\n%s\n", s.text.md(v.Justification, 0))
 	}
 	if len(v.Capped) > 0 {
 		fmt.Fprintf(out, "(Lowered to %s: %s.)\n", v.Outcome, strings.Join(v.Capped, "; "))
@@ -694,14 +698,14 @@ func (s *Session) end(o attempts.Outcome, how ending, code check.Files, out io.W
 				fmt.Fprintf(out, "\n── %s\n%s\n", name, strings.TrimRight(string(a.ex.Solution[name]), "\n"))
 			}
 		}
-		fmt.Fprintf(out, "\n%s\n", strings.TrimSpace(a.ex.Explanation))
+		fmt.Fprintf(out, "\n%s\n", s.text.md(a.ex.Explanation, 0))
 	case attempts.Partly, attempts.Fail:
 		// The Rubric was just shown for grading, and with self-grading
 		// the Answer too.
 		if how.showAnswer && a.ex.Answer != "" {
-			fmt.Fprintf(out, "\nExpected answer:\n%s\n", indent(a.ex.Answer))
+			fmt.Fprintf(out, "\nExpected answer:\n%s\n", s.text.md(a.ex.Answer, 2))
 		}
-		fmt.Fprintf(out, "\n%s\n", notes(a.ex.Explanation))
+		fmt.Fprintf(out, "\n%s\n", s.text.md(notes(a.ex.Explanation), 0))
 	}
 
 	if err := workspace.Remove(a.dir); err != nil {
