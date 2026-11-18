@@ -19,7 +19,7 @@ An exercise where you examine given code and judge it: predict outputs, locate r
 _Avoid_: Reasoning exercise, reading exercise, quiz
 
 **Kata**:
-A short drill, identical every time, in which you write one fundamental concurrency pattern from given signatures to a fixed spec, judged by the checks alone; repeated until writing it is automatic. Not an exercise: it isn't varied, rotated or graded by the Tutor.
+A short practice form, identical every time, in which you write one fundamental concurrency pattern from given signatures to a fixed spec, judged by the checks alone; repeated until writing it is automatic. Not an exercise: it isn't varied, rotated or graded by the Tutor.
 _Avoid_: Drill, gym, warm-up exercise
 
 **Clean run**:
