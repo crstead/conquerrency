@@ -22,6 +22,14 @@ _Avoid_: Reasoning exercise, reading exercise, quiz
 A short drill, identical every time, in which you write one fundamental concurrency pattern from given signatures to a fixed spec, judged by the checks alone; repeated until writing it is automatic. Not an exercise: it isn't varied, rotated or graded by the Tutor.
 _Avoid_: Drill, gym, warm-up exercise
 
+**Clean run**:
+A Kata done within its target time with the checks passing first time.
+_Avoid_: Perfect run, good run
+
+**Fluent**:
+Said of a Kata you've had a Clean run of on three different days: writing it has become automatic.
+_Avoid_: Mastered (Mastery belongs to Concepts), learned
+
 **Warm-up**:
 A few Katas done before your main practice.
 _Avoid_: Gym session, drill set
