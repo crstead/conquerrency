@@ -2,11 +2,14 @@
   <img src="docs/logo.png" alt="conquerrency: a knight gopher with sword and fan-in shield" width="320">
 </p>
 
-<h3 align="center">Spaced-repetition practice for Go concurrency bugs.</h3>
+<h3 align="center">Practice for Go concurrency, until it's in long-term memory.</h3>
 
-`conq` is a terminal tool that gives you short Go concurrency exercises, checks your work by actually running it, and brings each topic back for review at growing intervals so you remember it long term.
+`conq` is a terminal tool for practising Go concurrency. It checks your work by actually running it, and brings things back at growing intervals so you remember them long term. There are two kinds of practice:
 
-It covers six Concepts, in this order:
+- **Katas** drill the primitives and patterns (start N goroutines and wait, a mutex-guarded counter, a worker pool…) until writing them is automatic. A Kata is a short form, identical every time, judged by the checks alone.
+- **Exercises** combine those parts into increasingly complex problems: bugs to fix, code to write or refactor, programs to analyse, eventually resembling real business systems. The Tutor judges your reasoning as well as your code.
+
+Today there are 3 Katas and 36 exercises. The exercises cover six Concepts, all about failure modes, in this order:
 
 1. Buffered vs unbuffered blocking
 2. Closing and ranging over channels
@@ -15,7 +18,7 @@ It covers six Concepts, in this order:
 5. Goroutine leak on an abandoned send
 6. Data race on a shared map or counter
 
-Each Concept has 6 exercises (36 in all) at three Difficulties, so a Review gives you different code from last time.
+Each Concept has 6 exercises at three Difficulties, so a Review gives you different code from last time. More of both are planned: a first batch of 35 Katas, and later Concepts that build on these.
 
 ## How it works
 
@@ -40,15 +43,36 @@ A pass needs passing checks (Construction) **and** reasoning you stated yourself
 
 `/next` always gives you a due Review first; when nothing is due, it starts the next Concept you haven't started yet.
 
+### Katas
+
+A **Warm-up** is a few Reps of different Katas before your main practice. At the start of the day's first session `conq` says how many Katas are ready; `/warmup` starts it. It's never forced, and it's refused while an exercise is in progress.
+
+- A Warm-up is 2 **Reps**, one after the other: a Kata you're learning, and one you already know that's due for maintenance (or a second one you're learning, if none is due).
+- Each Rep gives you stubs (signatures and doc comments, empty bodies) in `./workspace/<kata-id>/` and a fixed spec. There are no visible tests: your first `/check` is the real test, the same Standard checks plus hidden tests. A passing `/check` ends the Rep; there's no Verdict and no effect on Mastery. Reps aren't timed.
+- A **Clean rep** passes on the first `/check`, without asking the Tutor. You may ask the Tutor anything; the Rep just isn't clean then.
+- A Kata is **Fluent** after Clean reps on three different days, or at once if your very first Rep of it is clean.
+- At most 2 Katas that aren't Fluent are in play at once, introduced in a fixed order.
+- The **Canonical version**, the idiomatic way to write the Kata with brief notes, shows after your first pass, when you give up, and with `/reference` for Katas you've passed or given up.
+
+| Rep | What happens |
+|---|---|
+| Clean | counts towards Fluent; for a Fluent Kata, maintenance moves further out |
+| Passed, not clean | in play as before; a Fluent Kata goes back into play |
+| Give up | shows the Canonical version; not clean, so the same as above |
+| Skip | nothing is shown, and it doesn't count either way |
+
+Fluent Katas come back for maintenance 7, 21 and then every 60 days after becoming Fluent (or after their last maintenance Rep). Katas may be tagged with Concepts: `/next` doesn't start a Concept until the Katas tagged with it are Fluent, and offers `/warmup` instead (`/practice` ignores this).
+
 ## What to expect
 
-- **Time:** one exercise is one sitting. Most days you'll have zero to two Reviews due.
+- **Time:** one exercise is one sitting. Most days you'll have zero to two Reviews due. A Warm-up takes a few minutes.
 - **One Concept, passed every time:** you do it on day 0, 3, 10 and 26, reaching Mastery 5, then about every five weeks.
 - **All six:** starting another Concept every other day or so and keeping up with Reviews, you'll have started all six within two weeks and, if you pass each time, reach Mastery 5 on all of them in about five weeks. After that, keeping them takes around five exercises a month.
-- **Fails reset a Concept to Mastery 1,** so in practice the weak spots get more repetitions. `/stats` shows each Concept's Mastery, upcoming Reviews and the Concepts you miss most.
-- **The aim:** to recognise these six bug patterns on sight in code review, explain why they happen, and know the fix that works rather than one that hides the symptom.
+- **Fails reset a Concept to Mastery 1,** so in practice the weak spots get more repetitions. `/stats` shows each Concept's Mastery, upcoming Reviews, the Concepts you miss most, and where your Katas stand.
+- **A Kata you write cleanly on your first try is Fluent at once;** otherwise it takes clean Reps on three days, then a maintenance Rep after a week, three weeks, and every two months.
+- **The aim:** to write the common concurrency patterns without thinking, recognise the failure modes on sight in code review, explain why they happen, and know the fix that works rather than one that hides the symptom.
 
-Every exercise is verified by running it (`conq selftest`): the buggy code really races, leaks or deadlocks on every run, the Reference solutions pass, and the tempting wrong fixes fail.
+Every exercise and Kata is verified by running it (`conq selftest`): the buggy code really races, leaks or deadlocks on every run, the Reference solutions and Canonical versions pass, and the tempting wrong fixes and Kata stubs fail.
 
 ## Installation
 
@@ -71,7 +95,7 @@ Check that it all works:
 
 ```sh
 conq config      # shows the config and Attempt log locations
-conq selftest    # verifies every exercise on your machine (a minute or two)
+conq selftest    # verifies every exercise and Kata on your machine (a few minutes)
 ```
 
 ## Usage
@@ -83,7 +107,7 @@ mkdir -p ~/go-practice && cd ~/go-practice
 conq
 ```
 
-`conq` writes the active exercise to `./workspace/<exercise-id>/`. Open it in your editor, then talk to the Tutor and run commands in the `conq` prompt.
+`conq` writes the active exercise to `./workspace/<exercise-id>/` (a Kata to `./workspace/<kata-id>/`). Open it in your editor, then talk to the Tutor and run commands in the `conq` prompt.
 
 - Plain text goes to the Tutor. Enter sends; Shift+Enter (or Alt+Enter) inserts a new line.
 - **Tab** opens the action menu under the input, which lists only what makes sense right now. Use ←/→ and Enter to run an action.
@@ -93,16 +117,18 @@ conq
 |---|---|
 | `/next` | start the next exercise: a due Review, or else the next unstarted Concept |
 | `/practice <topic\|concept>` | practise a chosen Topic or Concept outside the schedule |
-| `/check` | run the checks and hidden tests (Construction) |
-| `/run` | run the code to see its behaviour |
-| `/verdict` | end the Attempt and get the Verdict |
-| `/skip` | abandon without penalty |
-| `/giveup` | show the Reference solution; counts as a fail |
-| `/stats` | Concepts by Mastery, upcoming Reviews, most missed Concepts |
-| `/show` | show the active exercise again |
+| `/warmup` | start a Warm-up: 2 Kata Reps, one after the other |
+| `/check` | run the checks and hidden tests (Construction, Kata); for a Kata, a pass ends the Rep |
+| `/run` | run the code to see its behaviour (for a Kata: build it and run any tests you wrote) |
+| `/verdict` | end the Attempt and get the Verdict (not for Katas) |
+| `/skip` | abandon without penalty; a skipped Rep doesn't count either way |
+| `/giveup` | show the Reference solution, which counts as a fail; for a Kata, the Canonical version, and the Rep isn't clean |
+| `/reference` | show the Canonical version of the active or last Kata, once you've passed it or given up |
+| `/stats` | Concepts by Mastery, upcoming Reviews, most missed Concepts, Katas |
+| `/show` | show the active exercise or Kata again |
 | `/edit` | write a long message in `$EDITOR` |
 | `/tutor [codex\|claude\|none]` | show or switch the Tutor; the choice is saved |
-| `/quit` | leave; an unfinished Attempt resumes next time |
+| `/quit` | leave; an unfinished Attempt or Rep resumes next time |
 
 ## The Tutor
 
@@ -128,16 +154,16 @@ conq
 # timeout = "10s"
 ```
 
-The Attempt log (append-only JSONL) is kept in `~/.local/share/conquerrency/` (or `$XDG_DATA_HOME/conquerrency/`). Tutor sessions run in `~/.cache/conquerrency/tutor`, so they also appear in that CLI's own session history.
+The Attempt log (append-only JSONL, with Kata Reps alongside Attempts) is kept in `~/.local/share/conquerrency/` (or `$XDG_DATA_HOME/conquerrency/`). Tutor sessions run in `~/.cache/conquerrency/tutor`, so they also appear in that CLI's own session history.
 
 ## Development
 
 ```sh
 make test        # go test -race ./...
 make vet
-make selftest    # build, then verify every exercise
+make selftest    # build, then verify every exercise and Kata
 conq selftest -tutor [-backend codex|claude] [-v]
                  # replay scripted chats against the Tutor and check its Verdicts land in range
 ```
 
-Exercises live in `exercises/testdata/<id>/`; [docs/design.md](docs/design.md) describes the format. The build order is in [docs/plan.md](docs/plan.md), domain terms are in [GLOSSARY.md](GLOSSARY.md), and key decisions are recorded in [docs/adr/](docs/adr/).
+Exercises live in `exercises/testdata/<id>/` and Katas in `exercises/testdata/katas/<id>/`, listed in order in `katas/katas.toml`; [docs/design.md](docs/design.md) describes both formats. `conq selftest` covers Katas too: each Kata's stubs must build and fail its hidden tests, and its Canonical version must pass them. The build order is in [docs/plan.md](docs/plan.md), domain terms are in [GLOSSARY.md](GLOSSARY.md), and key decisions are recorded in [docs/adr/](docs/adr/).
