@@ -22,6 +22,7 @@ import (
 // input box (Enter sends, Shift+Enter or Alt+Enter inserts a new line);
 // otherwise it reads plain lines from in, which is handy for scripting.
 func Run(ctx context.Context, s *Session, in io.Reader, out io.Writer, interactive bool) error {
+	width := 0
 	if interactive {
 		// Style and size the text before the first lesson card, which
 		// may be printed before the input box starts.
@@ -29,10 +30,11 @@ func Run(ctx context.Context, s *Session, in io.Reader, out io.Writer, interacti
 		if f, ok := out.(interface{ Fd() uintptr }); ok {
 			if w, _, err := term.GetSize(f.Fd()); err == nil {
 				s.SetWidth(w)
+				width = w
 			}
 		}
 	}
-	PrintSplash(out, interactive)
+	PrintSplash(out, interactive, width)
 	fmt.Fprintln(out)
 	s.Resumed(out)
 	if !interactive {

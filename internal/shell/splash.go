@@ -9,95 +9,79 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-// gopher is the knight gopher from the logo as pixel art, one letter per
-// pixel (see gopherPalette; "." is transparent). Two pixel rows make one
+// titleFont is a bold pixel font for the name: 5 pixels wide, 6 high with 2
+// more for descenders ("#" is set, "." empty). Two pixel rows make one
 // line of text, drawn with half blocks.
-var gopher = []string{
-	"..s.........................",
-	"..sw.........kkkkkk.........",
-	"..sw.......kkhhhhhhkk.......",
-	"..sw.....kkhhhhhhhhhhkk.....",
-	"..sw....khhhhhhhhhhhhhhk....",
-	"..sw...khhhhhhhhhhhhhhhhk...",
-	"..sw..kvvvvvvvvvvvvvvvvvvk..",
-	"..sw..kcckkcccccccccckkcck..",
-	"..sw..kcccckkcccccckkcccck..",
-	"..sw..kccwwwwccccccwwwwcck..",
-	"..sw..kccwwkkcccccckkwwcck..",
-	"..sw..kccwwkkcccccckkwwcck..",
-	".gggg.kcccwwcnnnnnncwwccck..",
-	"..cccccccccccnnkknneeeeeeeee",
-	"..cc.cccccccccnwwncedddaddde",
-	"...ckppccccccccwwcceddaaadde",
-	"...kpppccccccccccccedaaaaade",
-	"..kppppccccccccccccedddaddde",
-	"..kppppccccccccccccedadadade",
-	".kpppppcccccccccccc.edadade.",
-	".kpppppkccccccccccc..eddde..",
-	".kkkkkk.kcccc..cccck..eee...",
-	"........kwwwk..kwwwk........",
-	".........kkk....kkk.........",
+var titleFont = map[rune][8]string{
+	'c': {".###.", "##..#", "##...", "##...", "##..#", ".###.", ".....", "....."},
+	'o': {".###.", "##.##", "##.##", "##.##", "##.##", ".###.", ".....", "....."},
+	'n': {"####.", "##.##", "##.##", "##.##", "##.##", "##.##", ".....", "....."},
+	'q': {".####", "##.##", "##.##", "##.##", "##.##", ".####", "...##", "...##"},
+	'u': {"##.##", "##.##", "##.##", "##.##", "##.##", ".####", ".....", "....."},
+	'e': {".###.", "##.##", "#####", "##...", "##..#", ".###.", ".....", "....."},
+	'r': {"##.##", "####.", "##...", "##...", "##...", "##...", ".....", "....."},
+	'y': {"##.##", "##.##", "##.##", "##.##", "##.##", ".####", "...##", "####."},
 }
 
-// gopherPalette is in 256-colour terms, like the rest of the palette.
-var gopherPalette = map[byte]string{
-	's': "253", // blade
-	'g': "245", // hilt
-	'h': "248", // helmet
-	'v': "238", // visor
-	'c': "44",  // gopher
-	'w': "231", // eyes, teeth
-	'k': "234", // pupils
-	'n': "223", // snout, feet
-	'p': "24",  // cape
-	'e': "250", // shield rim
-	'd': "17",  // shield
-	'a': "231", // the shield's arrow
-}
+const (
+	name    = "conquerrency"
+	tagline = "conquer concurrency in Go"
+)
 
-// PrintSplash writes the logo to w: on a terminal (styled), the knight
-// gopher with the name beside it; otherwise just the name.
-func PrintSplash(w io.Writer, styled bool) {
-	if !styled {
-		fmt.Fprintln(w, "conquerrency: conquer concurrency in Go")
+// titleColor is the gopher cyan of the logo.
+var titleColor = lipgloss.Color("44")
+
+// PrintSplash writes the title to w: on a terminal (styled) wide enough
+// for it, the name in block letters over the tagline; otherwise one line.
+func PrintSplash(w io.Writer, styled bool, width int) {
+	art := blockText(name)
+	if !styled || width < ansiWidth(art[0])+2 {
+		if styled {
+			fmt.Fprintln(w, lipgloss.NewStyle().Foreground(titleColor).Bold(true).Render(name)+"  "+mutedStyle.Render(tagline))
+		} else {
+			fmt.Fprintln(w, name+": "+tagline)
+		}
 		return
 	}
-	art := halfBlocks(gopher)
-	beside := map[int]string{
-		len(art)/2 - 1: lipgloss.NewStyle().Foreground(lipgloss.Color("44")).Bold(true).Render("conquerrency"),
-		len(art) / 2:   mutedStyle.Render("conquer concurrency in Go"),
+	st := lipgloss.NewStyle().Foreground(titleColor)
+	for _, l := range art {
+		fmt.Fprintln(w, "  "+st.Render(l))
 	}
-	for i, l := range art {
-		if t, ok := beside[i]; ok {
-			l += "   " + t
-		}
-		fmt.Fprintln(w, "  "+l)
-	}
+	fmt.Fprintln(w, "  "+mutedStyle.Render(tagline))
 }
 
-// halfBlocks draws pixel rows two at a time: each character's foreground
-// is the upper pixel and its background the lower one.
-func halfBlocks(px []string) []string {
+// blockText renders s in titleFont with half blocks: each character
+// covers two pixel rows, upper and lower.
+func blockText(s string) []string {
+	var px [8]string
+	for i, r := range s {
+		for y := range px {
+			if i > 0 {
+				px[y] += "."
+			}
+			px[y] += titleFont[r][y]
+		}
+	}
 	var out []string
 	for y := 0; y < len(px); y += 2 {
 		var b strings.Builder
 		for x := range len(px[y]) {
-			top, bot := gopherPalette[px[y][x]], ""
-			if y+1 < len(px) {
-				bot = gopherPalette[px[y+1][x]]
-			}
+			top, bot := px[y][x] == '#', px[y+1][x] == '#'
 			switch {
-			case top == "" && bot == "":
-				b.WriteByte(' ')
-			case bot == "":
-				b.WriteString(lipgloss.NewStyle().Foreground(lipgloss.Color(top)).Render("▀"))
-			case top == "":
-				b.WriteString(lipgloss.NewStyle().Foreground(lipgloss.Color(bot)).Render("▄"))
+			case top && bot:
+				b.WriteString("█")
+			case top:
+				b.WriteString("▀")
+			case bot:
+				b.WriteString("▄")
 			default:
-				b.WriteString(lipgloss.NewStyle().Foreground(lipgloss.Color(top)).Background(lipgloss.Color(bot)).Render("▀"))
+				b.WriteByte(' ')
 			}
 		}
-		out = append(out, b.String())
+		out = append(out, strings.TrimRight(b.String(), " "))
 	}
 	return out
 }
+
+// ansiWidth is the display width of a plain block-text line.
+func ansiWidth(s string) int { return len([]rune(s)) }
