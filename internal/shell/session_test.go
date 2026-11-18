@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -23,13 +24,19 @@ var now = time.Date(2026, 11, 17, 9, 0, 0, 0, time.Local)
 // seedCatalog loads just the two seed exercises from the real content, so
 // tests don't depend on how much content exists.
 func seedCatalog(t *testing.T) *exercise.Catalog {
+	return catalogOf(t, "enqueue-all/", "request-reply/")
+}
+
+// catalogOf loads the curriculum and the content under the given
+// prefixes, e.g. "enqueue-all/" or "katas/".
+func catalogOf(t *testing.T, prefixes ...string) *exercise.Catalog {
 	t.Helper()
 	m := fstest.MapFS{}
 	err := fs.WalkDir(exercises.FS, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		if p == "curriculum.toml" || strings.HasPrefix(p, "enqueue-all/") || strings.HasPrefix(p, "request-reply/") {
+		if p == "curriculum.toml" || slices.ContainsFunc(prefixes, func(pre string) bool { return strings.HasPrefix(p, pre) }) {
 			data, err := fs.ReadFile(exercises.FS, p)
 			m[p] = &fstest.MapFile{Data: data}
 			return err
@@ -47,12 +54,14 @@ func seedCatalog(t *testing.T) *exercise.Catalog {
 }
 
 type env struct {
-	t    *testing.T
-	cat  *exercise.Catalog
-	root string
-	log  *attempts.Log
-	s    *Session
-	b    *scripted // nil: no Tutor
+	t     *testing.T
+	cat   *exercise.Catalog
+	root  string
+	log   *attempts.Log
+	stamp string // the session stamp file
+	now   time.Time
+	s     *Session
+	b     *scripted // nil: no Tutor
 }
 
 func newEnv(t *testing.T) *env {
@@ -61,7 +70,8 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{t: t, cat: seedCatalog(t), root: filepath.Join(dir, "workspace"), log: log}
+	e := &env{t: t, cat: seedCatalog(t), root: filepath.Join(dir, "workspace"), log: log,
+		stamp: filepath.Join(dir, "data", "last-session"), now: now}
 	e.s = e.open()
 	return e
 }
@@ -69,7 +79,8 @@ func newEnv(t *testing.T) *env {
 func (e *env) open() *Session {
 	o := Options{
 		Catalog: e.cat, Log: e.log,
-		WorkspaceRoot: e.root, Now: func() time.Time { return now },
+		WorkspaceRoot: e.root, Now: func() time.Time { return e.now },
+		SessionStamp: e.stamp,
 	}
 	if e.b != nil {
 		o.Tutor = tutor.New(e.b)

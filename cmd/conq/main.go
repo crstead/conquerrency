@@ -97,6 +97,7 @@ func runShell(ctx context.Context) error {
 		Checks:        checks,
 		Tutor:         t,
 		Tutors:        tutorChoices(),
+		SessionStamp:  filepath.Join(filepath.Dir(logPath), "last-session"),
 		SwitchTutor: func(name string) (*tutor.Tutor, error) {
 			c := cfg
 			c.Tutor.Backend = name

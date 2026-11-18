@@ -1,6 +1,6 @@
-// Package workspace manages ./workspace/<exercise-id>/: the Go module the
-// learner edits during an Attempt, plus the state of the Attempt in
-// progress so a session can be resumed.
+// Package workspace manages ./workspace/<id>/: the Go module the learner
+// edits during an Attempt (or a Kata Rep), plus the state of the Attempt or
+// Rep in progress so a session can be resumed.
 package workspace
 
 import (
@@ -20,19 +20,40 @@ import (
 // into checks.
 const stateFile = ".conq-attempt.json"
 
-// State is the Attempt in progress.
+// State is the Attempt, or the Kata Rep, in progress.
 type State struct {
-	Exercise   string             `json:"exercise"`
-	Concept    string             `json:"concept"`
+	Exercise   string             `json:"exercise,omitempty"`
+	Concept    string             `json:"concept,omitempty"`
+	Kata       string             `json:"kata,omitempty"` // set for a Rep instead of Exercise
 	Started    time.Time          `json:"started"`
 	Transcript []attempts.Message `json:"transcript,omitempty"`
 	Tutor      tutor.Conversation `json:"tutor,omitzero"`
+	Rep        RepState           `json:"rep,omitzero"`
 }
 
-// Create writes the exercise files and a go.mod into root/<id>/ and saves
-// the initial state. It fails if the directory already exists.
+// RepState is what a Rep in progress needs beyond an Attempt's state.
+type RepState struct {
+	Maintenance  bool     `json:"maintenance,omitempty"`   // the Kata was due for maintenance
+	Checks       int      `json:"checks,omitempty"`        // /check runs so far
+	FailedChecks int      `json:"failed_checks,omitempty"` // of which failed
+	Tutored      bool     `json:"tutored,omitempty"`       // a message went to the Tutor
+	Reference    bool     `json:"reference,omitempty"`     // the Canonical version was shown
+	Done         int      `json:"done,omitempty"`          // Reps of this Warm-up before this one
+	Queue        []string `json:"queue,omitempty"`         // Katas for the rest of the Warm-up
+}
+
+// ID is the exercise or Kata id, which names the workspace directory.
+func (st State) ID() string {
+	if st.Kata != "" {
+		return st.Kata
+	}
+	return st.Exercise
+}
+
+// Create writes the exercise or Kata files and a go.mod into root/<id>/
+// and saves the initial state. It fails if the directory already exists.
 func Create(root string, files check.Files, st State) (string, error) {
-	dir := filepath.Join(root, st.Exercise)
+	dir := filepath.Join(root, st.ID())
 	if _, err := os.Stat(dir); err == nil {
 		return "", fmt.Errorf("%s already exists", dir)
 	}
@@ -56,7 +77,7 @@ func Save(dir string, st State) error {
 	return os.Rename(tmp, filepath.Join(dir, stateFile))
 }
 
-// Active finds an Attempt left in progress under root, if any.
+// Active finds an Attempt or Rep left in progress under root, if any.
 func Active(root string) (dir string, st State, ok bool, err error) {
 	entries, err := os.ReadDir(root)
 	if errors.Is(err, os.ErrNotExist) {

@@ -30,11 +30,12 @@ type textFormat struct {
 // The palette, in 256-colour terms; lipgloss degrades it on smaller
 // terminals.
 var (
-	accent  = lipgloss.Color("111") // soft blue: titles, section labels
-	callout = lipgloss.Color("215") // orange: what's required of you
-	muted   = lipgloss.Color("246")
-	good    = lipgloss.Color("114")
-	bad     = lipgloss.Color("210")
+	accent    = lipgloss.Color("111") // soft blue: titles, section labels
+	callout   = lipgloss.Color("215") // orange: what's required of you
+	muted     = lipgloss.Color("246")
+	good      = lipgloss.Color("114")
+	bad       = lipgloss.Color("210")
+	kataColor = lipgloss.Color("141") // violet: Katas
 
 	boldStyle      = lipgloss.NewStyle().Bold(true)
 	codeStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("116"))
@@ -43,7 +44,7 @@ var (
 	markerStyle    = lipgloss.NewStyle().Foreground(muted)
 	mutedStyle     = lipgloss.NewStyle().Foreground(muted)
 	titleStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("231")).Bold(true)
-	newBadgeStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("16")).Background(callout).Bold(true).Padding(0, 1)
+	badgeStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("16")).Bold(true).Padding(0, 1)
 	meterStyle     = lipgloss.NewStyle().Foreground(good)
 	cardStyle      = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(accent).Padding(0, 1)
 
@@ -262,22 +263,36 @@ func (f *textFormat) label(label, s string, style bool) string {
 	return label + body
 }
 
+// badge marks a card: a coloured label before the title and a border in
+// the same colour on a terminal, plain words off one.
+type badge struct {
+	label string // on a terminal
+	plain string // off one
+	color color.Color
+}
+
+var (
+	// firstAttempt marks your first Attempt on a Concept, so it can't be
+	// mistaken for a Review.
+	firstAttempt = badge{"✦ FIRST ATTEMPT", "First Attempt", callout}
+	// kataBadge marks a Kata, so a Rep can't be mistaken for an exercise.
+	kataBadge = badge{"◆ KATA", "Kata", kataColor}
+)
+
 // card renders a header card: a bold title over muted lines, in a rounded
-// box on a terminal. A card for your first Attempt on a Concept (fresh)
-// has an orange border and a FIRST ATTEMPT badge before the title, so it
-// can't be mistaken for a Review.
-func (f *textFormat) card(title string, lines []string, fresh bool) string {
+// box on a terminal, marked with b unless it's the zero badge.
+func (f *textFormat) card(title string, lines []string, b badge) string {
 	if !f.styled.Load() {
-		if fresh {
-			title = "First Attempt · " + title
+		if b.plain != "" {
+			title = b.plain + " · " + title
 		}
 		return title + "\n" + strings.Join(lines, "\n")
 	}
 	head := titleStyle.Render(title)
 	st := cardStyle
-	if fresh {
-		head = newBadgeStyle.Render("✦ FIRST ATTEMPT") + " " + head
-		st = st.BorderForeground(callout)
+	if b.label != "" {
+		head = badgeStyle.Background(b.color).Render(b.label) + " " + head
+		st = st.BorderForeground(b.color)
 	}
 	body := head
 	for _, l := range lines {

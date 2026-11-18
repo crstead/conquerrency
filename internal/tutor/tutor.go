@@ -58,10 +58,12 @@ type Conversation struct {
 	Run   string `json:"run,omitempty"`
 }
 
-// Input is the state of the Attempt at the time of a message.
+// Input is the state of the Attempt, or of the Kata Rep, at the time of a
+// message.
 type Input struct {
-	Exercise     *exercise.Exercise
-	ConceptTitle string
+	Exercise     *exercise.Exercise // nil during a Rep
+	Kata         *exercise.Kata     // set during a Rep
+	ConceptTitle string             // for a Kata, its Concept tags' titles, if any
 	Code         check.Files        // the learner's current workspace code
 	Check        string             // latest check results, if any
 	Run          string             // latest /run output, if any
@@ -80,7 +82,7 @@ func (t *Tutor) turn(ctx context.Context, c *Conversation, in Input, body string
 	if c.Backend != t.b.Name() {
 		*c = Conversation{Backend: t.b.Name()}
 	}
-	system, err := render("system.md", systemData(in))
+	system, err := systemPrompt(in)
 	if err != nil {
 		return "", err
 	}
@@ -154,6 +156,18 @@ func filesText(fs check.Files) string {
 		fmt.Fprintf(&b, "--- %s\n%s\n", f.Name, f.Body)
 	}
 	return b.String()
+}
+
+// systemPrompt is the instructions for the exercise or Kata.
+func systemPrompt(in Input) (string, error) {
+	if k := in.Kata; k != nil {
+		return render("kata.md", map[string]any{
+			"Title": k.Title, "Concept": in.ConceptTitle, "Spec": strings.TrimSpace(k.Spec),
+			"Given": sortedFiles(k.Starter), "Canonical": sortedFiles(k.Canonical),
+			"Notes": strings.TrimSpace(k.Notes), "Tests": sortedFiles(k.Tests),
+		})
+	}
+	return render("system.md", systemData(in))
 }
 
 func systemData(in Input) map[string]any {

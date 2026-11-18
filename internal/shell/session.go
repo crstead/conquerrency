@@ -32,9 +32,13 @@ type Session struct {
 	tutors     []string
 	switchTo   func(name string) (*tutor.Tutor, error)
 	text       textFormat
+	katas      []schedule.Kata
+	firstToday bool // no session started earlier today
 
-	active  *active
-	grading *grading // non-nil while waiting for a self-graded Verdict
+	active   *active
+	rep      *rep     // the Kata Rep in progress; never at the same time as active
+	lastKata string   // the Kata of the last Rep this session, for /reference
+	grading  *grading // non-nil while waiting for a self-graded Verdict
 }
 
 type active struct {
@@ -63,6 +67,10 @@ type Options struct {
 	// Without SwitchTutor, /tutor only shows the current Tutor.
 	Tutors      []string
 	SwitchTutor func(name string) (*tutor.Tutor, error)
+	// SessionStamp is a file holding the date of the last session start,
+	// so the day's first session can suggest a Warm-up. Empty: every
+	// session counts as the first.
+	SessionStamp string
 }
 
 // NewSession creates a session, resuming an Attempt left in progress in
@@ -78,15 +86,23 @@ func NewSession(o Options) (*Session, error) {
 		tutor:      o.Tutor,
 		tutors:     o.Tutors,
 		switchTo:   o.SwitchTutor,
+		katas:      schedule.KatasFromCatalog(o.Catalog),
 	}
 	if s.now == nil {
 		s.now = time.Now
 	}
+	s.firstToday = firstSessionToday(o.SessionStamp, s.now())
 	dir, st, ok, err := workspace.Active(s.root)
 	if err != nil {
 		return nil, err
 	}
-	if ok {
+	if ok && st.Kata != "" {
+		k, found := s.catalog.Kata(st.Kata)
+		if !found {
+			return nil, fmt.Errorf("%s holds a Rep of unknown Kata %q; delete it to continue", dir, st.Kata)
+		}
+		s.rep = &rep{k: k, dir: dir, st: st}
+	} else if ok {
 		ex, found := s.catalog.Exercise(st.Exercise)
 		if !found {
 			return nil, fmt.Errorf("%s holds an Attempt at unknown exercise %q; delete it to continue", dir, st.Exercise)
@@ -116,9 +132,17 @@ func (s *Session) Resumed(out io.Writer) {
 	default:
 		fmt.Fprintln(out, "No Tutor: Verdicts are self-graded. Install the codex or claude CLI to get one.")
 	}
+	if s.rep != nil {
+		fmt.Fprintln(out)
+		s.describeKata("Resumed · started "+s.rep.st.Started.Format("Mon 2 Jan 15:04"), out)
+		return
+	}
 	if s.active == nil {
 		if o := s.overview(); o != "" {
 			fmt.Fprintln(out, s.text.muted(o))
+		}
+		if h := s.warmupHint(); h != "" {
+			fmt.Fprintln(out, s.text.muted(h))
 		}
 		fmt.Fprintln(out, "Type /next to start, /help for commands.")
 		return
@@ -179,6 +203,8 @@ func (s *Session) Prompt() string {
 	switch {
 	case s.grading != nil:
 		return "grade> "
+	case s.rep != nil:
+		return "kata/" + s.rep.k.ID + "> "
 	case s.active != nil:
 		return s.active.ex.ID + "> "
 	}
@@ -196,12 +222,15 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 		s.grade(line, out)
 		return false
 	}
+	cmd, arg, _ := strings.Cut(line, " ")
+	arg = strings.TrimSpace(arg)
+	if s.rep != nil && s.handleRep(ctx, cmd, line, out) {
+		return false
+	}
 	if !strings.HasPrefix(line, "/") {
 		s.chat(ctx, line, out)
 		return false
 	}
-	cmd, arg, _ := strings.Cut(line, " ")
-	arg = strings.TrimSpace(arg)
 	switch cmd {
 	case "/next":
 		s.next(out)
@@ -217,6 +246,10 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 		s.end(attempts.Skip, ending{}, nil, out)
 	case "/giveup":
 		s.giveUp(out)
+	case "/warmup":
+		s.warmup(out)
+	case "/reference":
+		s.reference(out)
 	case "/stats":
 		s.stats(out)
 	case "/show":
@@ -230,6 +263,9 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 	case "/quit", "/exit":
 		if s.active != nil {
 			fmt.Fprintln(out, "Your Attempt is saved; it resumes next time you start conq.")
+		}
+		if s.rep != nil {
+			fmt.Fprintln(out, "Your Rep is saved; it resumes next time you start conq.")
 		}
 		return true
 	default:
@@ -272,7 +308,27 @@ func (s *Session) next(out io.Writer) {
 		return
 	}
 	now := s.now()
-	p, found := schedule.Next(s.curriculum, h, now)
+	states, ok := s.kataStates(out)
+	if !ok {
+		return
+	}
+	p, found, held := schedule.NextUnheld(s.curriculum, h, now, schedule.HeldConcepts(s.katas, states))
+	if held != "" {
+		k, _ := s.catalog.Concept(held)
+		var titles []string
+		for _, id := range schedule.HeldConcepts(s.katas, states)[held] {
+			kt, _ := s.catalog.Kata(id)
+			titles = append(titles, kt.Title)
+		}
+		fmt.Fprintln(out, s.text.muted(fmt.Sprintf("%s waits until its Katas are fluent: %s. /warmup drills them.",
+			k.Title, strings.Join(titles, "; "))))
+		if found {
+			fmt.Fprintln(out)
+		}
+	}
+	if !found && held != "" {
+		return
+	}
 	if !found {
 		fmt.Fprintln(out, "Nothing is due and every Concept has been started.")
 		if up := schedule.Upcoming(s.curriculum, h, now.Location()); len(up) > 0 {
@@ -381,15 +437,15 @@ func (s *Session) describe(note string, out io.Writer) {
 	if note != "" {
 		first = note + " · " + first
 	}
-	fresh := true
+	b := firstAttempt
 	concept := "Concept: " + k.Title + " · Mastery not set yet"
 	if h, err := s.log.All(); err == nil {
 		if st, ok := schedule.Masteries(h)[ex.Concept]; ok {
-			fresh = false
+			b = badge{}
 			concept = "Concept: " + k.Title + " · Mastery " + s.text.meter(mastery(st.Mastery))
 		}
 	}
-	fmt.Fprintln(out, s.text.card(ex.Title, []string{first, concept}, fresh))
+	fmt.Fprintln(out, s.text.card(ex.Title, []string{first, concept}, b))
 	fmt.Fprintln(out)
 	fmt.Fprintln(out, s.text.md(ex.Prompt+"\n\n## How to finish\n"+s.howToFinish(), 0))
 }
@@ -430,14 +486,9 @@ func (s *Session) howToFinish() string {
 	if len(tests) > 0 {
 		example = " " + strings.Join(tests, ", ") + " has an example test you can run with `go test`."
 	}
-	cpu := strings.Split(s.settings(ex).CPU, ",")
-	cpus := cpu[0]
-	if len(cpu) > 1 {
-		cpus = strings.Join(cpu[:len(cpu)-1], ", ") + " and " + cpu[len(cpu)-1]
-	}
 	return strings.Join([]string{
 		"1. Edit " + strings.Join(edit, ", ") + " in " + dir + "." + example,
-		"2. `/check` until everything passes: the race detector, repeated runs on " + cpus + " CPUs, leak and deadlock checks, and hidden tests.",
+		"2. `/check` until everything passes: " + s.checksDescription(s.settings(ex)) + ".",
 		"3. In the chat, explain why the original code failed and why your fix works. A pass needs this reasoning, in your own words.",
 		"4. " + verdict,
 	}, "\n")
@@ -497,17 +548,33 @@ func checkText(o *check.Outcome) string {
 	return "✗ " + o.Summary() + "\n" + indent(trimOutput(text, 60))
 }
 
+// checksDescription says what the checks run, for How to finish.
+func (s *Session) checksDescription(st check.Settings) string {
+	cpu := strings.Split(st.CPU, ",")
+	cpus := cpu[0]
+	if len(cpu) > 1 {
+		cpus = strings.Join(cpu[:len(cpu)-1], ", ") + " and " + cpu[len(cpu)-1]
+	}
+	return "the race detector, repeated runs on " + cpus + " CPUs, leak and deadlock checks, and hidden tests"
+}
+
 // settings are the configured defaults with the exercise's own overrides.
 func (s *Session) settings(ex *exercise.Exercise) check.Settings {
+	return s.settingsFor(ex.Meta.Check, ex.Settings)
+}
+
+// settingsFor are the configured defaults with the given overrides, which
+// resolve to own.
+func (s *Session) settingsFor(o exercise.CheckOverrides, own check.Settings) check.Settings {
 	st := s.checks
-	if ex.Meta.Check.CPU != "" {
-		st.CPU = ex.Settings.CPU
+	if o.CPU != "" {
+		st.CPU = own.CPU
 	}
-	if ex.Meta.Check.Count != 0 {
-		st.Count = ex.Settings.Count
+	if o.Count != 0 {
+		st.Count = own.Count
 	}
-	if ex.Meta.Check.Timeout != "" {
-		st.Timeout = ex.Settings.Timeout
+	if o.Timeout != "" {
+		st.Timeout = own.Timeout
 	}
 	return st
 }
@@ -867,6 +934,11 @@ func (s *Session) stats(out io.Writer) {
 		}
 	}
 	fmt.Fprintf(out, "  Not started: %d of %d Concepts\n", len(s.catalog.Concepts)-started, len(s.catalog.Concepts))
+	if len(s.katas) > 0 {
+		if states, ok := s.kataStates(out); ok {
+			fmt.Fprintln(out, "\n"+s.kataSummary(states))
+		}
+	}
 
 	if up := schedule.Upcoming(s.curriculum, h, now.Location()); len(up) > 0 {
 		fmt.Fprintln(out, "\nUpcoming Reviews")

@@ -193,3 +193,29 @@ func TestVerdictRejectsRubricMismatch(t *testing.T) {
 		t.Error("accepted a non-JSON Verdict")
 	}
 }
+
+func TestSayDuringAKataRep(t *testing.T) {
+	f := &fake{name: "claude", replies: []string{"Where does Add go?"}}
+	k := &exercise.Kata{
+		Spec:      "Write RunAll.",
+		Notes:     "Add before go.",
+		Starter:   check.Files{"runall.go": []byte("package runall // STUB")},
+		Canonical: check.Files{"runall.go": []byte("package runall // CANONICAL")},
+		Tests:     check.Files{"runall_hidden_test.go": []byte("package runall // HIDDEN")},
+	}
+	k.ID, k.Title = "wait-for-all", "Start N goroutines and wait"
+	in := Input{Kata: k, ConceptTitle: "WaitGroup fan-in with close", Code: check.Files{"runall.go": []byte("package runall // MINE")}}
+	var c Conversation
+	if _, err := New(f).Say(context.Background(), &c, in, "help"); err != nil {
+		t.Fatal(err)
+	}
+	r := f.last()
+	for _, want := range []string{"Kata", "Start N goroutines and wait", "WaitGroup fan-in with close", "Write RunAll.", "// STUB", "// CANONICAL", "Add before go.", "// HIDDEN", "unless the learner asks for it outright"} {
+		if !strings.Contains(r.System, want) {
+			t.Errorf("system prompt lacks %q", want)
+		}
+	}
+	if !strings.Contains(r.Prompt, "// MINE") {
+		t.Errorf("prompt lacks the learner's code:\n%s", r.Prompt)
+	}
+}

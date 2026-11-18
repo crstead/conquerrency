@@ -17,13 +17,15 @@ type command struct {
 var commands = []command{
 	{"/next", "", "start the next exercise"},
 	{"/practice", "<topic|concept>", "start an exercise from a specific Topic or Concept"},
-	{"/check", "", "run the Standard checks and Bespoke tests (Construction)"},
+	{"/warmup", "", "a Warm-up: 2 Kata Reps, one after the other"},
+	{"/check", "", "run the Standard checks and hidden tests (Construction, Kata)"},
 	{"/run", "", "run the code to see its behaviour"},
 	{"/verdict", "", "end the Attempt and get the Verdict"},
-	{"/skip", "", "abandon without penalty"},
-	{"/giveup", "", "show the Reference solution; counts as a fail"},
-	{"/stats", "", "Concepts by Mastery, upcoming Reviews, most missed"},
-	{"/show", "", "show the active exercise again"},
+	{"/skip", "", "abandon without penalty (a Rep: doesn't count)"},
+	{"/giveup", "", "show the Reference solution (a fail) or Canonical version"},
+	{"/reference", "", "the Canonical version of the active or last Kata, once seen"},
+	{"/stats", "", "Concepts by Mastery, upcoming Reviews, most missed, Katas"},
+	{"/show", "", "show the active exercise or Kata again"},
 	{"/edit", "", "write a long message in $EDITOR"},
 	{"/tutor", "[codex|claude|none]", "show or switch the Tutor (saved)"},
 	{"/help", "", "list the commands"},
@@ -87,6 +89,17 @@ func (s *Session) Actions() []Action {
 			Action{Label: "Fail", Line: "f"},
 			Action{Label: "Back to the exercise", Line: "/cancel"},
 		)
+	case s.rep != nil:
+		return []Action{
+			{Label: "Check", Line: "/check"},
+			{Label: "Run", Line: "/run"},
+			{Label: "Show Kata", Line: "/show"},
+			{Label: "Skip", Line: "/skip"},
+			{Label: "Give up", Line: "/giveup"},
+			{Label: "Stats", Line: "/stats"},
+			{Label: "Help", Line: "/help"},
+			{Label: "Quit", Line: "/quit"},
+		}
 	case s.active != nil:
 		var a []Action
 		if s.active.ex.Kind == exercise.Construction {
@@ -102,12 +115,16 @@ func (s *Session) Actions() []Action {
 			Action{Label: "Quit", Line: "/quit"},
 		)
 	}
-	return []Action{
+	var a []Action
+	if s.katasReady() > 0 {
+		a = append(a, Action{Label: "Warm-up", Line: "/warmup"})
+	}
+	return append(a, []Action{
 		{Label: "Next exercise", Line: "/next"},
 		{Label: "Practise…", Line: "/practice", Arg: true},
 		{Label: "Stats", Line: "/stats"},
 		{Label: "Tutor…", Line: "/tutor", Arg: true},
 		{Label: "Help", Line: "/help"},
 		{Label: "Quit", Line: "/quit"},
-	}
+	}...)
 }
