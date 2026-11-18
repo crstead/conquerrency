@@ -1,0 +1,6 @@
+id = "label-printer"
+title = "A printer with no queue setting"
+kind = "analysis"
+concept = "buffered-vs-unbuffered"
+difficulty = 1
+claims = ["deadlock"]

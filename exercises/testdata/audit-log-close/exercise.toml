@@ -1,0 +1,6 @@
+id = "audit-log-close"
+title = "Close waits for the last write"
+kind = "construction"
+concept = "buffered-vs-unbuffered"
+difficulty = 3
+claims = ["race"]
