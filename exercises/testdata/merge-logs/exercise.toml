@@ -1,0 +1,6 @@
+id = "merge-logs"
+title = "Merging server logs"
+kind = "analysis"
+concept = "waitgroup-fan-in"
+difficulty = 1
+claims = ["deadlock"]

@@ -1,0 +1,5 @@
+id = "walk-bucket"
+title = "Walk every folder of a bucket"
+kind = "construction"
+concept = "waitgroup-fan-in"
+difficulty = 3
