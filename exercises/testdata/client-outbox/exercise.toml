@@ -1,0 +1,6 @@
+id = "client-outbox"
+title = "An outbox for a slow chat client"
+kind = "construction"
+concept = "select-default-nil"
+difficulty = 3
+claims = ["deadlock"]

@@ -1,0 +1,7 @@
+id = "dashboard-placeholders"
+title = "A dashboard that never waits"
+kind = "analysis"
+concept = "select-default-nil"
+difficulty = 1
+claims = ["leak"]
+output = "[weather: loading trains: loading news: loading]\n"
