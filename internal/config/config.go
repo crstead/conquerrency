@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/BurntSushi/toml"
@@ -86,3 +89,55 @@ func (c Config) CheckDefaults() (check.Settings, error) {
 	}
 	return s.WithDefaults(), nil
 }
+
+// Backends are the valid values of tutor.backend.
+var Backends = []string{"codex", "claude", "none"}
+
+// SetTutorBackend saves backend as tutor.backend in the config at path,
+// creating the file if need be. It edits the file as text, so comments
+// and other settings survive.
+func SetTutorBackend(path, backend string) error {
+	if !slices.Contains(Backends, backend) {
+		return fmt.Errorf("tutor backend must be one of %s", strings.Join(Backends, ", "))
+	}
+	b, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	setting := fmt.Sprintf("backend = %q", backend)
+	lines := strings.Split(string(b), "\n")
+	section, tutorAt, done := "", -1, false
+	for i, l := range lines {
+		t := strings.TrimSpace(l)
+		if strings.HasPrefix(t, "[") {
+			section = strings.Trim(t, "[] ")
+			if section == "tutor" {
+				tutorAt = i
+			}
+			continue
+		}
+		if section == "tutor" && backendKey.MatchString(t) {
+			lines[i] = setting
+			done = true
+			break
+		}
+	}
+	text := strings.Join(lines, "\n")
+	switch {
+	case done:
+	case tutorAt >= 0:
+		text = strings.Join(slices.Insert(lines, tutorAt+1, setting), "\n")
+	default:
+		if text != "" && !strings.HasSuffix(text, "\n") {
+			text += "\n"
+		}
+		text += "[tutor]\n" + setting + "\n"
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(text), 0o644)
+}
+
+// backendKey matches an uncommented tutor.backend setting.
+var backendKey = regexp.MustCompile(`^backend\s*=`)

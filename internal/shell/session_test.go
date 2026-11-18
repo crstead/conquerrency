@@ -283,6 +283,27 @@ func TestTutorFailureFallsBackToSelfGrading(t *testing.T) {
 	}
 }
 
+func TestSwitchTutor(t *testing.T) {
+	e := newEnv(t)
+	var saved []string
+	e.s.tutors = []string{"fake", "none"}
+	e.s.switchTo = func(name string) (*tutor.Tutor, error) {
+		saved = append(saved, name)
+		if name == "none" {
+			return nil, nil
+		}
+		return tutor.New(&scripted{}), nil
+	}
+	e.must("/tutor", "Tutor: none.", "Available: fake, none.")
+	e.must("/tutor gpt", `No Tutor "gpt" here.`)
+	e.must("/tutor fake", "Tutor: fake. Saved for next time.")
+	e.must("/tutor fake", "already fake")
+	e.must("/tutor none", "self-graded")
+	if strings.Join(saved, ",") != "fake,none" {
+		t.Errorf("saved %v", saved)
+	}
+}
+
 func TestOverview(t *testing.T) {
 	e := newEnv(t)
 	if got := e.s.overview(); got != "6 of 6 Concepts not started." {

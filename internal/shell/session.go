@@ -30,6 +30,8 @@ type Session struct {
 	checks     check.Settings // configured defaults
 	now        func() time.Time
 	tutor      *tutor.Tutor // nil: self-grading
+	tutors     []string
+	switchTo   func(name string) (*tutor.Tutor, error)
 	text       textFormat
 
 	active  *active
@@ -58,6 +60,11 @@ type Options struct {
 	Checks        check.Settings
 	Now           func() time.Time // defaults to time.Now
 	Tutor         *tutor.Tutor     // nil: no Tutor, so Verdicts are self-graded
+	// Tutors offers the Tutor backends to /tutor: the CLIs installed, then
+	// "none". SwitchTutor makes and saves the choice (nil: self-grading).
+	// Without SwitchTutor, /tutor only shows the current Tutor.
+	Tutors      []string
+	SwitchTutor func(name string) (*tutor.Tutor, error)
 }
 
 // NewSession creates a session, resuming an Attempt left in progress in
@@ -72,6 +79,8 @@ func NewSession(o Options) (*Session, error) {
 		checks:     o.Checks.WithDefaults(),
 		now:        o.Now,
 		tutor:      o.Tutor,
+		tutors:     o.Tutors,
+		switchTo:   o.SwitchTutor,
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -99,10 +108,16 @@ func (s *Session) SetStyled(on bool) { s.text.styled.Store(on) }
 
 // Resumed describes the Attempt resumed at startup, if any.
 func (s *Session) Resumed(out io.Writer) {
-	if s.tutor != nil {
+	switchable := s.switchTo != nil && len(s.tutors) > 1
+	switch {
+	case s.tutor != nil && switchable:
+		fmt.Fprintf(out, "Tutor: %s (/tutor to switch).\n", s.tutor.Name())
+	case s.tutor != nil:
 		fmt.Fprintf(out, "Tutor: %s.\n", s.tutor.Name())
-	} else {
-		fmt.Fprintln(out, "No Tutor configured: Verdicts are self-graded. `conq config` shows how to set one.")
+	case switchable:
+		fmt.Fprintln(out, "No Tutor: Verdicts are self-graded. /tutor picks one.")
+	default:
+		fmt.Fprintln(out, "No Tutor: Verdicts are self-graded. Install the codex or claude CLI to get one.")
 	}
 	if s.active == nil {
 		if o := s.overview(); o != "" {
@@ -113,6 +128,53 @@ func (s *Session) Resumed(out io.Writer) {
 	}
 	fmt.Fprintln(out)
 	s.describe("Resumed · started "+s.active.st.Started.Format("Mon 2 Jan 15:04"), out)
+}
+
+// tutorName is the current Tutor's name, "none" when self-grading.
+func (s *Session) tutorName() string {
+	if s.tutor == nil {
+		return "none"
+	}
+	return s.tutor.Name()
+}
+
+// switchTutor shows the Tutor, or with a name switches to that one.
+func (s *Session) switchTutor(name string, out io.Writer) {
+	cur := s.tutorName()
+	if name == "" {
+		fmt.Fprintf(out, "Tutor: %s.", cur)
+		if s.switchTo != nil && len(s.tutors) > 1 {
+			fmt.Fprintf(out, " Available: %s. /tutor <name> switches; the choice is saved.", strings.Join(s.tutors, ", "))
+		}
+		fmt.Fprintln(out)
+		return
+	}
+	switch {
+	case s.switchTo == nil:
+		fmt.Fprintln(out, "Switching Tutor isn't available here.")
+		return
+	case name == cur:
+		fmt.Fprintf(out, "The Tutor is already %s.\n", cur)
+		return
+	case !slices.Contains(s.tutors, name):
+		fmt.Fprintf(out, "No Tutor %q here. Available: %s.\n", name, strings.Join(s.tutors, ", "))
+		return
+	}
+	t, err := s.switchTo(name)
+	if err != nil {
+		fmt.Fprintln(out, "Couldn't switch Tutor:", err)
+		return
+	}
+	s.tutor = t
+	if t == nil {
+		fmt.Fprintln(out, "No Tutor now: Verdicts are self-graded. Saved for next time.")
+		return
+	}
+	fmt.Fprintf(out, "Tutor: %s. Saved for next time.", t.Name())
+	if s.active != nil && len(s.active.st.Transcript) > 0 {
+		fmt.Fprint(out, " It gets this Attempt's chat so far.")
+	}
+	fmt.Fprintln(out)
 }
 
 // Prompt is the label shown before the input box.
@@ -166,6 +228,8 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 		if s.requireActive(out) {
 			s.describe("", out)
 		}
+	case "/tutor":
+		s.switchTutor(arg, out)
 	case "/help":
 		fmt.Fprint(out, helpText())
 	case "/quit", "/exit":
@@ -332,8 +396,6 @@ func (s *Session) describe(note string, out io.Writer) {
 	fmt.Fprintln(out, s.text.card(ex.Title, meta))
 	fmt.Fprintln(out)
 	fmt.Fprintln(out, s.text.md(ex.Prompt+"\n\n## How to finish\n"+s.howToFinish(), 0))
-	fmt.Fprintln(out)
-	fmt.Fprintln(out, s.text.muted("Stuck? Ask the Tutor anything; it hints rather than tells. /skip leaves without penalty; /giveup shows the solution and counts as a fail."))
 }
 
 // difficulty shows a Difficulty as a meter, like "●●○".

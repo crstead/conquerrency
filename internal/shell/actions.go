@@ -26,6 +26,7 @@ var commands = []command{
 	{"/stats", "", "Concepts by Strength, upcoming Reviews, most missed"},
 	{"/show", "", "show the active exercise again"},
 	{"/edit", "", "write a long message in $EDITOR"},
+	{"/tutor", "[codex|claude|none]", "show or switch the Tutor (saved)"},
 	{"/help", "", "list the commands"},
 	{"/quit", "", "leave (an active Attempt resumes next time)"},
 }
@@ -107,6 +108,7 @@ func (s *Session) Actions() []Action {
 		{Label: "Next exercise", Line: "/next"},
 		{Label: "Practise…", Line: "/practice", Arg: true},
 		{Label: "Stats", Line: "/stats"},
+		{Label: "Tutor…", Line: "/tutor", Arg: true},
 		{Label: "Help", Line: "/help"},
 		{Label: "Quit", Line: "/quit"},
 	}

@@ -96,6 +96,16 @@ func runShell(ctx context.Context) error {
 		WorkspaceRoot: "workspace",
 		Checks:        checks,
 		Tutor:         t,
+		Tutors:        tutorChoices(),
+		SwitchTutor: func(name string) (*tutor.Tutor, error) {
+			c := cfg
+			c.Tutor.Backend = name
+			t, err := newTutor(c, "tutor")
+			if err != nil {
+				return nil, err
+			}
+			return t, config.SetTutorBackend(cfgPath, name)
+		},
 	})
 	if err != nil {
 		return err
@@ -136,6 +146,17 @@ func newTutor(cfg config.Config, dir string) (*tutor.Tutor, error) {
 		return tutor.New(backend.NewCodex(o)), nil
 	}
 	return tutor.New(backend.NewClaude(o)), nil
+}
+
+// tutorChoices is the Tutor backends installed, then "none".
+func tutorChoices() []string {
+	var out []string
+	for _, n := range []string{"codex", "claude"} {
+		if backend.Available(n) {
+			out = append(out, n)
+		}
+	}
+	return append(out, "none")
 }
 
 func isTerminal(f *os.File) bool {
