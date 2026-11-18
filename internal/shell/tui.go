@@ -335,8 +335,11 @@ func (m *model) menuKey(msg tea.KeyPressMsg) tea.Cmd {
 // slash word, for the slash menu.
 func (m *model) slashMatches() []command {
 	v := m.input.Value()
-	if !strings.HasPrefix(v, "/") || strings.ContainsAny(v, " \n") {
+	if !strings.HasPrefix(v, "/") || strings.Contains(v, "\n") {
 		return nil
+	}
+	if name, arg, ok := strings.Cut(v, " "); ok {
+		return m.s.argChoices(name, arg)
 	}
 	return matchCommands(v)
 }
@@ -400,22 +403,36 @@ func (m *model) menuBar() string {
 	return ansi.Truncate(strings.Join(items, hintStyle.Render("│"))+hintStyle.Render(hint), max(m.width-1, 10), "…")
 }
 
+// slashMenuRows is the most entries the slash menu shows at once; it
+// scrolls to keep the selection in view.
+const slashMenuRows = 8
+
 // slashMenu renders the commands matching the input.
 func (m *model) slashMenu(ms []command) string {
+	sel := min(m.slashSel, len(ms)-1)
+	first := max(0, min(sel-slashMenuRows/2, len(ms)-slashMenuRows))
+	last := min(len(ms), first+slashMenuRows)
 	var lines []string
-	for i, c := range ms {
+	for i := first; i < last; i++ {
+		c := ms[i]
 		name := c.name
-		if c.arg != "" {
+		if c.show != "" {
+			name = c.show
+		} else if c.arg != "" {
 			name += " " + c.arg
 		}
-		line := fmt.Sprintf(" %-26s %s ", name, c.desc)
-		if i == min(m.slashSel, len(ms)-1) {
+		line := ansi.Truncate(fmt.Sprintf(" %-26s %s ", name, c.desc), max(m.width-1, 10), "…")
+		if i == sel {
 			lines = append(lines, menuSelStyle.Render(line))
 		} else {
 			lines = append(lines, menuStyle.Render(line))
 		}
 	}
-	lines = append(lines, hintStyle.Render("  ↑/↓ choose · tab complete · enter run"))
+	hint := "  ↑/↓ choose · tab complete · enter run"
+	if len(ms) > last-first {
+		hint = fmt.Sprintf("  %d of %d · type to filter ·", last-first, len(ms)) + hint[1:]
+	}
+	lines = append(lines, hintStyle.Render(hint))
 	return strings.Join(lines, "\n")
 }
 

@@ -12,24 +12,28 @@ type command struct {
 	name string // with the slash
 	arg  string // placeholder for its argument, "" if none
 	desc string
+
+	// For argument suggestions, where name is the whole line: what the
+	// menu shows instead of name, and extra text the filter matches.
+	show, match string
 }
 
 var commands = []command{
-	{"/next", "", "start the next exercise"},
-	{"/practice", "<topic|concept>", "start an exercise from a specific Topic or Concept"},
-	{"/warmup", "", "a Warm-up: 2 Kata Reps, one after the other"},
-	{"/check", "", "run the Standard checks and hidden tests (Construction, Kata)"},
-	{"/run", "", "run the code to see its behaviour"},
-	{"/verdict", "", "end the Attempt and get the Verdict"},
-	{"/skip", "", "abandon without penalty (a Rep: doesn't count)"},
-	{"/giveup", "", "show the Reference solution (a fail) or Canonical version"},
-	{"/reference", "", "the Canonical version of the active or last Kata, once seen"},
-	{"/stats", "", "Concepts by Mastery, upcoming Reviews, most missed, Katas"},
-	{"/show", "", "show the active exercise or Kata again"},
-	{"/edit", "", "write a long message in $EDITOR"},
-	{"/tutor", "[codex|claude|none]", "show or switch the Tutor (saved)"},
-	{"/help", "", "list the commands"},
-	{"/quit", "", "leave (an active Attempt resumes next time)"},
+	{name: "/next", arg: "", desc: "start the next exercise"},
+	{name: "/practice", arg: "<topic|concept>", desc: "start an exercise from a specific Topic or Concept"},
+	{name: "/warmup", arg: "", desc: "a Warm-up: 2 Kata Reps, one after the other"},
+	{name: "/check", arg: "", desc: "run the Standard checks and hidden tests (Construction, Kata)"},
+	{name: "/run", arg: "", desc: "run the code to see its behaviour"},
+	{name: "/verdict", arg: "", desc: "end the Attempt and get the Verdict"},
+	{name: "/skip", arg: "", desc: "abandon without penalty (a Rep: doesn't count)"},
+	{name: "/giveup", arg: "", desc: "show the Reference solution (a fail) or Canonical version"},
+	{name: "/reference", arg: "", desc: "the Canonical version of the active or last Kata, once seen"},
+	{name: "/stats", arg: "", desc: "Concepts by Mastery, upcoming Reviews, most missed, Katas"},
+	{name: "/show", arg: "", desc: "show the active exercise or Kata again"},
+	{name: "/edit", arg: "", desc: "write a long message in $EDITOR"},
+	{name: "/tutor", arg: "[codex|claude|none]", desc: "show or switch the Tutor (saved)"},
+	{name: "/help", arg: "", desc: "list the commands"},
+	{name: "/quit", arg: "", desc: "leave (an active Attempt resumes next time)"},
 }
 
 // helpText lists the commands.

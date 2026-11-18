@@ -111,7 +111,7 @@ conq
 
 - Plain text goes to the Tutor. Enter sends; Shift+Enter (or Alt+Enter) inserts a new line.
 - **Tab** opens the action menu under the input, which lists only what makes sense right now. Use ←/→ and Enter to run an action.
-- Typing **/** lists the matching commands. Use ↑/↓, then Tab to complete or Enter to run.
+- Typing **/** lists the matching commands. Use ↑/↓, then Tab to complete or Enter to run. After `/practice ` or `/tutor ` it lists the choices instead, filtered fuzzily as you type: `/practice wgfan` finds *WaitGroup fan-in with close*.
 
 | Command | |
 |---|---|
