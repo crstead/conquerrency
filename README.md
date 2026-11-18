@@ -38,13 +38,13 @@ The result moves the Concept's **Strength** (1 to 5), which sets when it comes b
 
 A pass needs passing checks (Construction) **and** reasoning you stated yourself. Leaning on the Tutor's hints caps the result at partly correct. The app enforces this whatever the Tutor says.
 
-`/next` always gives you a due Review first; when nothing is due, it starts the next new Concept.
+`/next` always gives you a due Review first; when nothing is due, it starts the next Concept you haven't started yet.
 
 ## What to expect
 
 - **Time:** one exercise is one sitting. Most days you'll have zero to two Reviews due.
 - **One Concept, passed every time:** you do it on day 0, 3, 10 and 26, reaching Strength 5, then about every five weeks.
-- **All six:** starting a new Concept every other day or so and keeping up with Reviews, you'll have started all six within two weeks and, if you pass each time, reach Strength 5 on all of them in about five weeks. After that, keeping them takes around five exercises a month.
+- **All six:** starting another Concept every other day or so and keeping up with Reviews, you'll have started all six within two weeks and, if you pass each time, reach Strength 5 on all of them in about five weeks. After that, keeping them takes around five exercises a month.
 - **Fails reset a Concept to Strength 1,** so in practice the weak spots get more repetitions. `/stats` shows each Concept's Strength, upcoming Reviews and the Concepts you miss most.
 - **The aim:** to recognise these six bug patterns on sight in code review, explain why they happen, and know the fix that works rather than one that hides the symptom.
 
@@ -91,7 +91,7 @@ conq
 
 | Command | |
 |---|---|
-| `/next` | start the next exercise: a due Review, or else a new Concept |
+| `/next` | start the next exercise: a due Review, or else the next unstarted Concept |
 | `/practice <topic\|concept>` | practise a chosen Topic or Concept outside the schedule |
 | `/check` | run the checks and hidden tests (Construction) |
 | `/run` | run the code to see its behaviour |

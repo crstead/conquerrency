@@ -263,20 +263,20 @@ func (f *textFormat) label(label, s string, style bool) string {
 }
 
 // card renders a header card: a bold title over muted lines, in a rounded
-// box on a terminal. A card for a Concept you haven't met yet (fresh) has
-// an orange border and a NEW CONCEPT badge before the title, so it can't be
-// mistaken for a Review.
+// box on a terminal. A card for your first Attempt on a Concept (fresh)
+// has an orange border and a FIRST ATTEMPT badge before the title, so it
+// can't be mistaken for a Review.
 func (f *textFormat) card(title string, lines []string, fresh bool) string {
 	if !f.styled.Load() {
 		if fresh {
-			title = "New Concept · " + title
+			title = "First Attempt · " + title
 		}
 		return title + "\n" + strings.Join(lines, "\n")
 	}
 	head := titleStyle.Render(title)
 	st := cardStyle
 	if fresh {
-		head = newBadgeStyle.Render("✦ NEW CONCEPT") + " " + head
+		head = newBadgeStyle.Render("✦ FIRST ATTEMPT") + " " + head
 		st = st.BorderForeground(callout)
 	}
 	body := head

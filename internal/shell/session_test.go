@@ -109,7 +109,7 @@ func (e *env) attempts() []attempts.Attempt {
 
 func TestNextCreatesWorkspaceAndSkipRemovesIt(t *testing.T) {
 	e := newEnv(t)
-	e.must("/next", "Enqueue every job up front", "New Concept")
+	e.must("/next", "Enqueue every job up front", "First Attempt")
 	ws := filepath.Join(e.root, "enqueue-all")
 	for _, f := range []string{"go.mod", "enqueue.go", "enqueue_test.go"} {
 		if _, err := os.Stat(filepath.Join(ws, f)); err != nil {
@@ -304,6 +304,6 @@ func TestOverview(t *testing.T) {
 	if got := e.s.overview(); got != "6 of 6 Concepts not started." {
 		t.Errorf("idle overview = %q", got)
 	}
-	e.must("/next", "Concept: Buffered vs unbuffered blocking · new: first time")
+	e.must("/next", "Concept: Buffered vs unbuffered blocking · Strength not set yet")
 	e.must("/giveup", "Next Review tomorrow · 5 of 6 Concepts not started.")
 }

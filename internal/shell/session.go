@@ -360,7 +360,7 @@ func (s *Session) start(p schedule.Pick, out io.Writer) {
 	case schedule.DueReview:
 		s.describe("Review due", out)
 	case schedule.NewConcept:
-		s.describe("New Concept", out)
+		s.describe("", out) // the card marks a first Attempt itself
 	default:
 		s.describe("Practice", out)
 	}
@@ -368,8 +368,8 @@ func (s *Session) start(p schedule.Pick, out io.Writer) {
 
 // describe shows the active exercise as a lesson card: a header with the
 // title and where it sits, the prompt's sections, then a generated "How
-// to finish" checklist. note says why it's showing (New Concept, Review
-// due…), if anything.
+// to finish" checklist. note says why it's showing (Review due,
+// Practice…), if anything.
 func (s *Session) describe(note string, out io.Writer) {
 	ex := s.active.ex
 	k, _ := s.catalog.Concept(ex.Concept)
@@ -378,11 +378,11 @@ func (s *Session) describe(note string, out io.Writer) {
 		kind = "Analysis"
 	}
 	first := fmt.Sprintf("%s · Difficulty %s", kind, difficulty(ex.Difficulty))
-	if note != "" && note != "New Concept" { // a new Concept gets its own badge
+	if note != "" {
 		first = note + " · " + first
 	}
 	fresh := true
-	concept := "Concept: " + k.Title + " · new: first time you'll meet it"
+	concept := "Concept: " + k.Title + " · Strength not set yet: this Attempt sets it"
 	if h, err := s.log.All(); err == nil {
 		if st, ok := schedule.Strengths(h)[ex.Concept]; ok {
 			fresh = false
