@@ -1,6 +1,8 @@
 // Package exercise loads and validates the embedded exercises and the
 // curriculum.
 //
+// Katas live under katas/; see kata.go.
+//
 // Layout of one exercise directory:
 //
 //	exercise.toml    metadata (see Meta)
@@ -52,11 +54,28 @@ type Meta struct {
 	Difficulty int      `toml:"difficulty"`
 	Claims     []string `toml:"claims"` // problems the starter/subject really has: race, leak, deadlock
 	Output     string   `toml:"output"` // Analysis, optional: exact output of running the subject
-	Check      struct {
-		CPU     string `toml:"cpu"`
-		Count   int    `toml:"count"`
-		Timeout string `toml:"timeout"`
-	} `toml:"check"`
+	Check      CheckOverrides `toml:"check"`
+}
+
+// CheckOverrides are the optional [check] settings of an exercise or Kata;
+// zero fields keep the defaults.
+type CheckOverrides struct {
+	CPU     string `toml:"cpu"`
+	Count   int    `toml:"count"`
+	Timeout string `toml:"timeout"`
+}
+
+// settings resolves the overrides against the package defaults.
+func (o CheckOverrides) settings(fail func(string, ...any)) check.Settings {
+	s := check.Settings{CPU: o.CPU, Count: o.Count}
+	if t := o.Timeout; t != "" {
+		d, err := time.ParseDuration(t)
+		if err != nil || d <= 0 {
+			fail("check.timeout %q isn't a positive duration", t)
+		}
+		s.Timeout = d
+	}
+	return s.WithDefaults()
 }
 
 // Exercise is one fully loaded exercise.
@@ -105,13 +124,15 @@ type Concept struct {
 	Topic string `toml:"-"`
 }
 
-// Catalog is the loaded curriculum and exercises.
+// Catalog is the loaded curriculum, exercises and Katas.
 type Catalog struct {
 	Topics    []Topic
 	Concepts  []Concept // in curriculum order
 	Exercises []*Exercise
+	Katas     []*Kata // in katas.toml order
 	byID      map[string]*Exercise
 	concepts  map[string]Concept
+	katas     map[string]*Kata
 }
 
 // Exercise returns the exercise with the given id.
@@ -143,7 +164,7 @@ var idPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 // returns all validation problems found, joined, rather than stopping at
 // the first.
 func Load(fsys fs.FS) (*Catalog, error) {
-	c := &Catalog{byID: map[string]*Exercise{}, concepts: map[string]Concept{}}
+	c := &Catalog{byID: map[string]*Exercise{}, concepts: map[string]Concept{}, katas: map[string]*Kata{}}
 	var errs []error
 	fail := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
 
@@ -182,7 +203,7 @@ func Load(fsys fs.FS) (*Catalog, error) {
 		return nil, err
 	}
 	for _, d := range entries {
-		if !d.IsDir() {
+		if !d.IsDir() || d.Name() == katasDir {
 			continue
 		}
 		sub, err := fs.Sub(fsys, d.Name())
@@ -198,6 +219,7 @@ func Load(fsys fs.FS) (*Catalog, error) {
 		c.byID[e.ID] = e
 	}
 	sort.Slice(c.Exercises, func(i, j int) bool { return c.Exercises[i].ID < c.Exercises[j].ID })
+	errs = append(errs, loadKatas(fsys, c)...)
 	if len(errs) > 0 {
 		return nil, errors.Join(errs...)
 	}
@@ -248,15 +270,7 @@ func loadOne(fsys fs.FS, dir string, c *Catalog) (*Exercise, error) {
 			fail("unknown claim %q (want race, leak or deadlock)", cl)
 		}
 	}
-	e.Settings = check.Settings{CPU: e.Meta.Check.CPU, Count: e.Meta.Check.Count}
-	if t := e.Meta.Check.Timeout; t != "" {
-		d, err := time.ParseDuration(t)
-		if err != nil || d <= 0 {
-			fail("check.timeout %q isn't a positive duration", t)
-		}
-		e.Settings.Timeout = d
-	}
-	e.Settings = e.Settings.WithDefaults()
+	e.Settings = e.Meta.Check.settings(fail)
 
 	text := func(name string) string {
 		b, err := fs.ReadFile(fsys, name)
