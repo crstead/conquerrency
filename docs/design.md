@@ -69,7 +69,7 @@ Exercises combine primitives and patterns into increasingly complex problems, ev
 - A Kata is a fixed spec plus stubs (signatures and doc comments, empty bodies), identical every time. No visible tests: the first `/check` is the real test. It's judged by the full Standard checks plus hidden Bespoke tests alone: no Tutor Verdict, no stated reasoning, no effect on Mastery. Reps aren't timed.
 - A **Rep** ends when the checks pass, on `/skip` (nothing shown, not counted) or on `/giveup` (the Canonical version is shown; the Rep isn't clean). `/run` is free. You may ask the Tutor anything, but doing so means the Rep isn't clean.
 - A **Clean rep** passes on the first `/check`. A Kata is **Fluent** after Clean reps on three different days, or at once if its very first Rep is clean (testing out).
-- The **Canonical version**, with brief notes, is shown after your first-ever pass of a Kata, on Give up, and on request with `/reference`.
+- The **Canonical version**, with brief notes, is shown after your first-ever pass of a Kata, on Give up, and on request with `/reference` (only for Katas you've passed or given up, ADR 0003; looking at it during a Rep means the Rep isn't clean).
 - At most 2 non-fluent Katas are in play at once, introduced in list order. Fluent Katas come back for maintenance 7, 21 and then 60 days after becoming fluent (or after their last maintenance Rep); a maintenance Rep that isn't clean returns the Kata to play.
 - A **Warm-up** is 2 Reps: one in-play Kata, and one fluent Kata due for maintenance (or a second in-play Kata if none is due). `/warmup` starts it; the shell suggests it at the start of each day's first session but never forces it, and refuses it while an Attempt is in progress.
 - Katas may be tagged with Concepts. `/next` holds back an unstarted Concept until its tagged Katas are fluent, offering those Katas instead; `/practice` overrides this.
@@ -93,11 +93,13 @@ Composition (pipelines with cancellation, batchers, graceful shutdown and so on)
 |---|---|
 | `/next` | start the next exercise (refused while one is active) |
 | `/practice <topic\|concept>` | start an exercise from a specific Topic or Concept |
-| `/check` | run the Standard checks and Bespoke tests (Construction) |
+| `/warmup` | start a Warm-up (refused while an Attempt is active) |
+| `/check` | run the Standard checks and Bespoke tests (Construction; for a Kata, a pass ends the Rep) |
 | `/run` | run the code to see its behaviour |
 | `/verdict` | end the Attempt and get the Verdict |
-| `/skip` | abandon without penalty |
-| `/giveup` | show the Reference solution; counts as a fail |
+| `/skip` | abandon without penalty (a Rep doesn't count either way) |
+| `/giveup` | show the Reference solution, which counts as a fail; for a Kata, the Canonical version |
+| `/reference` | the Canonical version of the active or last Kata, once you've passed it or given up |
 | `/stats` | Concepts by Mastery, upcoming Reviews, most missed Concepts |
 | `/edit` | write a long message in `$EDITOR` |
 | `/show` | show the active exercise again |
