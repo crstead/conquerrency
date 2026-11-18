@@ -18,6 +18,14 @@ _Avoid_: Drill, coding exercise, kata
 An exercise where you examine given code and judge it: predict outputs, locate races, decide whether it can deadlock or leak, or name the pattern.
 _Avoid_: Reasoning exercise, reading exercise, quiz
 
+**Kata**:
+A short drill, identical every time, in which you write one fundamental concurrency pattern from given signatures to a fixed spec, judged by the checks alone; repeated until writing it is automatic. Not an exercise: it isn't varied, rotated or graded by the Tutor.
+_Avoid_: Drill, gym, warm-up exercise
+
+**Warm-up**:
+A few Katas done before your main practice.
+_Avoid_: Gym session, drill set
+
 **Concept**:
 One specific idea, pattern, or failure mode to internalise (e.g. "fan-in closes the output once all senders finish"); progress is tracked per concept, and several varied exercises cover each one.
 _Avoid_: Skill, pattern, card
