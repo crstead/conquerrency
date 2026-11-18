@@ -7,8 +7,8 @@ A personal practice tool for mastering Go concurrency: you write concurrent code
 ### Practice
 
 **Exercise**:
-A single, self-contained practice task about Go concurrency, carefully written in advance with a verified correct answer.
-_Avoid_: Problem, question, challenge, drill
+A practice task on one Concept that you haven't seen before, in a setting that varies, usually combining several primitives and patterns, and judged by the Tutor; written in advance with a verified correct answer. Exercises grow from small puzzles to problems resembling real business systems.
+_Avoid_: Problem, question, challenge, drill, scenario
 
 **Construction exercise**:
 An exercise where you produce concurrent code by implementing, fixing, or refactoring it.
@@ -18,24 +18,8 @@ _Avoid_: Drill, coding exercise, kata
 An exercise where you examine given code and judge it: predict outputs, locate races, decide whether it can deadlock or leak, or name the pattern.
 _Avoid_: Reasoning exercise, reading exercise, quiz
 
-**Kata**:
-A short practice form, identical every time, in which you write one fundamental concurrency pattern from given signatures to a fixed spec, judged by the checks alone; repeated until writing it is automatic. Not an exercise: it isn't varied, rotated or graded by the Tutor.
-_Avoid_: Drill, gym, warm-up exercise
-
-**Clean run**:
-A Kata done with the checks passing first time. Katas aren't timed.
-_Avoid_: Perfect run, good run
-
-**Fluent**:
-Said of a Kata you've had a Clean run of on three different days: writing it has become automatic.
-_Avoid_: Mastered (Mastery belongs to Concepts), learned
-
-**Warm-up**:
-A few Katas done before your main practice.
-_Avoid_: Gym session, drill set
-
 **Concept**:
-One specific idea, pattern, or failure mode to internalise (e.g. "fan-in closes the output once all senders finish"); progress is tracked per concept, and several varied exercises cover each one.
+One specific idea, pattern, or failure mode to internalise (e.g. "fan-in closes the output once all senders finish"), or a composition of earlier Concepts (e.g. "drain a pipeline on shutdown without losing work"); progress is tracked per concept, and several varied exercises cover each one.
 _Avoid_: Skill, pattern, card
 
 **Topic**:
@@ -66,6 +50,32 @@ _Avoid_: Default tests, harness
 A hidden test written for one exercise that checks its specific criteria (e.g. "at most 3 in flight").
 _Avoid_: Custom test, hidden test
 
+### Katas
+
+**Kata**:
+A short practice form, identical every time, in which you write one concurrency primitive or pattern from given signatures to a fixed spec, judged by the checks alone; repeated until writing it is automatic. Katas drill the parts that Exercises combine.
+_Avoid_: Drill, gym, warm-up exercise
+
+**Rep**:
+One go at a Kata, from start until the checks pass or you Skip or Give up.
+_Avoid_: Run (that's `/run`), attempt (that's for exercises), round
+
+**Clean rep**:
+A Rep whose checks pass the first time. Reps aren't timed.
+_Avoid_: Clean run, perfect run
+
+**Fluent**:
+Said of a Kata you've had a Clean rep of on three different days, or whose very first Rep was clean: writing it has become automatic.
+_Avoid_: Mastered (Mastery belongs to Concepts), learned
+
+**Canonical version**:
+The idiomatic way to write a Kata, with brief notes on why it's shaped that way and how it usually goes wrong.
+_Avoid_: Reference solution (that's for exercises), model answer
+
+**Warm-up**:
+A few Reps of different Katas before your main practice.
+_Avoid_: Gym session, drill set
+
 ### Tutoring
 
 **Tutor**:
@@ -95,9 +105,9 @@ Practising a concept again when it falls due, using an exercise you haven't seen
 _Avoid_: Repetition, revision
 
 **Skip**:
-Abandoning the active exercise without penalty; recorded but not counted as a fail.
+Abandoning the active Exercise or Kata without penalty; recorded but not counted as a fail.
 _Avoid_: Abandon, pass (in the card-game sense)
 
 **Give up**:
-Ending the active exercise by revealing the Reference solution; counts as a fail.
+Ending the active Exercise by revealing the Reference solution, which counts as a fail; or the active Kata by revealing the Canonical version, so the Rep isn't clean.
 _Avoid_: Forfeit, reveal
