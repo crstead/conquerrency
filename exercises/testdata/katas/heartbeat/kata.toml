@@ -1,0 +1,2 @@
+id = "heartbeat"
+title = "A worker that sends heartbeats"

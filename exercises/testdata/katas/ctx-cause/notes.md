@@ -1,0 +1,5 @@
+- `ctx.Err()` only ever says `Canceled` or `DeadlineExceeded`; `context.Cause(ctx)` says why. The cause is set by whichever cancellation happens first, and it flows down to children, so the inner `WithTimeoutCause` context reports `Stop`'s reason when `Stop` came first.
+- Check `ctx.Err()` *before* the deferred `cancel` and `stop` run: after them it's always non-nil, so a `work` that failed on its own would have its error replaced by `context.Canceled`.
+- `WithTimeoutCause`'s cancel function takes no cause: calling it after `work` returns just frees the timer. `WithCancelCause`'s does; `stop(nil)` means "cancel with `context.Canceled`", and it's a no-op once the context has ended.
+- Replace `work`'s error with the cause only if `ctx` actually ended: a `work` that failed on its own should keep its own error, and one that returned `nil` succeeded, whatever happened to `ctx` afterwards.
+- `close(done)` after storing `err` publishes it to every `Wait`, with no lock: the close happens-before every receive that sees it.

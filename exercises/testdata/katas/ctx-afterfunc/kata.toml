@@ -1,0 +1,2 @@
+id = "ctx-afterfunc"
+title = "Interrupt a blocking call with context.AfterFunc"

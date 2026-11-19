@@ -1,0 +1,3 @@
+id = "future"
+title = "A future: one result on a buffered channel"
+concepts = ["leak-abandoned-send"]

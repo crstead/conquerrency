@@ -1,0 +1,5 @@
+- The beat is a non-blocking send (`select` with `default`) into a buffer of 1: the listener always finds the latest "still alive" waiting, and a listener that's slow or gone costs the worker nothing. A plain `beats <- struct{}{}` stalls the worker on the very thing meant to watch it.
+- Every place the worker can block (waiting for a job, waiting to hand over a result) needs the ticker case too, or the worker goes quiet while perfectly healthy. Hence the inner `select` loop around the result send, with its own `ctx.Done()` case.
+- The beats come from the worker's own loop, not from a separate goroutine with its own ticker: a beat should mean "the worker got round its loop", so a worker stuck in `do` stops beating.
+- A ticker drops ticks while the worker is busy rather than queueing them, so a long `do` is followed by at most one beat, not a burst.
+- One owner closes both channels, with `defer`, on every way out; the listener sees `beats` closed and knows the worker has gone, rather than mistaking it for a hang.
