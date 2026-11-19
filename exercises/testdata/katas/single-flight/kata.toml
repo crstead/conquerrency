@@ -1,0 +1,2 @@
+id = "single-flight"
+title = "Single-flight: concurrent calls share one fetch"

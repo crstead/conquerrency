@@ -1,0 +1,4 @@
+- The wait is a `select` between a timer and `ctx.Done()`, never `time.Sleep`: a sleep can't be interrupted, so a cancelled caller would sit out the whole backoff (up to minutes, once it has doubled a few times).
+- Wait only between attempts: the loop waits before every attempt but the first, so a final failure returns at once instead of sleeping for nothing.
+- Keep the last `op` error to return; returning a generic "gave up" loses why. Doubling `delay` after each wait gives `base`, `2*base`, `4*base`.
+- Since Go 1.23 an unstopped `time.After` timer is garbage-collected, so `time.After` in the `select` is fine; `time.NewTimer` with `defer t.Stop()` is the older idiom. Real backoff usually adds jitter and a maximum delay.

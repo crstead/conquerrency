@@ -1,0 +1,2 @@
+id = "worker-pool"
+title = "A bounded worker pool with a results channel"

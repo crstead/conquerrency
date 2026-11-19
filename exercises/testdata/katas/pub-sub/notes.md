@@ -1,0 +1,4 @@
+- The set of subscribers is shared, so a mutex guards it, and `Publish` sends while holding it. That's safe only because each send is non-blocking (`select` with `default`): a blocking send under the lock would let one slow subscriber stall every publisher and every unsubscribe.
+- `unsubscribe` removes the channel and closes it under the same lock, so no `Publish` can be halfway through sending to it: closing outside the lock risks "send on closed channel".
+- Making it idempotent (check the channel is still in the set before closing, or `sync.Once`) avoids "close of closed channel" when callers unsubscribe twice, say from a `defer` and an error path.
+- Only the broker closes subscriber channels, because only the sender may close. Dropping on a full buffer is one policy; others block with a timeout or disconnect the slow subscriber.

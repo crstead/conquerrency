@@ -1,0 +1,4 @@
+- Each worker is a `for job := range jobs` loop: the channel hands each job to exactly one receiver, so sharing it is all the load balancing you need, and `range` ends every worker once `jobs` is closed and drained.
+- The `WaitGroup` is what lets `Run` return only after the last job has finished; the close of `jobs` alone says nothing about jobs still being worked on.
+- One goroutine per job is not fan-out: it ignores `n` and runs everything at once. A fixed number of long-lived workers is what bounds the parallelism.
+- If the sender never closes `jobs`, the workers (and `Run`) wait for ever: closing it is the sender's job, never the workers'.

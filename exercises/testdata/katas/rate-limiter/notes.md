@@ -1,0 +1,4 @@
+- It's the semaphore again, with each slot given back `per` after it was taken instead of by the caller: a buffered channel of `n` tokens, a receive in `Wait`, and `time.AfterFunc(per, ...)` to put the token back. That gives exactly "at most `n` in any window of `per`".
+- `select` on `ctx.Done()` alongside the token receive, so a cancelled caller leaves without taking (and wasting) a token.
+- A `time.Ticker` refilling one token every `per/n`, or refilling all `n` once per `per`, is the usual first try; both let up to twice `n` through in some window of `per`, which the sliding-window test catches.
+- `time.Sleep(per / n)` between calls spaces them out but serialises callers and ignores `ctx`. For real code, `golang.org/x/time/rate` is the standard token bucket.

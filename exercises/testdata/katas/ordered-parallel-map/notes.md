@@ -1,0 +1,4 @@
+- Send the workers indexes, not values: a worker that knows `i` can write `out[i]` straight into a slice allocated up front, so order comes for free and no result has to be sorted or matched up afterwards.
+- Each index goes to one worker, so each slot has exactly one writer: no lock needed, and `wg.Wait()` makes the writes visible before `Map` returns.
+- Collecting results from a channel and appending them gives finishing order, not input order; if results do travel on a channel, they must carry their index.
+- The feeding loop runs in `Map` itself and must `close` the index channel, or the workers' `range` never ends and `Wait` blocks for ever.
