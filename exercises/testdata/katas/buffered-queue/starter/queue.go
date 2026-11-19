@@ -1,0 +1,9 @@
+// Package queue connects a producer and a consumer through a bounded queue.
+package queue
+
+// Run calls produce(0), …, produce(n-1) on a producer goroutine it starts
+// and passes each result, in order, to consume on the calling goroutine,
+// through a channel buffered to hold capacity items. It returns once the
+// last consume has returned.
+func Run[T any](n, capacity int, produce func(i int) T, consume func(T)) {
+}

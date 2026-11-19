@@ -1,0 +1,5 @@
+- A closed channel is always ready to receive (zero, `false`), so a `select` that keeps its case spins on it, burning a CPU. A nil channel is never ready, so setting the variable to `nil` switches the case off without restructuring the loop.
+- `for a != nil || b != nil` ends the loop exactly when both are off; `defer close(out)` then tells the consumer there's nothing more.
+- `continue` after nil-ing, so the zero value from the closed channel isn't forwarded as if it were real data.
+- Shadowing is fine here: `a` and `b` are the goroutine's own copies of the parameters, and only it touches them.
+- The other way to merge is a goroutine per input plus a `WaitGroup` that closes the output; the nil-case form is what you want when one loop must also own state or watch other channels.

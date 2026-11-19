@@ -1,0 +1,5 @@
+- A `select` whose other cases can't proceed runs `default` immediately; that's the only non-blocking channel operation Go has.
+- Checking `len(ch) < cap(ch)` and then sending is a race (another sender can fill the slot in between, and then the send blocks) and it's wrong for unbuffered channels, where a waiting receiver is exactly when a send can succeed.
+- Drop-when-full is a deliberate policy: use it where losing a value is better than stalling the sender (metrics, log lines, "something changed" signals). Count or log the drops if they matter.
+- A `select` with `default` inside a tight loop is a busy-wait; if you find yourself polling, you probably want a blocking `select` instead.
+- On a nil channel both cases are never ready, so both functions just take `default`.

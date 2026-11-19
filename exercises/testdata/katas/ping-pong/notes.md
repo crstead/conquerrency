@@ -1,0 +1,5 @@
+- An unbuffered send completes only when the receiver takes the value, so each handover is a rendezvous: whatever one player did before sending happens before the other player's next move. That's why the shared data needs no lock.
+- Two channels, one per direction, keep it obvious whose turn it is. Waiting for the reply (`<-toPing`) before the next `ping` is what stops the rounds overlapping.
+- With a buffered channel the send no longer waits for the other side; it still works here only because of the reply, and the synchronisation is no longer in the channel itself.
+- `close(toPong)` after the last round ends the `range` in the pong goroutine; without it that goroutine waits for ever (a leak).
+- Starting a new goroutine per round, or calling `pong` from the caller, loses the point: two long-lived goroutines taking turns.

@@ -1,0 +1,3 @@
+id = "mutex-counter"
+title = "A mutex-guarded counter"
+concepts = ["race-shared-state"]

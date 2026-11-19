@@ -1,0 +1,5 @@
+- `close` is a broadcast: every receive on a closed channel succeeds at once, for every goroutine, now and later. A send reaches exactly one receiver, so stopping n goroutines by sending would need n sends, and any goroutine that isn't listening at that moment blocks the sender.
+- `select` with `<-done` and a `default` checks for the stop without blocking; when the goroutine waits on something else too (a ticker, an input channel), `<-done` becomes one more case instead.
+- `chan struct{}` says "this carries no data, only the close".
+- Closing tells the goroutines to stop; it doesn't wait for them. The `WaitGroup` is what makes `stop` return only after they're gone.
+- Close exactly once: a second `close` panics. If `stop` might be called twice, guard it with `sync.Once`.

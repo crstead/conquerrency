@@ -1,0 +1,4 @@
+- `select` blocks until one of its cases can proceed, then does exactly that one; the other receive never happens, so a timed-out `Recv` takes nothing from `ch`.
+- `time.After(d)` returns a channel that gets a value once `d` has passed. Since Go 1.23 an unfired timer is garbage-collected, so using it in a one-off `select` is fine; in a loop that runs often, a `time.NewTimer` you `Stop` (or a context deadline) avoids making a new timer each time.
+- Sleeping for `timeout` and then trying a non-blocking receive is the usual wrong shape: it always takes the full timeout, even when the value was there at once.
+- Don't start a goroutine to do the receive "so it can be abandoned": if it times out, that goroutine stays blocked on `ch` and later swallows a value meant for someone else.
