@@ -222,11 +222,8 @@ func (s *Session) repCheck(ctx context.Context, out io.Writer) {
 		fmt.Fprintln(out, "Can't read the workspace:", err)
 		return
 	}
-	st := s.kataSettings(r.k)
-	fmt.Fprintf(out, "Running checks (-race -cpu=%s -count=%d, timeout %s)…\n", st.CPU, st.Count, st.Timeout)
-	o, err := check.Run(ctx, check.Merge(code, r.k.Tests), st)
-	if err != nil {
-		fmt.Fprintln(out, "Checks couldn't run:", err)
+	o, log, ok := s.runCheck(ctx, r.dir, code, r.k.Tests, s.kataSettings(r.k), out)
+	if !ok {
 		return
 	}
 	r.lastCheck = o
@@ -235,7 +232,7 @@ func (s *Session) repCheck(ctx context.Context, out io.Writer) {
 		r.st.Rep.FailedChecks++
 	}
 	s.saveRep(out)
-	report(o, out)
+	report(o, log, out)
 	if o.Passed {
 		s.endRep(attempts.Pass, out)
 	}
@@ -267,7 +264,7 @@ func (s *Session) repRun(ctx context.Context, out io.Writer) {
 		fmt.Fprintln(out, "Couldn't run:", err)
 		return
 	}
-	report(o, out)
+	report(o, "", out)
 }
 
 // repChat sends a message to the Tutor; doing so means the Rep isn't
@@ -302,7 +299,7 @@ func (s *Session) repTutorInput() tutor.Input {
 	code, _ := workspace.Code(r.dir)
 	in := tutor.Input{Kata: r.k, ConceptTitle: s.conceptTitles(r.k.Concepts), Code: code, Run: r.lastRun, Transcript: r.st.Transcript}
 	if r.lastCheck != nil {
-		in.Check = checkText(r.lastCheck)
+		in.Check = checkText(r.lastCheck, tutorLines, "")
 	}
 	return in
 }

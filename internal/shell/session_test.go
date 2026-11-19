@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -20,6 +21,9 @@ import (
 )
 
 var now = time.Date(2026, 11, 17, 9, 0, 0, 0, time.Local)
+
+// goroutineDump finds a goroutine's stack in check output.
+var goroutineDump = regexp.MustCompile(`goroutine \d+ \[`)
 
 // seedCatalog loads just the two seed exercises from the real content, so
 // tests don't depend on how much content exists.
@@ -176,17 +180,42 @@ func TestAnalysisSelfGradedPass(t *testing.T) {
 	}
 }
 
+// /verdict on code that wasn't checked runs the checks, but leaves the
+// details of a failure to /check.
+func TestVerdictWithoutCheckShowsOnlyTheSummary(t *testing.T) {
+	e := newEnv(t)
+	e.do("/next")
+	out := e.must("/verdict", "Running checks", "✗ ", "(/check shows the details)", "best possible Verdict is partly correct")
+	if goroutineDump.MatchString(out) || strings.Contains(out, "more lines") {
+		t.Errorf("/verdict showed the failure in full:\n%s", out)
+	}
+	e.must("/cancel", "Back to the exercise")
+	// Changed code is checked again.
+	ws := filepath.Join(e.root, "enqueue-all")
+	if err := os.WriteFile(filepath.Join(ws, "notes.go"), []byte("package exercise\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.must("/verdict", "Running checks", "(/check shows the details)")
+}
+
 func TestConstructionPassNeedsPassingChecksAndReasoning(t *testing.T) {
 	e := newEnv(t)
 	e.do("/next")
-	e.must("/check", "✗", "deadlock")
-	e.must("/verdict", "best possible Verdict is partly correct", "[c] partly correct")
+	e.must("/check", "✗", "deadlock", "Running checks: race detector, 5 runs each on 1, 2 and 4 CPUs, 10s limit…")
+	ws := filepath.Join(e.root, "enqueue-all")
+	if _, err := os.Stat(filepath.Join(ws, ".conq", "last-check.log")); err != nil {
+		t.Errorf("no check log: %v", err)
+	}
+	// The code hasn't changed since /check: no rerun, no repeat.
+	out := e.must("/verdict", "Checks still fail, as at your last /check.", "best possible Verdict is partly correct", "[c] partly correct")
+	if strings.Contains(out, "Running checks") || goroutineDump.MatchString(out) {
+		t.Errorf("/verdict reran or repeated the checks:\n%s", out)
+	}
 	e.must("p", "Pass isn't available")
 	e.must("/cancel", "Back to the exercise")
 
 	// Fix the code the way the Reference solution does, and explain.
 	ex, _ := e.cat.Exercise("enqueue-all")
-	ws := filepath.Join(e.root, "enqueue-all")
 	if err := os.WriteFile(filepath.Join(ws, "enqueue.go"), ex.Solution["enqueue.go"], 0o644); err != nil {
 		t.Fatal(err)
 	}

@@ -1,12 +1,11 @@
 package shell
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
 	"maps"
-	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -46,7 +45,8 @@ type active struct {
 	dir       string
 	st        workspace.State
 	lastCheck *check.Outcome
-	lastRun   string // output of the latest /run, for the Tutor
+	checked   check.Files // the code lastCheck ran on
+	lastRun   string      // output of the latest /run, for the Tutor
 }
 
 type grading struct {
@@ -533,32 +533,37 @@ func (s *Session) tutorInput() tutor.Input {
 	code, _ := workspace.Code(a.dir)
 	in := tutor.Input{Exercise: a.ex, ConceptTitle: k.Title, Code: code, Run: a.lastRun, Transcript: a.st.Transcript}
 	if o := a.lastCheck; o != nil {
-		in.Check = checkText(o)
+		in.Check = checkText(o, tutorLines, "")
 	}
 	return in
 }
 
-// checkText is an Outcome as text: the summary, and the relevant output on
-// failure.
-func checkText(o *check.Outcome) string {
-	if o.Passed {
-		return "✓ " + o.Summary()
-	}
-	text := o.Output
-	if o.CompileError != "" {
-		text = o.CompileError
-	}
-	return "✗ " + o.Summary() + "\n" + indent(trimOutput(text, 60))
-}
-
 // checksDescription says what the checks run, for How to finish.
 func (s *Session) checksDescription(st check.Settings) string {
-	cpu := strings.Split(st.CPU, ",")
-	cpus := cpu[0]
-	if len(cpu) > 1 {
-		cpus = strings.Join(cpu[:len(cpu)-1], ", ") + " and " + cpu[len(cpu)-1]
+	return "the race detector, repeated runs on " + cpus(st) + ", leak and deadlock checks, and hidden tests"
+}
+
+// checksRunning says how the checks run, as they start: like "race
+// detector, 5 runs each on 1, 2 and 4 CPUs, 10s limit".
+func checksRunning(st check.Settings) string {
+	runs := fmt.Sprintf("%d runs each", st.Count)
+	if st.Count == 1 {
+		runs = "1 run"
 	}
-	return "the race detector, repeated runs on " + cpus + " CPUs, leak and deadlock checks, and hidden tests"
+	return fmt.Sprintf("race detector, %s on %s, %s limit", runs, cpus(st), st.Timeout)
+}
+
+// cpus lists the CPU counts the checks run on, like "1, 2 and 4 CPUs".
+func cpus(st check.Settings) string {
+	cpu := strings.Split(st.CPU, ",")
+	if len(cpu) == 1 && cpu[0] == "1" {
+		return "1 CPU"
+	}
+	list := cpu[0]
+	if len(cpu) > 1 {
+		list = strings.Join(cpu[:len(cpu)-1], ", ") + " and " + cpu[len(cpu)-1]
+	}
+	return list + " CPUs"
 }
 
 // settings are the configured defaults with the exercise's own overrides.
@@ -582,22 +587,33 @@ func (s *Session) settingsFor(o exercise.CheckOverrides, own check.Settings) che
 	return st
 }
 
-// runChecks runs the Standard checks and Bespoke tests on the workspace.
-func (s *Session) runChecks(ctx context.Context, out io.Writer) (*check.Outcome, check.Files, bool) {
-	code, err := workspace.Code(s.active.dir)
-	if err != nil {
-		fmt.Fprintln(out, "Can't read the workspace:", err)
-		return nil, nil, false
-	}
-	st := s.settings(s.active.ex)
-	fmt.Fprintf(out, "Running checks (-race -cpu=%s -count=%d, timeout %s)…\n", st.CPU, st.Count, st.Timeout)
-	o, err := check.Run(ctx, check.Merge(code, s.active.ex.Tests), st)
+// runCheck runs the Standard checks and Bespoke tests on code, saying how
+// as it starts, and saves the full output to the check log in dir. It
+// returns the Outcome and the log's path for display (empty if it
+// couldn't be saved).
+func (s *Session) runCheck(ctx context.Context, dir string, code, tests check.Files, st check.Settings, out io.Writer) (*check.Outcome, string, bool) {
+	fmt.Fprintf(out, "Running checks: %s…\n", checksRunning(st))
+	o, err := check.Run(ctx, check.Merge(code, tests), st)
 	if err != nil {
 		fmt.Fprintln(out, "Checks couldn't run:", err)
-		return nil, nil, false
+		return nil, "", false
 	}
-	s.active.lastCheck = o
-	return o, code, true
+	p, err := workspace.SaveCheckLog(dir, o.Output)
+	if err != nil {
+		fmt.Fprintln(out, "Can't save the full check output:", err)
+		return o, "", true
+	}
+	return o, displayPath(p), true
+}
+
+// runChecks runs the checks on the active exercise's code.
+func (s *Session) runChecks(ctx context.Context, code check.Files, out io.Writer) (*check.Outcome, string, bool) {
+	a := s.active
+	o, log, ok := s.runCheck(ctx, a.dir, code, a.ex.Tests, s.settings(a.ex), out)
+	if ok {
+		a.lastCheck, a.checked = o, code
+	}
+	return o, log, ok
 }
 
 func (s *Session) check(ctx context.Context, out io.Writer) {
@@ -608,50 +624,20 @@ func (s *Session) check(ctx context.Context, out io.Writer) {
 		fmt.Fprintln(out, "/check is for Construction exercises. Answer in the chat; /run shows the behaviour.")
 		return
 	}
-	o, _, ok := s.runChecks(ctx, out)
-	if ok {
-		report(o, out)
+	code, err := workspace.Code(s.active.dir)
+	if err != nil {
+		fmt.Fprintln(out, "Can't read the workspace:", err)
+		return
+	}
+	if o, log, ok := s.runChecks(ctx, code, out); ok {
+		report(o, log, out)
 	}
 }
 
-// report prints an Outcome: the summary, and the relevant output on failure.
-func report(o *check.Outcome, out io.Writer) {
-	fmt.Fprintln(out, checkText(o))
-}
-
-var tempDir = regexp.MustCompile(`/\S*/conq-(check|run)-\d+/`)
-
-// trimOutput keeps the useful part of go test output: it drops PASS/ok
-// noise and stack frames from the Go runtime and testing package (with the
-// function line above each), strips the temp directory from paths, and
-// keeps at most max lines.
-func trimOutput(s string, max int) string {
-	goroot := runtime.GOROOT()
-	var keep []string
-	for line := range strings.Lines(s) {
-		line = strings.TrimRight(line, "\n")
-		t := strings.TrimSpace(line)
-		switch {
-		case t == "" || t == "PASS" || t == "FAIL" || strings.HasPrefix(t, "=== RUN") ||
-			strings.HasPrefix(t, "--- PASS") || strings.HasPrefix(t, "ok ") || strings.HasPrefix(t, "FAIL\texercise"):
-			continue
-		case strings.HasPrefix(t, "created by testing") || strings.HasPrefix(t, "created by runtime"):
-			continue
-		case strings.HasPrefix(line, "\t") && (strings.Contains(t, "/vendor/go.uber.org/") ||
-			goroot != "" && strings.HasPrefix(t, goroot)):
-			// A library frame: drop its location and its function line.
-			if n := len(keep); n > 0 && !strings.HasPrefix(keep[n-1], "\t") {
-				keep = keep[:n-1]
-			}
-			continue
-		}
-		keep = append(keep, tempDir.ReplaceAllString(line, ""))
-	}
-	if len(keep) > max {
-		n := len(keep) - max
-		keep = append(keep[:max], fmt.Sprintf("… %d more lines", n))
-	}
-	return strings.Join(keep, "\n")
+// report prints an Outcome: the summary, and the condensed output on
+// failure. log is the full output's path, if it's saved.
+func report(o *check.Outcome, log string, out io.Writer) {
+	fmt.Fprintln(out, checkText(o, shownLines, log))
 }
 
 func indent(s string) string {
@@ -695,7 +681,7 @@ func (s *Session) run(ctx context.Context, out io.Writer) {
 		fmt.Fprintln(out, "Couldn't run:", err)
 		return
 	}
-	report(o, out)
+	report(o, "", out)
 }
 
 func (s *Session) hasReasoning() bool {
@@ -709,13 +695,29 @@ func (s *Session) verdict(ctx context.Context, out io.Writer) {
 	ex := s.active.ex
 	g := &grading{allowPass: true}
 	if ex.Kind == exercise.Construction {
-		o, code, ok := s.runChecks(ctx, out)
-		if !ok {
+		a := s.active
+		code, err := workspace.Code(a.dir)
+		if err != nil {
+			fmt.Fprintln(out, "Can't read the workspace:", err)
 			return
 		}
-		report(o, out)
+		// The learner has just seen any failure at /check: don't show it
+		// again, nor rerun checks on the same code.
+		if a.lastCheck != nil && !a.lastCheck.Passed && maps.EqualFunc(code, a.checked, bytes.Equal) {
+			fmt.Fprintln(out, "Checks still fail, as at your last /check.")
+		} else {
+			o, _, ok := s.runChecks(ctx, code, out)
+			if !ok {
+				return
+			}
+			if o.Passed {
+				report(o, "", out)
+			} else {
+				fmt.Fprintln(out, "✗ "+o.Summary()+"\n  (/check shows the details)")
+			}
+		}
 		g.code = code
-		if !o.Passed {
+		if !a.lastCheck.Passed {
 			g.allowPass = false
 			fmt.Fprintln(out, "The checks don't pass, so the best possible Verdict is partly correct.")
 		}
