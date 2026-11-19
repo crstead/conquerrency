@@ -89,6 +89,18 @@ See [ADR 0005](adr/0005-full-screen-shell.md).
 - `/show` and Ctrl+E open the card as a full-screen overlay; Esc closes it. The card appears in the transcript once, when the exercise or Rep starts or resumes.
 - Mouse capture on by default, `[shell] mouse = false` turns it off. On quit, a 2–3 line summary on the normal screen. Non-terminal output stays plain.
 
+## Under discussion
+
+### Tutor chat in a popup
+
+Requested 2026-11-19: the Tutor conversation for the current exercise or Rep, toggled as a large overlay inside the full-screen shell (like the card's), so it can be read without scrolling through check output and commands. It should be roomy, not cramped. To discuss:
+- **Contents:** only your messages and the Tutor's replies, or also `/check` results?
+- **Key:** which key opens it, alongside Ctrl+E for the card.
+- **Replying:** can you type a reply inside the popup, or is it read-only?
+- **Transcript:** do Tutor replies still appear in the main transcript too?
+- **Size:** full-screen, or a centred box with a margin?
+- **History:** what does it show after a `/quit` and resume? The Tutor session keeps the chat, but the transcript doesn't.
+
 ## Milestones
 
 | Milestone | After phase | You can… |
