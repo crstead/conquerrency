@@ -256,13 +256,36 @@ const ModulePath = "exercise"
 // GoMod is the go.mod written into workspaces and check modules.
 const GoMod = "module " + ModulePath + "\n\ngo 1.26\n"
 
+// Requires lists the vendored modules; with it, GoMod matches the vendor
+// directory's modules.txt.
+const Requires = "\nrequire (\n\tgo.uber.org/goleak v1.3.0\n\tgolang.org/x/sync v0.22.0\n)\n"
+
+// VendorDir is where WriteVendor puts the vendored modules.
+const VendorDir = "vendor"
+
+// UsesVendored reports whether any Go file imports a vendored module other
+// than the leak checker, so a workspace needs the vendor directory for
+// editors to resolve it.
+func UsesVendored(files Files) bool {
+	for name, data := range files {
+		if strings.HasSuffix(name, ".go") && strings.Contains(string(data), `"golang.org/x/sync/`) {
+			return true
+		}
+	}
+	return false
+}
+
 func writeModule(dir string, files Files) error {
-	goMod := GoMod + "\nrequire (\n\tgo.uber.org/goleak v1.3.0\n\tgolang.org/x/sync v0.22.0\n)\n"
-	all := Merge(files, Files{"go.mod": []byte(goMod)})
+	all := Merge(files, Files{"go.mod": []byte(GoMod + Requires)})
 	delete(all, "go.sum")
 	if err := WriteFiles(dir, all); err != nil {
 		return err
 	}
+	return WriteVendor(dir)
+}
+
+// WriteVendor writes the vendored modules into dir/vendor.
+func WriteVendor(dir string) error {
 	return fs.WalkDir(vendorFS, "_vendor", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -271,7 +294,7 @@ func writeModule(dir string, files Files) error {
 		if err != nil {
 			return err
 		}
-		dst := filepath.Join(dir, "vendor", filepath.FromSlash(strings.TrimPrefix(p, "_vendor/")))
+		dst := filepath.Join(dir, VendorDir, filepath.FromSlash(strings.TrimPrefix(p, "_vendor/")))
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			return err
 		}

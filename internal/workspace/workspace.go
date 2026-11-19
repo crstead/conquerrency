@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/crstead/conquerrency/internal/attempts"
@@ -57,9 +58,20 @@ func Create(root string, files check.Files, st State) (string, error) {
 	if _, err := os.Stat(dir); err == nil {
 		return "", fmt.Errorf("%s already exists", dir)
 	}
-	all := check.Merge(files, check.Files{"go.mod": []byte(check.GoMod)})
+	// Code importing a vendored module gets the vendor directory too, so
+	// editors resolve the import offline.
+	goMod, vendored := check.GoMod, check.UsesVendored(files)
+	if vendored {
+		goMod += check.Requires
+	}
+	all := check.Merge(files, check.Files{"go.mod": []byte(goMod)})
 	if err := check.WriteFiles(dir, all); err != nil {
 		return "", err
+	}
+	if vendored {
+		if err := check.WriteVendor(dir); err != nil {
+			return "", err
+		}
 	}
 	return dir, Save(dir, st)
 }
@@ -106,8 +118,8 @@ func Active(root string) (dir string, st State, ok bool, err error) {
 	return "", st, false, nil
 }
 
-// Code returns the learner's files: everything except go.mod, go.sum and
-// hidden files.
+// Code returns the learner's files: everything except go.mod, go.sum, the
+// vendor directory and hidden files.
 func Code(dir string) (check.Files, error) {
 	files, err := check.ReadFiles(dir)
 	if err != nil {
@@ -115,6 +127,11 @@ func Code(dir string) (check.Files, error) {
 	}
 	delete(files, "go.mod")
 	delete(files, "go.sum")
+	for name := range files {
+		if strings.HasPrefix(name, check.VendorDir+"/") {
+			delete(files, name)
+		}
+	}
 	return files, nil
 }
 
