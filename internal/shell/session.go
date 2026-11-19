@@ -251,7 +251,7 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 	case "/reference":
 		s.reference(out)
 	case "/map":
-		s.roadmap(out)
+		block(out, rendered(s.roadmap))
 	case "/stats":
 		s.stats(out)
 	case "/show":
@@ -447,9 +447,10 @@ func (s *Session) describe(note string, out io.Writer) {
 			concept = "Concept: " + k.Title + " · Mastery " + s.text.meter(mastery(st.Mastery))
 		}
 	}
-	fmt.Fprintln(out, s.text.card(ex.Title, []string{first, concept}, b))
-	fmt.Fprintln(out)
-	fmt.Fprintln(out, s.text.md(ex.Prompt+"\n\n## How to finish\n"+s.howToFinish(), 0))
+	title, body := ex.Title, ex.Prompt+"\n\n## How to finish\n"+s.howToFinish()
+	block(out, func() string {
+		return s.text.card(title, []string{first, concept}, b) + "\n\n" + s.text.md(body, 0) + "\n"
+	})
 }
 
 // difficulty shows a Difficulty as a meter, like "●●○".
@@ -522,7 +523,7 @@ func (s *Session) chat(ctx context.Context, text string, out io.Writer) {
 		fmt.Fprintln(out, "Can't save the chat:", err)
 	}
 	// Tutor replies are marked so they stand apart from command output.
-	fmt.Fprintln(out, s.text.label("tutor: ", reply, true))
+	block(out, func() string { return s.text.label("tutor: ", reply, true) + "\n" })
 }
 
 // tutorInput is the state of the active Attempt for the Tutor.
@@ -750,7 +751,7 @@ func (s *Session) verdict(ctx context.Context, out io.Writer) {
 		md += "## Expected answer\n" + ex.Answer + "\n\n"
 	}
 	md += "## Rubric\n" + numbered(ex.Rubric)
-	fmt.Fprintf(out, "\n%s\n", s.text.md(md, 0))
+	s.mdBlock(out, md)
 	s.grading = g
 	fmt.Fprintln(out, "\n"+gradeChoices(g))
 }
@@ -808,15 +809,17 @@ type ending struct {
 // showVerdict prints a Tutor Verdict.
 func (s *Session) showVerdict(v tutor.Verdict, out io.Writer) {
 	rubric := s.active.ex.Rubric
-	fmt.Fprintf(out, "\n%s\n\n", s.text.verdict("Tutor Verdict: "+string(v.Outcome), v.Outcome == attempts.Pass))
-	fmt.Fprintln(out, s.text.sectionLabel("Rubric", 0))
-	mark := map[string]string{"matched": "✓", "missed": "·", "wrong": "✗"}
-	for _, p := range v.Rubric {
-		fmt.Fprintln(out, s.text.labelled(fmt.Sprintf("  %s %d. ", mark[p.Status], p.Point), rubric[p.Point-1]))
-		if p.Note != "" {
-			fmt.Fprintln(out, s.text.labelled("       ", p.Status+": "+p.Note))
+	block(out, rendered(func(out io.Writer) {
+		fmt.Fprintf(out, "\n%s\n\n", s.text.verdict("Tutor Verdict: "+string(v.Outcome), v.Outcome == attempts.Pass))
+		fmt.Fprintln(out, s.text.sectionLabel("Rubric", 0))
+		mark := map[string]string{"matched": "✓", "missed": "·", "wrong": "✗"}
+		for _, p := range v.Rubric {
+			fmt.Fprintln(out, s.text.labelled(fmt.Sprintf("  %s %d. ", mark[p.Status], p.Point), rubric[p.Point-1]))
+			if p.Note != "" {
+				fmt.Fprintln(out, s.text.labelled("       ", p.Status+": "+p.Note))
+			}
 		}
-	}
+	}))
 	md := "## Independence\n" + v.Independence
 	if v.IndependenceNote != "" {
 		md += " (" + v.IndependenceNote + ")"
@@ -827,7 +830,7 @@ func (s *Session) showVerdict(v tutor.Verdict, out io.Writer) {
 	if v.Justification != "" {
 		md += "\n\n## Why\n" + v.Justification
 	}
-	fmt.Fprintf(out, "\n%s\n", s.text.md(md, 0))
+	s.mdBlock(out, md)
 	if len(v.Capped) > 0 {
 		fmt.Fprintf(out, "(Lowered to %s: %s.)\n", v.Outcome, strings.Join(v.Capped, "; "))
 	}
@@ -873,7 +876,7 @@ func (s *Session) end(o attempts.Outcome, how ending, code check.Files, out io.W
 			}
 		}
 		md += "## Explanation\n" + notes(a.ex.Explanation) + "\n\n## Key points\n" + numbered(a.ex.Rubric)
-		fmt.Fprintf(out, "\n%s\n", s.text.md(md, 0))
+		s.mdBlock(out, md)
 	case attempts.Partly, attempts.Fail:
 		// The Rubric was just shown for grading, and with self-grading
 		// the Answer too.
@@ -882,7 +885,7 @@ func (s *Session) end(o attempts.Outcome, how ending, code check.Files, out io.W
 			md += "## Expected answer\n" + a.ex.Answer + "\n\n"
 		}
 		md += "## Explanation\n" + notes(a.ex.Explanation)
-		fmt.Fprintf(out, "\n%s\n", s.text.md(md, 0))
+		s.mdBlock(out, md)
 	}
 
 	if err := workspace.Remove(a.dir); err != nil {

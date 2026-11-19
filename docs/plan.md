@@ -84,7 +84,7 @@ See design.md, "Katas".
 
 ### 9. Full-screen shell (done)
 See [ADR 0005](adr/0005-full-screen-shell.md).
-- `conq` runs in the alternate screen: a header (exercise or Kata, Concept and Mastery, last `/check`; what's due when idle), one scrolling transcript and the input, menus and key hints pinned at the bottom. Re-laid out and re-wrapped on resize.
+- `conq` runs in the alternate screen: one scrolling transcript and the input, menus and key hints pinned at the bottom. On resize, cards, Verdicts, Tutor replies and the map are drawn again at the new width (after the running command, if any); other output is re-wrapped.
 - All output, the splash included, goes into the transcript, which follows new output unless you've scrolled up ("↓ new output"). PgUp/PgDn, the wheel, Ctrl+Home/Ctrl+End, and Home/End while the input is empty.
 - `/show` and Ctrl+E open the card as a full-screen overlay; Esc closes it. The card appears in the transcript once, when the exercise or Rep starts or resumes.
 - Mouse capture on by default, `[shell] mouse = false` turns it off. On quit, a 2–3 line summary on the normal screen. Non-terminal output stays plain.

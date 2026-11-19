@@ -31,7 +31,7 @@ mkdir -p ~/go-practice && cd ~/go-practice && conq
 
 Type `/next` (or press **Tab** for a menu of what makes sense now). The task appears as a card and its files go in `./workspace/<id>/`: open them in your editor. Plain text goes to the Tutor; Enter sends, Shift+Enter adds a line. Typing **/** lists commands, and after `/practice ` or `/tutor ` the choices, filtered fuzzily (`/practice wgfan` finds *WaitGroup fan-in with close*).
 
-`conq` takes over the terminal while it runs, as Neovim does, and gives it back on exit with a short note of what's in progress and what's due. The header shows the exercise, its Mastery and your last `/check`. **PgUp/PgDn** or the mouse wheel scroll the output, **Ctrl+Home/Ctrl+End** (or Home/End with an empty input) jump to the top or bottom, and `/show` or **Ctrl+E** opens the task full-screen; **Esc** closes it. Hold **Shift** to select text with the mouse, or set `mouse = false` under `[shell]` in the config.
+`conq` takes over the terminal while it runs, as Neovim does, and gives it back on exit with a short note of what's in progress and what's due. **PgUp/PgDn** or the mouse wheel scroll the output, **Ctrl+Home/Ctrl+End** (or Home/End with an empty input) jump to the top or bottom, and `/show` or **Ctrl+E** opens the task full-screen; **Esc** closes it. Hold **Shift** to select text with the mouse, or set `mouse = false` under `[shell]` in the config.
 
 ### Exercises
 

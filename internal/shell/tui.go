@@ -29,7 +29,7 @@ type RunOptions struct {
 }
 
 // Run runs the session shell. On a terminal it takes over the screen
-// (the alternate screen, restored on exit) with a header, the transcript
+// (the alternate screen, restored on exit) with the transcript
 // and an input box (Enter sends, Shift+Enter or Alt+Enter inserts a new
 // line), and prints a short summary on the way out. Otherwise it reads
 // plain lines from in, which is handy for scripting.
@@ -61,14 +61,16 @@ func Run(ctx context.Context, s *Session, in io.Reader, out io.Writer, o RunOpti
 	// into the transcript before the program starts.
 	s.SetStyled(true)
 	s.SetWidth(width)
-	var start bytes.Buffer
-	PrintSplash(&start, true, width)
-	fmt.Fprintln(&start)
-	s.Resumed(&start)
-
 	m := newModel(ctx, s, o.Mouse)
 	m.resize(width, height)
-	m.appendOutput(start.String())
+	start := &startWriter{m: m}
+	block(start, func() string {
+		var b strings.Builder
+		PrintSplash(&b, true, int(s.text.width.Load()))
+		return b.String() + "\n"
+	})
+	s.Resumed(start)
+	start.flush()
 	p := tea.NewProgram(m, tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out))
 	m.prog.Store(p)
 	_, err := p.Run()
@@ -97,6 +99,37 @@ func (r *progRef) Load() *tea.Program   { r.mu.Lock(); defer r.mu.Unlock(); retu
 // outputMsg is output from a command, for the transcript.
 type outputMsg string
 
+// blockMsg is a block of output that is drawn again at each new width.
+type blockMsg entry
+
+// entry is one piece of the transcript: plain text, or a block with the
+// function that draws it.
+type entry struct {
+	text   string
+	render func() string // nil for plain text
+}
+
+// startWriter puts what's printed before the program starts into the
+// transcript.
+type startWriter struct {
+	m   *model
+	buf bytes.Buffer
+}
+
+func (w *startWriter) Write(b []byte) (int, error) { return w.buf.Write(b) }
+
+func (w *startWriter) WriteBlock(render func() string) {
+	w.flush()
+	w.m.addEntry(entry{render(), render})
+}
+
+func (w *startWriter) flush() {
+	if w.buf.Len() > 0 {
+		w.m.appendOutput(w.buf.String())
+		w.buf.Reset()
+	}
+}
+
 // lineWriter sends complete lines to the transcript as they arrive, so
 // long-running output (like /run) streams.
 type lineWriter struct {
@@ -110,6 +143,12 @@ func (w *lineWriter) Write(b []byte) (int, error) {
 		w.send(outputMsg(w.buf.Next(i + 1)))
 	}
 	return len(b), nil
+}
+
+// WriteBlock sends what's buffered, then the block.
+func (w *lineWriter) WriteBlock(render func() string) {
+	w.Flush()
+	w.send(blockMsg{render(), render})
 }
 
 func (w *lineWriter) Flush() {
@@ -131,8 +170,10 @@ type model struct {
 	height int
 	mouse  bool // capture the mouse, for the wheel
 
-	// The transcript: everything the session printed, as logical lines
-	// and wrapped to the width, shown in a viewport.
+	// The transcript: everything the session printed, as entries, as
+	// logical lines and wrapped to the width, shown in a viewport.
+	entries []entry
+	redraw  bool // the width changed while a command ran: redraw blocks after it
 	lines   []string
 	wrapped []string
 	vp      viewport.Model
@@ -145,7 +186,6 @@ type model struct {
 
 	// Refreshed between commands, never while one runs.
 	actions []Action
-	status  Status
 	card    string // the active exercise's card; "" when none
 
 	menu     bool // the action menu has the focus
@@ -169,11 +209,6 @@ var (
 	hintStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("244"))
 	unseenStyle  = lipgloss.NewStyle().Background(lipgloss.Color("3")).Foreground(lipgloss.Color("234"))
 
-	headerBg         = lipgloss.Color("236")
-	headerTitleStyle = lipgloss.NewStyle().Background(headerBg).Foreground(titleColor).Bold(true)
-	headerStyle      = lipgloss.NewStyle().Background(headerBg).Foreground(lipgloss.Color("250"))
-	headerPassStyle  = lipgloss.NewStyle().Background(headerBg).Foreground(lipgloss.Color("2")).Bold(true)
-	headerFailStyle  = lipgloss.NewStyle().Background(headerBg).Foreground(lipgloss.Color("1")).Bold(true)
 )
 
 func newModel(ctx context.Context, s *Session, mouse bool) *model {
@@ -226,11 +261,14 @@ func (m *model) resize(w, h int) {
 	m.s.SetWidth(w)
 	m.input.SetWidth(w)
 	if rewrap {
-		m.wrapped = m.wrapped[:0]
-		for _, l := range m.lines {
-			m.wrapped = append(m.wrapped, wrapLine(l, w)...)
+		// Blocks are drawn again at the new width, but only between
+		// commands; while one runs, the text is re-wrapped meanwhile.
+		if m.busy {
+			m.redraw = true
+		} else {
+			m.redrawBlocks()
 		}
-		m.vp.SetContentLines(m.wrapped)
+		m.rewrap()
 		if !m.busy {
 			m.card = m.renderCard()
 		}
@@ -241,12 +279,12 @@ func (m *model) resize(w, h int) {
 	m.layout()
 }
 
-// layout sizes the viewports to what the header and the bottom leave.
+// layout sizes the viewports to what the bottom leaves.
 func (m *model) layout() {
 	m.vp.SetWidth(m.width)
-	m.vp.SetHeight(max(1, m.height-1-lipgloss.Height(m.bottom())))
+	m.vp.SetHeight(max(1, m.height-lipgloss.Height(m.bottom())))
 	m.ov.SetWidth(m.width)
-	m.ov.SetHeight(max(1, m.height-2))
+	m.ov.SetHeight(max(1, m.height-1))
 	if m.follow {
 		m.vp.GotoBottom()
 	}
@@ -254,8 +292,13 @@ func (m *model) layout() {
 
 // appendOutput adds text to the transcript, keeping the newest output in
 // view unless you've scrolled up.
-func (m *model) appendOutput(text string) {
-	for l := range strings.SplitSeq(strings.TrimSuffix(text, "\n"), "\n") {
+func (m *model) appendOutput(text string) { m.addEntry(entry{text: text}) }
+
+// addEntry adds an entry to the transcript, keeping the newest output in
+// view unless you've scrolled up.
+func (m *model) addEntry(e entry) {
+	m.entries = append(m.entries, e)
+	for _, l := range entryLines(e.text) {
 		m.lines = append(m.lines, l)
 		m.wrapped = append(m.wrapped, wrapLine(l, m.width)...)
 	}
@@ -264,6 +307,37 @@ func (m *model) appendOutput(text string) {
 		m.vp.GotoBottom()
 	} else {
 		m.unseen = true
+	}
+}
+
+// entryLines splits an entry's text into logical lines.
+func entryLines(text string) []string {
+	return strings.Split(strings.TrimSuffix(text, "\n"), "\n")
+}
+
+// redrawBlocks draws every block again at the current width and rebuilds
+// the logical lines; only between commands.
+func (m *model) redrawBlocks() {
+	m.redraw = false
+	m.lines = m.lines[:0]
+	for i, e := range m.entries {
+		if e.render != nil {
+			m.entries[i].text = e.render()
+		}
+		m.lines = append(m.lines, entryLines(m.entries[i].text)...)
+	}
+}
+
+// rewrap wraps the logical lines to the width again, keeping the top line
+// in view where it was unless following the newest output.
+func (m *model) rewrap() {
+	m.wrapped = m.wrapped[:0]
+	for _, l := range m.lines {
+		m.wrapped = append(m.wrapped, wrapLine(l, m.width)...)
+	}
+	m.vp.SetContentLines(m.wrapped)
+	if m.follow {
+		m.vp.GotoBottom()
 	}
 }
 
@@ -350,10 +424,18 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		m.appendOutput(string(msg))
 		return nil
 
+	case blockMsg:
+		m.addEntry(entry(msg))
+		return nil
+
 	case doneMsg:
 		m.busy, m.cancel = false, nil
 		if msg.quit {
 			return tea.Quit
+		}
+		if m.redraw {
+			m.redrawBlocks()
+			m.rewrap()
 		}
 		m.refresh()
 		m.setPrompt()
@@ -543,12 +625,11 @@ func (m *model) editor() tea.Cmd {
 	})
 }
 
-// refresh reloads the actions, the header and the card; only between
+// refresh reloads the actions and the card; only between
 // commands.
 func (m *model) refresh() {
 	m.actions = m.s.Actions()
 	m.menuSel = min(m.menuSel, max(len(m.actions)-1, 0))
-	m.status = m.s.Status()
 	m.card = m.renderCard()
 }
 
@@ -634,32 +715,6 @@ func (m *model) complete(c command) {
 	m.slashSel = 0
 }
 
-// header is the line pinned at the top: what's active, its Concept and
-// Mastery and the last /check, or when idle what's due.
-func (m *model) header() string {
-	st := m.status
-	title := "conq"
-	if st.Title != "" {
-		title = st.Title
-	}
-	right := ""
-	if st.Check != "" {
-		right = st.Check + " "
-	}
-	room := max(m.width-ansi.StringWidth(right), 0)
-	left := ansi.Truncate(" "+title, room, "…")
-	detail := ""
-	if st.Detail != "" {
-		detail = ansi.Truncate("  "+st.Detail, max(room-ansi.StringWidth(left), 0), "…")
-	}
-	pad := max(m.width-ansi.StringWidth(left)-ansi.StringWidth(detail)-ansi.StringWidth(right), 0)
-	checkStyle := headerFailStyle
-	if st.Passed {
-		checkStyle = headerPassStyle
-	}
-	return headerTitleStyle.Render(left) + headerStyle.Render(detail+strings.Repeat(" ", pad)) + checkStyle.Render(right)
-}
-
 // keyHints is the line pinned at the bottom.
 func (m *model) keyHints() string {
 	hint := "pgup/pgdn scroll · ctrl+home/end top/bottom · ctrl+e exercise"
@@ -742,9 +797,9 @@ func (m *model) View() tea.View {
 	var content string
 	if m.overlay {
 		hint := hintStyle.Render(ansi.Truncate(" esc back · pgup/pgdn ↑/↓ scroll · home/end top/bottom", max(m.width-1, 10), "…"))
-		content = m.header() + "\n" + m.ov.View() + "\n" + hint
+		content = m.ov.View() + "\n" + hint
 	} else {
-		content = m.header() + "\n" + m.vp.View() + "\n" + m.bottom()
+		content = m.vp.View() + "\n" + m.bottom()
 	}
 	v := tea.NewView(content)
 	v.AltScreen = true

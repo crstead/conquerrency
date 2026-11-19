@@ -162,9 +162,10 @@ func (s *Session) describeKata(note string, out io.Writer) {
 	if len(r.k.Concepts) > 0 {
 		lines = append(lines, "Drills: "+s.conceptTitles(r.k.Concepts))
 	}
-	fmt.Fprintln(out, s.text.card(r.k.Title, lines, kataBadge))
-	fmt.Fprintln(out)
-	fmt.Fprintln(out, s.text.md("## What to write\n"+strings.TrimSpace(r.k.Spec)+"\n\n## How to finish\n"+s.kataHowToFinish(), 0))
+	title, body := r.k.Title, "## What to write\n"+strings.TrimSpace(r.k.Spec)+"\n\n## How to finish\n"+s.kataHowToFinish()
+	block(out, func() string {
+		return s.text.card(title, lines, kataBadge) + "\n\n" + s.text.md(body, 0) + "\n"
+	})
 }
 
 // repStanding describes where the Kata stands, for its card.
@@ -292,7 +293,7 @@ func (s *Session) repChat(ctx context.Context, text string, out io.Writer) {
 	}
 	r.st.Transcript = append(r.st.Transcript, attempts.Message{Role: "tutor", Text: reply, At: s.now()})
 	s.saveRep(out)
-	fmt.Fprintln(out, s.text.label("tutor: ", reply, true))
+	block(out, func() string { return s.text.label("tutor: ", reply, true) + "\n" })
 }
 
 // repTutorInput is the state of the Rep for the Tutor.
@@ -332,12 +333,14 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer) {
 
 	switch o {
 	case attempts.Pass:
-		fmt.Fprintf(out, "\n%s\n", s.text.verdict(repHeadline(rec, rs), rec.Clean))
+		headline := repHeadline(rec, rs)
+		block(out, func() string { return "\n" + s.text.verdict(headline, rec.Clean) + "\n" })
 		if !kataState(before, r.k.ID).Passed {
-			fmt.Fprintf(out, "\nYour first pass of this Kata: here's the Canonical version.\n\n%s\n", s.text.md(canonical(r.k), 0))
+			fmt.Fprintln(out, "\nYour first pass of this Kata: here's the Canonical version.")
+			s.mdBlock(out, canonical(r.k))
 		}
 	case attempts.GiveUp:
-		fmt.Fprintf(out, "\n%s\n", s.text.md(canonical(r.k), 0))
+		s.mdBlock(out, canonical(r.k))
 	}
 	if err := workspace.Remove(r.dir); err != nil {
 		fmt.Fprintln(out, "Couldn't delete the workspace:", err)
@@ -431,7 +434,8 @@ func (s *Session) reference(out io.Writer) {
 		s.saveRep(out)
 		fmt.Fprintln(out, s.text.muted("Looking at the Canonical version means this Rep won't be clean."))
 	}
-	fmt.Fprintf(out, "%s\n\n%s\n", k.Title, s.text.md(canonical(k), 0))
+	fmt.Fprintln(out, k.Title)
+	s.mdBlock(out, canonical(k))
 }
 
 // katasReady is the number of Reps a Warm-up would have now.

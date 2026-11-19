@@ -74,10 +74,6 @@ func TestTranscriptGetsOutput(t *testing.T) {
 	if !strings.Contains(u.screen(), "enqueue-all> ") {
 		t.Error("the prompt didn't follow the new exercise")
 	}
-	// The header names the exercise and its Concept.
-	if h := ansi.Strip(u.m.header()); !strings.Contains(h, "Enqueue every job up front") || !strings.Contains(h, "Mastery") {
-		t.Errorf("header = %q", h)
-	}
 	if v := u.m.View(); !v.AltScreen || v.MouseMode != tea.MouseModeCellMotion {
 		t.Error("not in the alternate screen with the mouse captured")
 	}
@@ -189,6 +185,49 @@ func TestResizeRewrapsTheTranscript(t *testing.T) {
 	}
 	if h := strings.Count(u.screen(), "\n") + 1; h != 20 {
 		t.Errorf("screen is %d lines high, want 20", h)
+	}
+}
+
+// Cards and other blocks are drawn again at a new width, not just
+// re-wrapped: narrowed, no border or rule is wider than the screen, and
+// widened back, the transcript is as it was.
+func TestResizeRedrawsBlocks(t *testing.T) {
+	e := newEnv(t)
+	e.s.SetStyled(true)
+	u := newTUI(t, e)
+	u.send("/next")
+	before := strings.Join(u.m.lines, "\n")
+	u.update(tea.WindowSizeMsg{Width: 50, Height: 20})
+	for _, l := range u.m.lines {
+		if w := ansi.StringWidth(l); w > 50 && strings.ContainsAny(l, "─╭╮╰╯│") {
+			t.Fatalf("after narrowing, a line is %d wide: %q", w, ansi.Strip(l))
+		}
+	}
+	u.update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	if after := strings.Join(u.m.lines, "\n"); after != before {
+		t.Errorf("widening back didn't restore the transcript:\n%s\n---\n%s", ansi.Strip(before), ansi.Strip(after))
+	}
+}
+
+// A resize while a command runs redraws the blocks once it's done.
+func TestResizeWhileBusyRedrawsAfter(t *testing.T) {
+	e := newEnv(t)
+	e.s.SetStyled(true)
+	u := newTUI(t, e)
+	u.send("/next")
+	u.m.busy = true
+	u.update(tea.WindowSizeMsg{Width: 50, Height: 20})
+	if !u.m.redraw {
+		t.Fatal("no redraw pending after a resize during a command")
+	}
+	u.update(doneMsg{})
+	if u.m.redraw {
+		t.Error("redraw still pending after the command")
+	}
+	for _, l := range u.m.lines {
+		if w := ansi.StringWidth(l); w > 50 && strings.ContainsAny(l, "─╭╮╰╯│") {
+			t.Fatalf("a line is %d wide after the command: %q", w, ansi.Strip(l))
+		}
 	}
 }
 

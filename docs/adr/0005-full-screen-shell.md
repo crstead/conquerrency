@@ -2,7 +2,7 @@
 
 Supersedes the "line-based, inline" part of [ADR 0004](0004-session-shell-beside-own-editor.md); `conq` still runs in a terminal pane beside your own editor, and exercises are still ordinary Go files in a workspace.
 
-`conq` runs in the terminal's alternate screen, as Neovim and `less` do: the terminal's earlier content disappears while it runs and comes back on exit. The app owns the screen: a slim header pinned at the top (exercise title, Concept, Mastery meter, last `/check` result), one scrolling transcript, and the input, slash menu and key hints pinned at the bottom. Printing inline meant the exercise card was printed again on every `/show`, and the session's output mixed with the shell's.
+`conq` runs in the terminal's alternate screen, as Neovim and `less` do: the terminal's earlier content disappears while it runs and comes back on exit. The app owns the screen: one scrolling transcript, and the input, slash menu and key hints pinned at the bottom. Printing inline meant the exercise card was printed again on every `/show`, and the session's output mixed with the shell's.
 
 - `/show` (or Ctrl+E) opens the card as a full-screen overlay; Esc returns to the transcript where you left it. The card appears once in the transcript when the exercise starts, and is never printed twice.
 - The mouse is captured so the wheel scrolls the transcript; selecting text needs Shift held. `mouse = false` in the config turns capture off.
@@ -12,6 +12,7 @@ Supersedes the "line-based, inline" part of [ADR 0004](0004-session-shell-beside
 
 ## Considered Options
 
+- **A header line** pinned at the top (exercise, Concept, Mastery, last `/check`): built, then removed, as it repeated the card.
 - **Split panes** (exercise beside or above the chat): the exercise always in view, but a pane beside an editor is too narrow to split again.
 - **Stay inline** with a compact `/show`: fixes the repetition only.
 - **Keep inline behind `--inline`**: two renderers to maintain for no user.
