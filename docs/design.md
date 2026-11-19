@@ -19,7 +19,7 @@ A personal, local tool for someone who already uses goroutines, channels, `sync`
 
 ### Exercise format
 
-One directory per exercise under `exercises/testdata/` (a directory the go tool ignores, since starters are deliberately broken), embedded in the binary with `go:embed`. The Topic comes from `curriculum.toml`, which lists Topics and Concepts in curriculum order.
+One directory per exercise under `exercises/testdata/exercises/` (`testdata/` is a directory the go tool ignores, since starters are deliberately broken), embedded in the binary with `go:embed`. The Topic comes from `curriculum.toml`, which lists Topics and Concepts in curriculum order.
 
 - `exercise.toml`: id, title, kind, Concept, Difficulty, the problems the starter or subject code really has (`claims`: race, leak, deadlock), and optional `[check]` overrides (cpu, count, timeout)
 - `prompt.md`: the statement shown to the learner, in fixed sections so it's clear what's asked. Construction: a setting paragraph with no heading (what the code is for), then `## Your task` (one or two sentences, phrased like a ticket; at Difficulty 1 and 2 it reports the symptom, at Difficulty 3 it says only that there's a bug; it never names the cause or hints at the fix), then `## Requirements` (the bullets the code must honour). Analysis: an optional `## The program` (context), then `## Questions` (a numbered list). The app shows it as a lesson card with a title box and a generated `How to finish` checklist (which files to edit, the checks, that a pass needs your reasoning in the chat, `/verdict`), so prompts don't repeat that boilerplate; the loader enforces this.

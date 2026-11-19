@@ -44,7 +44,7 @@ const analysisPrompt = `## Questions
 func validConstruction() fstest.MapFS {
 	return fstest.MapFS{
 		"curriculum.toml": {Data: []byte(curriculum)},
-		"ex-one/exercise.toml": {Data: []byte(`id = "ex-one"
+		"exercises/ex-one/exercise.toml": {Data: []byte(`id = "ex-one"
 title = "One"
 kind = "construction"
 concept = "blocking"
@@ -54,12 +54,12 @@ claims = ["deadlock"]
 count = 10
 timeout = "3s"
 `)},
-		"ex-one/prompt.md":            {Data: []byte(constructionPrompt)},
-		"ex-one/explanation.md":       {Data: []byte(explanation)},
-		"ex-one/starter/x.go":         {Data: []byte("package x")},
-		"ex-one/starter/x_test.go":    {Data: []byte("package x")},
-		"ex-one/tests/hidden_test.go": {Data: []byte("package x")},
-		"ex-one/solution/x.go":        {Data: []byte("package x // solved")},
+		"exercises/ex-one/prompt.md":            {Data: []byte(constructionPrompt)},
+		"exercises/ex-one/explanation.md":       {Data: []byte(explanation)},
+		"exercises/ex-one/starter/x.go":         {Data: []byte("package x")},
+		"exercises/ex-one/starter/x_test.go":    {Data: []byte("package x")},
+		"exercises/ex-one/tests/hidden_test.go": {Data: []byte("package x")},
+		"exercises/ex-one/solution/x.go":        {Data: []byte("package x // solved")},
 	}
 }
 
@@ -88,15 +88,15 @@ func TestLoadValid(t *testing.T) {
 
 func TestLoadReportsAllProblems(t *testing.T) {
 	fsys := validConstruction()
-	fsys["ex-one/exercise.toml"] = &fstest.MapFile{Data: []byte(`id = "wrong"
+	fsys["exercises/ex-one/exercise.toml"] = &fstest.MapFile{Data: []byte(`id = "wrong"
 title = "One"
 kind = "construction"
 concept = "nope"
 difficulty = 4
 claims = ["slow"]
 `)}
-	fsys["ex-one/explanation.md"] = &fstest.MapFile{Data: []byte("## Rubric\n1. only one\n")}
-	delete(fsys, "ex-one/tests/hidden_test.go")
+	fsys["exercises/ex-one/explanation.md"] = &fstest.MapFile{Data: []byte("## Rubric\n1. only one\n")}
+	delete(fsys, "exercises/ex-one/tests/hidden_test.go")
 	_, err := Load(fsys)
 	if err == nil {
 		t.Fatal("want error")
@@ -111,16 +111,16 @@ claims = ["slow"]
 func TestAnalysisNeedsAnswerAndProbeForClaims(t *testing.T) {
 	fsys := fstest.MapFS{
 		"curriculum.toml": {Data: []byte(curriculum)},
-		"an-one/exercise.toml": {Data: []byte(`id = "an-one"
+		"exercises/an-one/exercise.toml": {Data: []byte(`id = "an-one"
 title = "A"
 kind = "analysis"
 concept = "blocking"
 difficulty = 1
 claims = ["deadlock"]
 `)},
-		"an-one/prompt.md":       {Data: []byte(analysisPrompt)},
-		"an-one/explanation.md":  {Data: []byte("## Rubric\n1. a\n2. b\n")},
-		"an-one/subject/main.go": {Data: []byte("package main")},
+		"exercises/an-one/prompt.md":       {Data: []byte(analysisPrompt)},
+		"exercises/an-one/explanation.md":  {Data: []byte("## Rubric\n1. a\n2. b\n")},
+		"exercises/an-one/subject/main.go": {Data: []byte("package main")},
 	}
 	_, err := Load(fsys)
 	if err == nil || !strings.Contains(err.Error(), "## Answer") || !strings.Contains(err.Error(), "probe/") {
@@ -131,16 +131,16 @@ claims = ["deadlock"]
 func TestAnalysisWithoutClaimsMayHaveAProbe(t *testing.T) {
 	fsys := fstest.MapFS{
 		"curriculum.toml": {Data: []byte(curriculum)},
-		"an-one/exercise.toml": {Data: []byte(`id = "an-one"
+		"exercises/an-one/exercise.toml": {Data: []byte(`id = "an-one"
 title = "A"
 kind = "analysis"
 concept = "blocking"
 difficulty = 1
 `)},
-		"an-one/prompt.md":           {Data: []byte(analysisPrompt)},
-		"an-one/explanation.md":      {Data: []byte(explanation)},
-		"an-one/subject/main.go":     {Data: []byte("package main")},
-		"an-one/probe/probe_test.go": {Data: []byte("package main")},
+		"exercises/an-one/prompt.md":           {Data: []byte(analysisPrompt)},
+		"exercises/an-one/explanation.md":      {Data: []byte(explanation)},
+		"exercises/an-one/subject/main.go":     {Data: []byte("package main")},
+		"exercises/an-one/probe/probe_test.go": {Data: []byte("package main")},
 	}
 	c, err := Load(fsys)
 	if err != nil {
@@ -179,5 +179,15 @@ func TestPromptSections(t *testing.T) {
 				t.Errorf("errors = %q, want %q", got, tt.wantErr)
 			}
 		})
+	}
+}
+
+// Content outside exercises/ and katas/ is an error, not silently ignored.
+func TestLoadRejectsStrayTopLevel(t *testing.T) {
+	fsys := validConstruction()
+	fsys["ex-old/exercise.toml"] = &fstest.MapFile{Data: []byte("id = \"ex-old\"\n")}
+	_, err := Load(fsys)
+	if err == nil || !strings.Contains(err.Error(), "ex-old: unexpected at the top level") {
+		t.Errorf("err = %v", err)
 	}
 }

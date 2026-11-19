@@ -1,9 +1,8 @@
 // Package exercise loads and validates the embedded exercises and the
 // curriculum.
 //
-// Katas live under katas/; see kata.go.
-//
-// Layout of one exercise directory:
+// Exercises live under exercises/<id>/, Katas under katas/ (see kata.go),
+// both next to curriculum.toml. Layout of one exercise directory:
 //
 //	exercise.toml    metadata (see Meta)
 //	prompt.md        the statement shown to the learner (see checkPrompt):
@@ -26,6 +25,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"regexp"
 	"slices"
 	"sort"
@@ -168,6 +168,10 @@ func (c *Catalog) ForConcept(id string) []*Exercise {
 
 var idPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
+// exercisesDir holds one directory per exercise, next to curriculum.toml
+// and katasDir.
+const exercisesDir = "exercises"
+
 // Load reads curriculum.toml and every exercise directory from fsys. It
 // returns all validation problems found, joined, rather than stopping at
 // the first.
@@ -217,15 +221,25 @@ func Load(fsys fs.FS) (*Catalog, error) {
 		}
 	}
 
-	entries, err := fs.ReadDir(fsys, ".")
+	top, err := fs.ReadDir(fsys, ".")
 	if err != nil {
 		return nil, err
 	}
+	for _, d := range top {
+		if n := d.Name(); n != "curriculum.toml" && n != exercisesDir && n != katasDir {
+			fail("%s: unexpected at the top level; exercises go in %s/, Katas in %s/", n, exercisesDir, katasDir)
+		}
+	}
+
+	entries, err := fs.ReadDir(fsys, exercisesDir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
 	for _, d := range entries {
-		if !d.IsDir() || d.Name() == katasDir {
+		if !d.IsDir() {
 			continue
 		}
-		sub, err := fs.Sub(fsys, d.Name())
+		sub, err := fs.Sub(fsys, path.Join(exercisesDir, d.Name()))
 		if err != nil {
 			return nil, err
 		}

@@ -112,4 +112,4 @@ make selftest   # verify every exercise and Kata: buggy code really fails, answe
 conq selftest -tutor [-backend codex|claude]   # check Tutor Verdicts against scripted chats
 ```
 
-Exercises live in `exercises/testdata/<id>/`, Katas in `exercises/testdata/katas/<id>/` (ordered in `katas.toml`). See [docs/design.md](docs/design.md) for the formats, [docs/plan.md](docs/plan.md) for the build order, [GLOSSARY.md](GLOSSARY.md) for terms and [docs/adr/](docs/adr/) for decisions.
+Exercises live in `exercises/testdata/exercises/<id>/`, Katas in `exercises/testdata/katas/<id>/` (ordered in `katas.toml`). See [docs/design.md](docs/design.md) for the formats, [docs/plan.md](docs/plan.md) for the build order, [GLOSSARY.md](GLOSSARY.md) for terms and [docs/adr/](docs/adr/) for decisions.

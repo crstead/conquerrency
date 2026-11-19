@@ -15,7 +15,7 @@ import (
 // (a Concept the first Katas are tagged with) and the Katas.
 func kataEnv(t *testing.T) *env {
 	e := newEnv(t)
-	e.cat = catalogOf(t, "enqueue-all/", "request-reply/", "ping-all-hosts/", "katas/")
+	e.cat = catalogOf(t, "exercises/enqueue-all/", "exercises/request-reply/", "exercises/ping-all-hosts/", "katas/")
 	os.Remove(e.stamp) // newEnv's session doesn't count
 	e.s = e.open()
 	return e

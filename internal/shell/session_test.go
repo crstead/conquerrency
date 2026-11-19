@@ -24,11 +24,11 @@ var now = time.Date(2026, 11, 17, 9, 0, 0, 0, time.Local)
 // seedCatalog loads just the two seed exercises from the real content, so
 // tests don't depend on how much content exists.
 func seedCatalog(t *testing.T) *exercise.Catalog {
-	return catalogOf(t, "enqueue-all/", "request-reply/")
+	return catalogOf(t, "exercises/enqueue-all/", "exercises/request-reply/")
 }
 
 // catalogOf loads the curriculum and the content under the given
-// prefixes, e.g. "enqueue-all/" or "katas/".
+// prefixes, e.g. "exercises/enqueue-all/" or "katas/".
 func catalogOf(t *testing.T, prefixes ...string) *exercise.Catalog {
 	t.Helper()
 	m := fstest.MapFS{}

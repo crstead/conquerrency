@@ -12,8 +12,8 @@ import (
 //go:embed all:testdata
 var raw embed.FS
 
-// FS is rooted at the content directory: curriculum.toml plus one
-// directory per exercise.
+// FS is rooted at the content directory: curriculum.toml, exercises/<id>/
+// and katas/.
 var FS = func() fs.FS {
 	sub, err := fs.Sub(raw, "testdata")
 	if err != nil {

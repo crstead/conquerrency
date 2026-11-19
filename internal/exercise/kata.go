@@ -12,7 +12,7 @@ import (
 	"github.com/crstead/conquerrency/internal/check"
 )
 
-// katasDir holds the Katas, next to the exercise directories:
+// katasDir holds the Katas, next to exercisesDir:
 //
 //	katas/katas.toml       the Kata ids, in the order they're introduced
 //	katas/<id>/kata.toml   metadata (see KataMeta)

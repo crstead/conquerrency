@@ -208,7 +208,6 @@ var (
 	menuSelStyle = lipgloss.NewStyle().Background(lipgloss.Color("111")).Foreground(lipgloss.Color("234")).Bold(true)
 	hintStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("244"))
 	unseenStyle  = lipgloss.NewStyle().Background(lipgloss.Color("3")).Foreground(lipgloss.Color("234"))
-
 )
 
 func newModel(ctx context.Context, s *Session, mouse bool) *model {
