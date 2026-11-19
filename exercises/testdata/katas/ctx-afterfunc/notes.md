@@ -1,0 +1,5 @@
+- `context.AfterFunc` runs `f` in its own goroutine once `ctx` ends, and returns `stop`. `stop()` returns `true` if it prevented `f` from running, and `false` if `f` has already been started (or `stop` was called before): that boolean is the only way to know which side won.
+- Always call `stop` when the call finishes. Forgetting it leaves `f` armed: when `ctx` ends later, it sets a deadline on a `conn` that someone else is now reading from.
+- `stop()` returning `false` doesn't mean `f` has *finished*, only that it started; hence the `interrupted` channel. Clearing the deadline before `f` has set it leaves the deadline in place.
+- When `f` has run, return `ctx.Err()` rather than the read's own timeout error: the caller asked about `ctx`, and an `os.ErrDeadlineExceeded` would look like a network timeout.
+- This is the shape for any blocking call with its own "interrupt" knob (deadlines, `Close`, `sync.Cond.Broadcast`): no extra goroutine of yours waits on `ctx.Done()`.

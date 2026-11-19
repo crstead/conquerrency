@@ -1,0 +1,4 @@
+- `close(done)` is the signal: closing never blocks, so the waiting goroutine exits as soon as `wg` finishes, whether or not anyone is still listening. Sending on an unbuffered `done` instead leaks that goroutine for ever on every timeout (a buffer of 1 would also work; closing says "it's over" more plainly).
+- The goroutine can't be cancelled, only outlived: if `wg` never finishes, it stays blocked in `Wait`. That's the price of a timeout on something that doesn't take one; the timeout only stops *you* waiting.
+- A timeout doesn't stop the work either. Callers who need that should pass a `context` to the workers, not just time out the wait.
+- Polling (sleep, check, repeat) is the usual wrong shape: a `WaitGroup` has no way to read its counter, and polling returns late anyway.

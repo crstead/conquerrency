@@ -1,0 +1,5 @@
+- One timer, made stopped (`NewTimer` then `Stop`), and `Reset` on every event: the reset is what pushes the call back while the burst lasts. Since Go 1.23, a stopped or reset timer never delivers a stale tick, so no draining is needed.
+- Keep only the latest event and a `pending` flag; the timer firing means "the burst is over", so call `f(last)` and clear `pending` without rearming the timer.
+- Flush on close: an event that arrived just before `in` closed would otherwise be lost. Checking `ok` matters here, as a closed `in` is always ready.
+- `time.AfterFunc` looks shorter but runs `f` on another goroutine, so calls can overlap each other and outlive `Debounce`; and `time.After` in the `select` makes a new timer for every event.
+- Debounce waits for quiet and calls once per burst; a throttle calls at most once per period even while events keep coming. Pick by whether a never-ending burst should ever produce a call.

@@ -1,0 +1,5 @@
+- The buffer of 1 is the whole point: the goroutine's single send always succeeds, so it exits even if nobody ever receives. With an unbuffered channel, every caller that gives up (a timeout, an early return on another error) leaks one goroutine blocked on that send for ever.
+- One value, one send, one receive: the buffer never needs to be bigger, and the channel doesn't need closing, because nobody ranges over it.
+- Make the channel before the `go` statement and return it after: `Start` must not wait for `f`, or the caller gets no concurrency.
+- Send the value and the error together in one struct; two channels, or a shared variable, invite a receive of one without the other.
+- Receive from a future once: a second receive blocks for ever (unless it's closed, when it gets a zero Result).

@@ -1,0 +1,5 @@
+- One timer for the whole loop: `time.After(idle)` inside the `select` does the same job but makes a new timer on every value, which adds up in a busy loop.
+- Since Go 1.23 (the `go` line in `go.mod`), `Reset` and `Stop` guarantee no stale value is left in `t.C`, so a bare `t.Reset(idle)` is correct. The old `if !t.Stop() { <-t.C }` dance is only for code built with an older `go` line, and on 1.23+ it can block for ever, because `t.C` no longer holds a buffered value.
+- Reset only after a receive, never on the timer's own firing: that's the moment to return.
+- `defer t.Stop()` releases the timer however the loop ends; unreferenced timers are collected anyway since 1.23, but stopping says you're done with it.
+- Check `ok` on the receive: a closed `in` is always ready, so ignoring it spins, appending zero values until the timer fires.
