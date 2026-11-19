@@ -1,0 +1,5 @@
+- `for { select { case <-ctx.Done(): return ctx.Err(); case v, ok := <-in: ... } }` is the standard shape of every cancellable loop: whatever it blocks on goes in the same `select` as `ctx.Done()`.
+- `for v := range in` can't be cancelled: while it waits on `in`, nothing else is looked at, so a cancelled caller hangs until the producer sends or closes.
+- Return `ctx.Err()` (`context.Canceled` or `context.DeadlineExceeded`), not `nil`, so the caller can tell "finished" from "stopped".
+- When both cases are ready, `select` picks one at random, so a few more values may be handled after cancellation. If that matters, check `ctx.Err()` before calling `handle`.
+- Forgetting `ok` turns a closed `in` into an endless stream of zero values.

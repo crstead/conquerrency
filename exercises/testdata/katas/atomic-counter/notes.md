@@ -1,0 +1,5 @@
+- `count++` on a shared int is a read, an add and a write; two goroutines can read the same old value and one increment is lost. `atomic.Int64.Add` does all three as one indivisible step.
+- The typed `atomic.Int64` (Go 1.19) beats `atomic.AddInt64(&n, 1)`: every access has to go through its methods, so a stray plain read or write can't sneak in, and it's always 64-bit aligned, even on 32-bit platforms.
+- `Load` for reads, too: a plain read of a value others update atomically is still a data race.
+- Atomics are right for a single independent value. Once two values must change together (a count and a total, say), use a mutex: two atomic updates in a row are not atomic together.
+- Like a mutex, an `atomic.Int64` must not be copied once in use, so methods take a pointer receiver.

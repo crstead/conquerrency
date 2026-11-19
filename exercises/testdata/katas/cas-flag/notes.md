@@ -1,0 +1,5 @@
+- `CompareAndSwap(false, true)` both checks and claims: exactly one of any number of simultaneous callers sees it succeed. A `Load` followed by a `Store` leaves a gap in which two callers can both see `false` and both run.
+- `defer g.running.Store(false)` right after a successful swap, so the flag is cleared on every way out of `f`, panics included; otherwise one panic disables the Guard for good.
+- Only the winner clears the flag; a caller that lost the swap must return without touching it.
+- This refuses rather than queues. If the others should wait their turn, that's a mutex; if they should share one result, that's single-flight.
+- `mu.TryLock()` would do the same job, but the Go docs warn that correct uses of it are rare; the atomic flag says what's meant.

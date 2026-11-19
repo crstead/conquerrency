@@ -1,0 +1,5 @@
+- The mutex lives next to the map it guards, in the same struct, and the type is used through a pointer, so the mutex is never copied (`go vet` flags copies).
+- `Lock`, then `defer Unlock` on the next line: the lock is released on every return path, panics included.
+- Reads need the lock too: a read concurrent with a write is a data race, and the runtime may abort with "concurrent map read and map write".
+- Never return or hand out the inner map: callers would then use it without the lock.
+- `New` must `make` the map; writing to a nil map panics.

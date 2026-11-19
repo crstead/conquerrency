@@ -1,0 +1,5 @@
+- Two phases: a fast path under `RLock` that returns on a hit, then a slow path under `Lock` that looks again before loading. The second look is the point: several goroutines can miss at once, and all but the first find the value already there.
+- You can't upgrade a read lock to a write lock: calling `Lock` while still holding `RLock` deadlocks. Release the read lock first (an explicit `RUnlock`, not a `defer` that runs at the end).
+- `RWMutex` only pays off when reads dominate and the critical section is short; for balanced read/write traffic a plain `Mutex` is as fast or faster.
+- Loading under the write lock blocks every other key while it runs; that's the price of simplicity here. Per-key loading without a global stall is what single-flight is for.
+- Writing to the map under `RLock` is a data race: read locks are shared, so they don't exclude each other.
