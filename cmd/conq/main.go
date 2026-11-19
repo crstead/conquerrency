@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/crstead/conquerrency/exercises"
+	"github.com/crstead/conquerrency/content"
 	"github.com/crstead/conquerrency/internal/attempts"
 	"github.com/crstead/conquerrency/internal/config"
 	"github.com/crstead/conquerrency/internal/exercise"
@@ -62,7 +62,7 @@ func main() {
 }
 
 func runShell(ctx context.Context) error {
-	cat, err := exercise.Load(exercises.FS)
+	cat, err := exercise.Load(content.FS)
 	if err != nil {
 		return fmt.Errorf("loading exercises:\n%w", err)
 	}
@@ -198,7 +198,7 @@ func runSelftest(ctx context.Context, args []string) error {
 	verbose := fs.Bool("v", false, "with -tutor: print every transcript and Verdict")
 	fs.Parse(args)
 
-	cat, err := exercise.Load(exercises.FS)
+	cat, err := exercise.Load(content.FS)
 	if err != nil {
 		return fmt.Errorf("loading exercises:\n%w", err)
 	}

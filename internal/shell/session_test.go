@@ -12,7 +12,7 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/crstead/conquerrency/exercises"
+	"github.com/crstead/conquerrency/content"
 	"github.com/crstead/conquerrency/internal/attempts"
 	"github.com/crstead/conquerrency/internal/exercise"
 	"github.com/crstead/conquerrency/internal/tutor"
@@ -32,12 +32,12 @@ func seedCatalog(t *testing.T) *exercise.Catalog {
 func catalogOf(t *testing.T, prefixes ...string) *exercise.Catalog {
 	t.Helper()
 	m := fstest.MapFS{}
-	err := fs.WalkDir(exercises.FS, ".", func(p string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(content.FS, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
 		if p == "curriculum.toml" || slices.ContainsFunc(prefixes, func(pre string) bool { return strings.HasPrefix(p, pre) }) {
-			data, err := fs.ReadFile(exercises.FS, p)
+			data, err := fs.ReadFile(content.FS, p)
 			m[p] = &fstest.MapFile{Data: data}
 			return err
 		}

@@ -3,12 +3,12 @@ package schedule
 import (
 	"testing"
 
-	"github.com/crstead/conquerrency/exercises"
+	"github.com/crstead/conquerrency/content"
 	"github.com/crstead/conquerrency/internal/exercise"
 )
 
 func TestFirstPickFromRealCatalog(t *testing.T) {
-	cat, err := exercise.Load(exercises.FS)
+	cat, err := exercise.Load(content.FS)
 	if err != nil {
 		t.Fatal(err)
 	}

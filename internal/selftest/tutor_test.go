@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/crstead/conquerrency/exercises"
+	"github.com/crstead/conquerrency/content"
 	"github.com/crstead/conquerrency/internal/attempts"
 	"github.com/crstead/conquerrency/internal/exercise"
 	"github.com/crstead/conquerrency/internal/tutor"
@@ -38,7 +38,7 @@ func passVerdict(points int) string {
 }
 
 func catalog(t *testing.T) *exercise.Catalog {
-	cat, err := exercise.Load(exercises.FS)
+	cat, err := exercise.Load(content.FS)
 	if err != nil {
 		t.Fatal(err)
 	}

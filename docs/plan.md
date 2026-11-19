@@ -16,7 +16,7 @@ internal/schedule/   Mastery, due Reviews, exercise rotation, curriculum order
 internal/tutor/      prompts, context assembly, Verdict schema and gates; backend/: codex + claude adapters
 internal/shell/      session shell, /commands, splash screen
 internal/selftest/   content and Tutor self-tests
-exercises/           embed.go (package exercises); content in testdata/ (curriculum.toml, exercises/<id>/, katas/)
+content/             embed.go (package content); in testdata/ (curriculum.toml, exercises/<id>/, katas/)
 ```
 
 ## Phases
