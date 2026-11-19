@@ -1,0 +1,5 @@
+- `n++` is a read, an add and a write; two goroutines doing it at once can both read the same value and lose an increment. The mutex makes the three steps one.
+- Lock for reads too: without it, `Value` races with `Inc` (the race detector says so), and nothing guarantees it sees recent writes.
+- Put the mutex next to the data it guards, and use pointer receivers: a value receiver copies the struct, so each call locks its own copy of the mutex and increments its own copy of the count (`go vet` warns about copying locks).
+- `Lock` then `defer Unlock` keeps the critical section obvious and survives early returns and panics; the zero `sync.Mutex` is unlocked and ready.
+- For a bare counter `atomic.Int64` is lighter; the mutex form is what scales to guarding several fields or a map together.

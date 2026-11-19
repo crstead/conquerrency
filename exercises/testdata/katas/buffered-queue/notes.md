@@ -1,0 +1,4 @@
+- The buffer decouples the two sides by up to `capacity` items: a send only blocks when the buffer is full, a receive only when it's empty. That's backpressure: a fast producer gets held back to the consumer's pace instead of piling up work without limit.
+- The producer owns the channel, so it closes it (`defer close(queue)`) after its last send; the consumer's `range` then ends after draining what's left. Closing doesn't discard buffered items.
+- Buffer size is a bound, not a fix for correctness: if the code would deadlock with `capacity` 0, it can still deadlock with a bigger buffer, just later.
+- Usual slips: `make(chan T, n)` (sized to the whole job, so no backpressure at all), producing everything into a slice first (no overlap), or forgetting the `close` so the consumer's `range` waits for ever.

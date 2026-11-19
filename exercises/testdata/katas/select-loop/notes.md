@@ -1,0 +1,4 @@
+- `for { select { … } }` is the event loop of Go: one goroutine owns its state (`sum`, `got`) and the `select` is the only place it waits, so the state needs no lock.
+- `quit` is just another case: closing it makes that case ready for ever, so the loop leaves at its next wait. Use named results or explicit values in the `return`, not `break` (which only leaves the `select`, not the `for`).
+- If several cases are ready at once, `select` picks one at random; there's no priority. If quit must win over pending input, that takes extra code; usually it doesn't matter.
+- Receiving from one input and then the other in sequence blocks on whichever is quiet; adding `default` to "not block" turns the loop into a busy-wait that burns a CPU.

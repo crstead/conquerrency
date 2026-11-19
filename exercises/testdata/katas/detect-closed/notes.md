@@ -1,0 +1,4 @@
+- A receive from a closed channel never blocks: it returns the zero value at once, for ever. `ok` is the only way to tell "closed" from "someone sent a zero".
+- So `v := <-ch; if v == 0` (or `== ""`, `== nil`) as an end marker is the classic bug: it stops early on a real zero, and if the channel really is closed and the loop doesn't stop, it spins on zeros.
+- `ok` is false only once the channel is closed *and* drained; values sent before `close` are still delivered first.
+- Loop `n` times and return on `!ok`, rather than receiving first and checking the count afterwards, so you never take an (n+1)th value that belongs to someone else.

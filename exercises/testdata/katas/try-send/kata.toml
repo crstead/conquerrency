@@ -1,0 +1,3 @@
+id = "try-send"
+title = "Non-blocking send and receive with default"
+concepts = ["select-default-nil"]
