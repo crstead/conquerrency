@@ -1,0 +1,17 @@
+# A full-screen shell in the alternate screen
+
+Supersedes the "line-based, inline" part of [ADR 0004](0004-session-shell-beside-own-editor.md); `conq` still runs in a terminal pane beside your own editor, and exercises are still ordinary Go files in a workspace.
+
+`conq` runs in the terminal's alternate screen, as Neovim and `less` do: the terminal's earlier content disappears while it runs and comes back on exit. The app owns the screen: a slim header pinned at the top (exercise title, Concept, Mastery meter, last `/check` result), one scrolling transcript, and the input, slash menu and key hints pinned at the bottom. Printing inline meant the exercise card was printed again on every `/show`, and the session's output mixed with the shell's.
+
+- `/show` (or Ctrl+E) opens the card as a full-screen overlay; Esc returns to the transcript where you left it. The card appears once in the transcript when the exercise starts, and is never printed twice.
+- The mouse is captured so the wheel scrolls the transcript; selecting text needs Shift held. `mouse = false` in the config turns capture off.
+- Scrolling: PgUp/PgDn, the wheel, Home/End. No folding of long output and no transcript search for now.
+- The transcript isn't kept: on `/quit` a 2–3 line summary is printed to the normal terminal (what's in progress, what's due next), and resuming starts a fresh screen with the card. The Tutor's own session keeps the chat context.
+- When stdout isn't a terminal, output stays plain and line by line. There is no flag to keep the inline shell interactively.
+
+## Considered Options
+
+- **Split panes** (exercise beside or above the chat): the exercise always in view, but a pane beside an editor is too narrow to split again.
+- **Stay inline** with a compact `/show`: fixes the repetition only.
+- **Keep inline behind `--inline`**: two renderers to maintain for no user.
