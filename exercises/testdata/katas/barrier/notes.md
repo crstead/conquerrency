@@ -1,0 +1,5 @@
+- The last arrival does all the work: it resets the count, starts the next generation and `Broadcast`s; everyone else just waits for the generation to change.
+- Waiters loop on "is my generation still current?", not on the count: by the time a woken waiter checks, the count has been reset to 0, and possibly bumped again by a fast goroutine arriving for the next round, so `for count < n` strands it or lets it through at the wrong time.
+- `Broadcast`, never `Signal`: all `n-1` waiters must wake.
+- The channel form gives each round a fresh channel: the last arrival closes the current one and replaces it; waiters remember the channel they arrived on, under the mutex, and wait on that.
+- Go has no barrier in the standard library; for a one-shot "wait for all", a `WaitGroup` is simpler. Barriers suit phased algorithms where workers must all finish step k before any starts step k+1.

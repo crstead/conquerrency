@@ -1,0 +1,5 @@
+- Each stage has the same shape: make the output, start a goroutine that `defer close(out)`s it, return the output as receive-only. Closing propagates "no more values" down the pipeline, stage by stage.
+- Every send is a `select` with `case <-ctx.Done(): return`. A plain `out <- v` leaks the goroutine as soon as the consumer stops reading, and everything upstream of it with it.
+- `Square` can `range` over `in`: when `ctx` is done, `Source` returns and closes `in`, so the range ends. It's the sends that need guarding, because nothing upstream can unblock them.
+- The sink is where the pipeline's result and error come out, so it's the one that reports `ctx.Err()`.
+- Usual slips: forgetting a `close` (the next stage ranges for ever), closing the input instead of the output, or a buffered output that hides a missing `select` until the buffer fills.

@@ -1,0 +1,5 @@
+- The reply channel travels inside the request, so the answer can only reach the goroutine that asked: no request ids, no shared response channel to demultiplex.
+- `make(chan int, 1)`: one slot is exactly enough for the one answer, so the server's send always completes, even when the caller has given up and nobody will ever read it. The abandoned channel is simply garbage-collected.
+- With an unbuffered reply, one caller timing out wedges the server for good, and every later caller with it: the classic abandoned-send leak.
+- Both waits in `Call` are a `select` with `ctx.Done()`: the send, because the server may be busy, and the receive, because the work may be slow.
+- Serving one request at a time keeps the server's state single-owner; for parallelism, run several servers on the same `reqs`.

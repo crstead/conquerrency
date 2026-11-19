@@ -1,0 +1,5 @@
+- `Call` has three steps: under the lock, decide whether to run `f` (and claim the trial if it's due); run `f` with the lock released; under the lock again, record the result. Holding the lock across `f` would serialise every call and let one slow dependency block callers that should be refused at once.
+- Half-open is its own state, not "open with the time passed": setting it while deciding is what stops a crowd of callers all trialling at the same moment.
+- Remember whether this call is the trial; recording a stale closed-state result while a trial is in flight (or after the breaker opened) would corrupt the count.
+- Count consecutive failures: a success resets the count. Restart the cool-down from the failed trial's end, not from the original opening, or the breaker flaps.
+- `time.Now` keeps it simple and testable under `synctest`; in production you'd inject a clock or use a library such as sony/gobreaker, which adds rolling windows and state-change hooks.

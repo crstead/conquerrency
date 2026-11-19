@@ -1,0 +1,4 @@
+- Two places can block, so two `select`s: the outer one waits for a value or `done`, the inner one waits for the consumer or `done`. Forgetting the inner one leaks the goroutine whenever the consumer stops reading.
+- `range c` can't be used: it only notices `c` closing, never `done`.
+- `v, ok` on the receive: when `c` closes, return (and `defer close(out)` closes the output), rather than forwarding zero values.
+- It exists so consumers can write `for v := range OrDone(done, c)` instead of repeating the nested `select` at every call site; the same wrapper turns up inside tee, bridge and fan-in helpers.
