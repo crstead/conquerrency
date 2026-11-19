@@ -2,7 +2,7 @@
 
 Supersedes the "line-based, inline" part of [ADR 0004](0004-session-shell-beside-own-editor.md); `conq` still runs in a terminal pane beside your own editor, and exercises are still ordinary Go files in a workspace.
 
-`conq` runs in the terminal's alternate screen, as Neovim and `less` do: the terminal's earlier content disappears while it runs and comes back on exit. The app owns the screen: one scrolling transcript, and the input, slash menu and key hints pinned at the bottom. Printing inline meant the exercise card was printed again on every `/show`, and the session's output mixed with the shell's.
+`conq` runs in the terminal's alternate screen, as Neovim and `less` do: the terminal's earlier content disappears while it runs and comes back on exit. The app owns the screen: one scrolling transcript, and the input with the action bar or slash menu pinned at the bottom, under a thin rule. The few keys that matter in the moment sit at the right end of the action bar; the rest are in `/help`. Printing inline meant the exercise card was printed again on every `/show`, and the session's output mixed with the shell's.
 
 - `/show` (or Ctrl+E) opens the card as a full-screen overlay; Esc returns to the transcript where you left it. The card appears once in the transcript when the exercise starts, and is never printed twice.
 - The mouse is captured so the wheel scrolls the transcript; selecting text needs Shift held. `mouse = false` in the config turns capture off.

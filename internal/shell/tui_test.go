@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -21,6 +22,7 @@ type tui struct {
 func newTUI(t *testing.T, e *env) *tui {
 	u := &tui{t: t, m: newModel(context.Background(), e.s, true)}
 	u.m.send = func(msg tea.Msg) { u.pending = append(u.pending, msg) }
+	u.m.spinEvery = 0 // key drops the ticks, so don't wait for them
 	u.m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	return u
 }
@@ -35,7 +37,7 @@ func (u *tui) update(msg tea.Msg) tea.Cmd {
 func (u *tui) key(k tea.KeyPressMsg) tea.Cmd {
 	cmd := u.update(k)
 	if u.m.busy && cmd != nil {
-		done := cmd()
+		done := runDone(cmd)
 		for _, msg := range u.pending {
 			u.update(msg)
 		}
@@ -43,6 +45,27 @@ func (u *tui) key(k tea.KeyPressMsg) tea.Cmd {
 		return u.update(done)
 	}
 	return cmd
+}
+
+// runDone runs a command, or each of a batch, and returns what the
+// session line gave; spinner ticks are dropped.
+func runDone(cmd tea.Cmd) tea.Msg {
+	var done tea.Msg
+	switch msg := cmd().(type) {
+	case tea.BatchMsg:
+		for _, c := range msg {
+			if c == nil {
+				continue
+			}
+			if m := runDone(c); m != nil {
+				done = m
+			}
+		}
+	case tickMsg:
+	default:
+		done = msg
+	}
+	return done
 }
 
 // send types line and presses Enter.
@@ -251,5 +274,186 @@ func TestQuitSummary(t *testing.T) {
 	}
 	if n := strings.Count(s, "\n"); n < 1 || n > 3 {
 		t.Errorf("summary has %d lines:\n%s", n, s)
+	}
+}
+
+// screenLines is the screen, line by line.
+func (u *tui) screenLines() []string { return strings.Split(u.screen(), "\n") }
+
+// The bottom is a rule, the input, a spacer and the action bar with a
+// short hint at its right end: no separate line of key hints.
+func TestBottomBar(t *testing.T) {
+	u := newTUI(t, newEnv(t))
+	ls := u.screenLines()
+	if len(ls) != 24 {
+		t.Fatalf("screen is %d lines high, want 24", len(ls))
+	}
+	if s := u.screen(); strings.Contains(s, "ctrl+home/end") || strings.Contains(s, "shift+drag") {
+		t.Errorf("the key hints line is still there:\n%s", s)
+	}
+	bar := ls[23]
+	if !strings.Contains(bar, "Next exercise") || !strings.HasSuffix(strings.TrimRight(bar, " "), "tab menu · pgup/pgdn scroll") {
+		t.Errorf("action bar = %q", bar)
+	}
+	if strings.Contains(bar, "ctrl+e") {
+		t.Error("ctrl+e offered with nothing active")
+	}
+	if strings.TrimSpace(ls[22]) != "" || !strings.HasPrefix(ls[21], "conq> ") {
+		t.Errorf("the input isn't above a spacer and the bar:\n%s", strings.Join(ls[20:], "\n"))
+	}
+	if ls[20] != strings.Repeat("─", 80) {
+		t.Errorf("no rule above the input: %q", ls[20])
+	}
+
+	u.send("/next")
+	if bar := u.screenLines()[23]; !strings.Contains(bar, "ctrl+e card") {
+		t.Errorf("no ctrl+e hint with an exercise active: %q", bar)
+	}
+	u.key(tea.KeyPressMsg{Code: tea.KeyTab})
+	if bar := u.screenLines()[23]; !strings.Contains(bar, "←/→ choose · enter run · esc back") {
+		t.Errorf("no menu hint in the menu: %q", bar)
+	}
+
+	// Narrow, the action items give way before the hint.
+	u.key(keyEsc)
+	u.update(tea.WindowSizeMsg{Width: 60, Height: 20})
+	bar = u.screenLines()[19]
+	if !strings.Contains(bar, "pgup/pgdn scroll") || !strings.Contains(bar, "…") || ansi.StringWidth(bar) > 60 {
+		t.Errorf("narrow action bar = %q", bar)
+	}
+	// The selection stays in view.
+	u.key(tea.KeyPressMsg{Code: tea.KeyTab})
+	u.key(tea.KeyPressMsg{Code: tea.KeyLeft})
+	if bar := u.screenLines()[19]; !strings.Contains(bar, " Quit ") || ansi.StringWidth(bar) > 60 {
+		t.Errorf("narrow menu with the last action selected = %q", bar)
+	}
+}
+
+// Scrolled up with new output below, the hint sits on the rule.
+func TestNewOutputHintOnTheRule(t *testing.T) {
+	u := newTUI(t, newEnv(t))
+	for i := range 50 {
+		u.update(outputMsg(fmt.Sprintf("line %d\n", i)))
+	}
+	u.key(keyPgUp)
+	u.update(outputMsg("more\n"))
+	ls := u.screenLines()
+	if len(ls) != 24 {
+		t.Fatalf("screen is %d lines high", len(ls))
+	}
+	rule := ls[20]
+	if !strings.HasPrefix(rule, " ↓ new output · ctrl+end to jump ") || !strings.HasSuffix(rule, "──") || ansi.StringWidth(rule) != 80 {
+		t.Errorf("rule with the new-output hint = %q", rule)
+	}
+}
+
+// fakeClock is a clock the test moves on.
+type fakeClock struct{ t time.Time }
+
+func (c *fakeClock) now() time.Time { return c.t }
+
+// While a command runs, a spinner says what's happening and for how long,
+// ticking only until it's done.
+func TestBusyLine(t *testing.T) {
+	u := newTUI(t, newEnv(t))
+	clock := &fakeClock{t: now}
+	u.m.now = clock.now
+	u.send("/next")
+
+	u.m.input.SetValue("/check")
+	if cmd := u.update(tea.KeyPressMsg{Code: tea.KeyEnter}); cmd == nil || !u.m.busy {
+		t.Fatal("/check didn't start")
+	}
+	ls := u.screenLines()
+	if len(ls) != 24 {
+		t.Fatalf("screen is %d lines high while busy", len(ls))
+	}
+	busy := ls[23]
+	if !strings.Contains(busy, "running checks · ctrl+c cancels") || !strings.Contains(busy, "pgup/pgdn scroll") {
+		t.Errorf("busy line = %q", busy)
+	}
+	if ls[22] != strings.Repeat("─", 80) {
+		t.Errorf("no rule above the busy line: %q", ls[22])
+	}
+
+	frame := u.m.spin
+	clock.t = clock.t.Add(12 * time.Second)
+	if u.update(tickMsg{gen: u.m.gen}) == nil {
+		t.Error("the spinner stopped ticking while busy")
+	}
+	if u.m.spin == frame {
+		t.Error("the spinner didn't move")
+	}
+	if busy := u.screenLines()[23]; !strings.Contains(busy, "running checks · 12s · ctrl+c cancels") {
+		t.Errorf("busy line after 12s = %q", busy)
+	}
+
+	u.update(doneMsg{})
+	frame = u.m.spin
+	if u.update(tickMsg{gen: u.m.gen}) != nil || u.m.spin != frame {
+		t.Error("the spinner still ticks when idle")
+	}
+
+	// A tick left over from an earlier command doesn't start a second
+	// ticker in the next one.
+	old := u.m.gen
+	u.m.input.SetValue("/run")
+	u.update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if busy := u.screenLines()[23]; !strings.Contains(busy, "running your code") {
+		t.Errorf("busy line for /run = %q", busy)
+	}
+	if u.update(tickMsg{gen: old}) != nil {
+		t.Error("a stale tick kept ticking")
+	}
+	u.update(doneMsg{})
+}
+
+func TestBusyLabels(t *testing.T) {
+	u := newTUI(t, newEnv(t))
+	for line, want := range map[string]string{
+		"/check": "running checks", "/verdict": "working on the Verdict", "/run": "running your code",
+		"/next": "preparing the workspace", "/practice x": "preparing the workspace", "/warmup": "preparing the workspace",
+		"/map": "working", "a message": "working",
+	} {
+		if got := u.m.busyLabel(line); got != want {
+			t.Errorf("busyLabel(%q) without a Tutor = %q, want %q", line, got, want)
+		}
+	}
+	u = newTUI(t, withTutor(t, &scripted{}))
+	if got := u.m.busyLabel("why does it block?"); got != "Tutor is thinking" {
+		t.Errorf("chat with a Tutor = %q", got)
+	}
+	if got := u.m.busyLabel("/check"); got != "running checks" {
+		t.Errorf("/check with a Tutor = %q", got)
+	}
+}
+
+func TestPlaceholder(t *testing.T) {
+	e := newEnv(t)
+	u := newTUI(t, e)
+	if p := u.m.input.Placeholder; p != "/ for commands · tab for the menu" {
+		t.Errorf("idle without a Tutor: %q", p)
+	}
+	u.send("/next")
+	if p := u.m.input.Placeholder; p != "notes for your reasoning · / for commands" {
+		t.Errorf("exercise without a Tutor: %q", p)
+	}
+	e.s.grading = &grading{}
+	u.update(doneMsg{})
+	if p := u.m.input.Placeholder; p != "type c or f, or /cancel to keep working" {
+		t.Errorf("grade prompt: %q", p)
+	}
+	if got := u.m.busyLabel("c"); got != "working" {
+		t.Errorf("a grade = %q", got)
+	}
+	e.s.grading = &grading{allowPass: true}
+	u.update(doneMsg{})
+	if p := u.m.input.Placeholder; p != "type p, c or f, or /cancel to keep working" {
+		t.Errorf("grade prompt with pass: %q", p)
+	}
+
+	u = newTUI(t, withTutor(t, &scripted{}))
+	if p := u.m.input.Placeholder; p != "message the Tutor · / for commands · tab for the menu" {
+		t.Errorf("with a Tutor: %q", p)
 	}
 }

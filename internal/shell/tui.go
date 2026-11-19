@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"time"
 
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/viewport"
@@ -166,6 +167,17 @@ type model struct {
 	input  textarea.Model
 	busy   bool
 	cancel context.CancelFunc // cancels the running command
+
+	// While a command runs: what it's doing, since when, and the
+	// spinner. Each command gets a new gen, so a tick from an earlier one
+	// stops rather than doubling the ticker.
+	label     string
+	started   time.Time
+	spin      int
+	gen       int
+	spinEvery time.Duration
+	now       func() time.Time
+
 	width  int
 	height int
 	mouse  bool // capture the mouse, for the wheel
@@ -187,6 +199,8 @@ type model struct {
 	// Refreshed between commands, never while one runs.
 	actions []Action
 	card    string // the active exercise's card; "" when none
+	tutor   bool   // a Tutor is configured
+	grading bool   // at the grade prompt
 
 	menu     bool // the action menu has the focus
 	menuSel  int
@@ -194,6 +208,12 @@ type model struct {
 }
 
 type doneMsg struct{ quit bool }
+
+// tickMsg moves the spinner of the command gen on.
+type tickMsg struct{ gen int }
+
+// spinFrames are the spinner's frames.
+var spinFrames = []rune("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
 
 type editorMsg struct {
 	text string
@@ -217,7 +237,6 @@ func newModel(ctx context.Context, s *Session, mouse bool) *model {
 	ta.MinHeight = 1
 	ta.MaxHeight = 12
 	ta.CharLimit = 0
-	ta.Placeholder = "message the Tutor · / for commands · tab for the menu"
 	ta.KeyMap.InsertNewline.SetKeys("shift+enter", "alt+enter", "ctrl+j")
 	// These keys scroll the transcript or open the card instead.
 	ta.KeyMap.LineEnd.SetKeys("end")
@@ -230,7 +249,7 @@ func newModel(ctx context.Context, s *Session, mouse bool) *model {
 	ta.SetStyles(styles)
 	ta.Focus()
 	m := &model{ctx: ctx, s: s, prog: &progRef{}, input: ta, mouse: mouse, follow: true,
-		vp: viewport.New(), ov: viewport.New()}
+		vp: viewport.New(), ov: viewport.New(), spinEvery: 100 * time.Millisecond, now: time.Now}
 	m.send = func(msg tea.Msg) { m.prog.Load().Send(msg) }
 	m.refresh()
 	m.setPrompt()
@@ -419,6 +438,15 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		m.resize(msg.Width, msg.Height)
 		return nil
 
+	case tickMsg:
+		// The ticker stops when the command is done: no redraws while
+		// idle.
+		if !m.busy || msg.gen != m.gen {
+			return nil
+		}
+		m.spin = (m.spin + 1) % len(spinFrames)
+		return m.tick()
+
 	case outputMsg:
 		m.appendOutput(string(msg))
 		return nil
@@ -552,8 +580,57 @@ func (m *model) overlayKey(msg tea.KeyPressMsg) {
 }
 
 func (m *model) quit() tea.Cmd {
-	m.busy = true
-	return m.exec("/quit")
+	return m.start("/quit")
+}
+
+// start runs a line as a command, with the spinner going until it's
+// done.
+func (m *model) start(line string) tea.Cmd {
+	m.label = m.busyLabel(line)
+	m.busy, m.started, m.spin = true, m.now(), 0
+	m.gen++
+	return tea.Batch(m.exec(line), m.tick())
+}
+
+// tick asks for the next frame of the spinner.
+func (m *model) tick() tea.Cmd {
+	gen := m.gen
+	return tea.Tick(m.spinEvery, func(time.Time) tea.Msg { return tickMsg{gen: gen} })
+}
+
+// busyLabel says what a line does while it runs.
+func (m *model) busyLabel(line string) string {
+	line = strings.TrimSpace(line)
+	if m.grading {
+		return "working"
+	}
+	if !strings.HasPrefix(line, "/") {
+		if m.tutor {
+			return "Tutor is thinking"
+		}
+		return "working"
+	}
+	cmd, _, _ := strings.Cut(line, " ")
+	switch cmd {
+	case "/check":
+		return "running checks"
+	case "/verdict":
+		return "working on the Verdict"
+	case "/run":
+		return "running your code"
+	case "/next", "/practice", "/warmup":
+		return "preparing the workspace"
+	}
+	return "working"
+}
+
+// busyLine is the spinner, what's running and for how long.
+func (m *model) busyLine() string {
+	text := string(spinFrames[m.spin]) + " " + m.label
+	if secs := int(m.now().Sub(m.started).Seconds()); secs >= 1 {
+		text += fmt.Sprintf(" · %ds", secs)
+	}
+	return busyStyle.Render(text + " · ctrl+c cancels")
 }
 
 func (m *model) submit() tea.Cmd {
@@ -577,9 +654,8 @@ func (m *model) submit() tea.Cmd {
 	if strings.TrimSpace(text) == "/edit" {
 		return m.editor()
 	}
-	m.busy = true
 	m.input.Blur()
-	return m.exec(text)
+	return m.start(text)
 }
 
 // exec runs one line through the session in the background, streaming its
@@ -624,12 +700,42 @@ func (m *model) editor() tea.Cmd {
 	})
 }
 
-// refresh reloads the actions and the card; only between
-// commands.
+// refresh reloads the actions, the card and the placeholder; only
+// between commands.
 func (m *model) refresh() {
 	m.actions = m.s.Actions()
 	m.menuSel = min(m.menuSel, max(len(m.actions)-1, 0))
 	m.card = m.renderCard()
+	m.tutor = m.s.tutorName() != "none"
+	m.grading = m.s.Prompt() == "grade> "
+	m.input.Placeholder = m.placeholder()
+}
+
+// placeholder is the hint in the empty input, for where you are.
+func (m *model) placeholder() string {
+	switch {
+	case m.grading:
+		// The grades on offer are the one-letter actions.
+		var grades []string
+		for _, a := range m.actions {
+			if len(a.Line) == 1 {
+				grades = append(grades, a.Line)
+			}
+		}
+		if len(grades) == 0 {
+			return "your grade, or /cancel to keep working"
+		}
+		g := grades[len(grades)-1]
+		if len(grades) > 1 {
+			g = strings.Join(grades[:len(grades)-1], ", ") + " or " + g
+		}
+		return "type " + g + ", or /cancel to keep working"
+	case m.tutor:
+		return "message the Tutor · / for commands · tab for the menu"
+	case m.card != "":
+		return "notes for your reasoning · / for commands"
+	}
+	return "/ for commands · tab for the menu"
 }
 
 // menuKey handles a key while the action menu has the focus.
@@ -714,17 +820,21 @@ func (m *model) complete(c command) {
 	m.slashSel = 0
 }
 
-// keyHints is the line pinned at the bottom.
-func (m *model) keyHints() string {
-	hint := "pgup/pgdn scroll · ctrl+home/end top/bottom · ctrl+e exercise"
-	if m.mouse {
-		hint += " · shift+drag selects text"
+// withHint puts a short key hint at the right end of a line, cutting the
+// line short first to make room for it.
+func (m *model) withHint(left, hint string) string {
+	w := max(m.width-1, 10)
+	hw := ansi.StringWidth(hint)
+	room := w - hw - 2
+	if room < 10 {
+		return ansi.Truncate(left+hintStyle.Render("  "+hint), w, "…")
 	}
-	return hintStyle.Render(ansi.Truncate(hint, max(m.width-1, 10), "…"))
+	left = ansi.Truncate(left, room, "…")
+	return left + strings.Repeat(" ", w-ansi.StringWidth(left)-hw) + hintStyle.Render(hint)
 }
 
 // menuBar renders the actions, highlighting the selection when the menu
-// has the focus.
+// has the focus, with the keys that matter now at the right.
 func (m *model) menuBar() string {
 	var items []string
 	for i, a := range m.actions {
@@ -734,11 +844,64 @@ func (m *model) menuBar() string {
 			items = append(items, menuStyle.Render(" "+a.Label+" "))
 		}
 	}
-	hint := "  tab: menu"
-	if m.menu {
-		hint = "  ←/→ choose · enter run · esc back"
+	hint := "tab menu · pgup/pgdn scroll"
+	switch {
+	case m.menu:
+		hint = "←/→ choose · enter run · esc back"
+	case m.card != "":
+		hint = "tab menu · ctrl+e card · pgup/pgdn scroll"
 	}
-	return ansi.Truncate(strings.Join(items, hintStyle.Render("│"))+hintStyle.Render(hint), max(m.width-1, 10), "…")
+	room := max(m.width-1, 10) - ansi.StringWidth(hint) - 2
+	return m.withHint(fitItems(items, m.menuSel, room), hint)
+}
+
+// fitItems joins as many whole items as fit in width, from the first
+// or, failing that, enough later to keep the selection sel in view; "…"
+// marks those left out.
+func fitItems(items []string, sel, width int) string {
+	sep := hintStyle.Render("│")
+	more := hintStyle.Render("…")
+	for first := range items {
+		var b strings.Builder
+		if first > 0 {
+			b.WriteString(more + sep)
+		}
+		last := first
+		for ; last < len(items); last++ {
+			add := items[last]
+			if last > first {
+				add = sep + add
+			}
+			tail := 0
+			if last < len(items)-1 {
+				tail = 2 // room for "│…"
+			}
+			if ansi.StringWidth(b.String()+add)+tail > width {
+				break
+			}
+			b.WriteString(add)
+		}
+		if last == first {
+			break // not even one item fits
+		}
+		if sel < last || last == len(items) {
+			if last < len(items) {
+				b.WriteString(sep + more)
+			}
+			return b.String()
+		}
+	}
+	return strings.Join(items, sep)
+}
+
+// rule is the thin line above the input, with the new-output hint over
+// its left end when there is some.
+func (m *model) rule() string {
+	label := ""
+	if m.unseen {
+		label = unseenStyle.Render(" ↓ new output · ctrl+end to jump ")
+	}
+	return label + hintStyle.Render(strings.Repeat("─", max(m.width-ansi.StringWidth(label), 0)))
 }
 
 // slashMenuRows is the most entries the slash menu shows at once; it
@@ -774,22 +937,18 @@ func (m *model) slashMenu(ms []command) string {
 	return strings.Join(lines, "\n")
 }
 
-// bottom is everything pinned below the transcript: a spacer (or the
-// new-output hint), the input or the working line, the menus and the key
-// hints.
+// bottom is everything pinned below the transcript: a rule (with the
+// new-output hint), then the input and the action bar or slash menu, or
+// while a command runs, the busy line.
 func (m *model) bottom() string {
-	top := ""
-	if m.unseen {
-		top = unseenStyle.Render(" ↓ new output · ctrl+end to jump ")
-	}
 	if m.busy {
-		return top + "\n" + busyStyle.Render("  working… (ctrl+c cancels)") + "\n\n" + m.keyHints()
+		return m.rule() + "\n" + m.withHint(m.busyLine(), "pgup/pgdn scroll")
 	}
 	below := m.menuBar()
 	if ms := m.slashMatches(); len(ms) > 0 && !m.menu {
 		below = m.slashMenu(ms)
 	}
-	return top + "\n" + m.input.View() + "\n\n" + below + "\n" + m.keyHints()
+	return m.rule() + "\n" + m.input.View() + "\n\n" + below
 }
 
 func (m *model) View() tea.View {
