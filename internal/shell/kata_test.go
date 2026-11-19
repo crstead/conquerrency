@@ -66,7 +66,10 @@ func TestWarmUpEndToEnd(t *testing.T) {
 	e.must("/verdict", "no Verdict")
 	e.must("/next", "The Warm-up comes first")
 	e.must("/run", "It builds. There are no tests")
-	e.must("/check", "✗")
+	e.must("/check", "✗", "Running checks: race detector, ")
+	if _, err := os.Stat(filepath.Join(ws, ".conq", "last-check.log")); err != nil {
+		t.Errorf("no check log: %v", err)
+	}
 	e.solve()
 	e.must("/check", "✓ all checks passed", "Passed, not clean: 1 /check(s) failed first",
 		"Your first pass", "CANONICAL VERSION", "NOTES", "in play, clean on 0 of 3 days",

@@ -135,6 +135,20 @@ func Code(dir string) (check.Files, error) {
 	return files, nil
 }
 
+// CheckLog is where the full output of the latest /check is kept, relative
+// to the workspace directory. It's hidden, so Code leaves it out.
+const CheckLog = ".conq/last-check.log"
+
+// SaveCheckLog writes the full output of a check to CheckLog in dir and
+// returns the file's path.
+func SaveCheckLog(dir, output string) (string, error) {
+	p := filepath.Join(dir, filepath.FromSlash(CheckLog))
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return "", err
+	}
+	return p, os.WriteFile(p, []byte(output), 0o644)
+}
+
 // Remove deletes the workspace directory.
 func Remove(dir string) error {
 	return os.RemoveAll(dir)
