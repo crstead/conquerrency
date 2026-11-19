@@ -4,7 +4,7 @@
 
 <h3 align="center">Practice for Go concurrency, until it's in long-term memory.</h3>
 
-`conq` is a terminal tool for practising Go concurrency. It checks your work by actually running it, and brings things back at growing intervals so you remember them long term. There are two kinds of practice:
+**Conquerrency** is a terminal tool for practising Go concurrency; its command is `conq`. It checks your work by actually running it, and brings things back at growing intervals so you remember them long term. There are two kinds of practice:
 
 - **Katas** drill the primitives and patterns (start N goroutines and wait, a mutex-guarded counter, a worker pool…) until writing them is automatic. A Kata is a short form, identical every time, judged by the checks alone.
 - **Exercises** combine those parts into increasingly complex problems: bugs to fix, code to write or refactor, programs to analyse, eventually resembling real business systems. The Tutor judges your reasoning as well as your code.
