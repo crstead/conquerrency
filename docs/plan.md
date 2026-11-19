@@ -109,10 +109,6 @@ Leaning: A, with B's exercise pane as a toggle (say, `/show` or a key opens it o
 - Long output such as `/check` failures: shown in full in the transcript, or folded with a key to expand?
 - Should `--inline` keep today's behaviour for scripts and tests? (Non-interactive use already prints plain text and would stay as it is.)
 
-### Exercise section headings
-
-Requested 2026-11-19: the Construction headings "What it should do" and "What goes wrong" are confusing and don't match their text well. To discuss: what each section really holds (the contract the code must honour; the symptom you observe), better names for them, and whether Analysis prompts need the same treatment. Renaming touches every prompt, the loader's checks and the How to finish generation.
-
 ## Milestones
 
 | Milestone | After phase | You can… |

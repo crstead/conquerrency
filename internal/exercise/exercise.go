@@ -6,9 +6,9 @@
 // Layout of one exercise directory:
 //
 //	exercise.toml    metadata (see Meta)
-//	prompt.md        the statement shown to the learner, in sections (see
-//	                 checkPrompt): Construction "## What it should do",
-//	                 "## What goes wrong", "## Your task"; Analysis
+//	prompt.md        the statement shown to the learner (see checkPrompt):
+//	                 Construction a setting paragraph with no heading, then
+//	                 "## Your task", "## Requirements"; Analysis
 //	                 optionally "## The program", then "## Questions"
 //	explanation.md   notes, with "## Rubric" (2–4 numbered key points) and,
 //	                 for Analysis exercises, "## Answer"
@@ -398,19 +398,24 @@ func readTree(fsys fs.FS, dir string) (check.Files, error) {
 	return out, err
 }
 
-// splitSections maps lower-cased "## " headings to their bodies.
-// Prompt sections, in order. Construction prompts have all three; Analysis
-// prompts have Questions, optionally after The program. The app adds how
-// to work and finish, so prompts don't say it.
+// Prompt sections, in order. Construction prompts open with a setting
+// paragraph (no heading), then have both sections; Analysis prompts have
+// Questions, optionally after The program. The app adds how to work and
+// finish, so prompts don't say it.
 var (
-	constructionSections = []string{"what it should do", "what goes wrong", "your task"}
+	constructionSections = []string{"your task", "requirements"}
 	analysisSections     = []string{"the program", "questions"}
 )
 
-// checkPrompt checks prompt.md has the sections for its kind, in order,
-// with nothing before the first.
+// checkPrompt checks prompt.md has the sections for its kind, in order.
+// A Construction prompt opens with its setting before the first section;
+// an Analysis prompt has nothing there.
 func checkPrompt(prompt string, construction bool, fail func(string, ...any)) {
-	if before, _, _ := strings.Cut("\n"+prompt, "\n## "); strings.TrimSpace(before) != "" {
+	before, _, _ := strings.Cut("\n"+prompt, "\n## ")
+	switch {
+	case construction && strings.TrimSpace(before) == "":
+		fail("prompt.md: no setting paragraph before the first section")
+	case !construction && strings.TrimSpace(before) != "":
 		fail("prompt.md: text before the first section")
 	}
 	var got []string
@@ -445,6 +450,7 @@ func checkPrompt(prompt string, construction bool, fail func(string, ...any)) {
 	}
 }
 
+// splitSections maps lower-cased "## " headings to their bodies.
 func splitSections(md string) map[string]string {
 	out := map[string]string{}
 	var cur string
