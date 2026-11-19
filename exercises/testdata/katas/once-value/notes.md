@@ -1,0 +1,5 @@
+- `sync.OnceValues(f)` returns a function that runs `f` once, makes every concurrent caller wait for it, and then hands everyone the same `(value, error)` pair. Make it once, in `New` or a package-level `var`; making it inside `Settings` gives a fresh one per call, which loads every time.
+- The error is cached like the value: a failed load stays failed. That's right for things that won't fix themselves (a bad config file); if a failure should be retried, `OnceValues` is the wrong tool and you need a mutex and your own "loaded" flag.
+- Do the whole load inside the function, read and parse both, so the cached pair is the final answer.
+- A panic in `f` is cached too and re-panics on every call, so the failure can't be silently swallowed; a plain `sync.Once` instead counts the panicking call as done and later callers get zero values.
+- Hand-rolled `if s.cfg == nil { s.cfg, s.err = load() }` races, and loads more than once when callers overlap.

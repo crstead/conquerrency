@@ -1,0 +1,5 @@
+- A bare `ch <- v` waits for ever if the receiver has gone away; the goroutine leaks, with everything it references. Putting the send in a `select` with `<-ctx.Done()` gives it a way out.
+- Checking `ctx.Err()` first and then sending doesn't help: the cancel usually comes while the send is already blocked.
+- When both cases are ready, `select` picks one at random, so a done `ctx` doesn't guarantee the send is skipped. If that matters, check `ctx.Err()` before the `select` as well; it's an optimisation, not a substitute.
+- Return `ctx.Err()` rather than a made-up error, so callers can tell `context.Canceled` from `context.DeadlineExceeded` with `errors.Is`.
+- `defer close(out)` in the producer: the consumer's `range` ends on every way out, cancellation included.

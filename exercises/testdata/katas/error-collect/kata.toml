@@ -1,0 +1,2 @@
+id = "error-collect"
+title = "Run tasks in parallel and join every error"

@@ -1,0 +1,5 @@
+- `select` has no priority: when several cases are ready it picks one uniformly at random, by design, so no case starves. Priority has to be built on top.
+- The idiom is two `select`s: a non-blocking one on `high` alone (`default` falls through), then a blocking one on both. The second still needs the `high` case, or a value on `high` that arrives while you wait is ignored until `low` sends.
+- Priority only holds for values that are ready at the time of the first look; if both arrive while you're blocked in the second `select`, it's random again. That's inherent, not a bug.
+- Looping over non-blocking `select`s with `default` until something turns up is a busy-wait that burns a CPU.
+- In a server loop, the same shape makes shutdown or control messages win over a backlog of work.

@@ -1,0 +1,5 @@
+- Closing a closed channel panics, so a `Close` that may run twice needs a guard; `sync.Once` is the guard that also makes late callers wait until the first has finished.
+- Default the result to `ErrClosed` and overwrite it inside the `Do` function: only the call that ran it sees `cleanup`'s error.
+- A `select { case <-done: return ErrClosed; default: close(done) }` check races: two callers can both take `default` and both close.
+- An `atomic.Bool` with `CompareAndSwap` closes once too, but the losers return straight away, before `cleanup` has finished, so "Close returned" no longer means "closed".
+- `recover` around `close` hides the double close instead of preventing it; `cleanup` still runs twice.

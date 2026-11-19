@@ -1,0 +1,3 @@
+id = "send-or-cancel"
+title = "A send that gives up when the context is done"
+concepts = ["leak-abandoned-send"]

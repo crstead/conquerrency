@@ -1,0 +1,2 @@
+id = "close-once"
+title = "An idempotent Close with sync.Once"
