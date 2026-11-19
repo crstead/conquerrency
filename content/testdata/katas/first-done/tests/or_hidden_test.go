@@ -2,6 +2,7 @@ package or
 
 import (
 	"runtime"
+	"strings"
 	"testing"
 	"testing/synctest"
 )
@@ -25,11 +26,27 @@ func isClosed(c <-chan struct{}) bool {
 	}
 }
 
+// inBubble counts the goroutines in the caller's synctest bubble.
+// runtime.NumGoroutine counts the whole process, and goroutines outside the
+// bubble may start or end at any moment.
+func inBubble() int {
+	buf := make([]byte, 1<<20)
+	buf = buf[:runtime.Stack(buf, true)]
+	n := 0
+	for g := range strings.SplitSeq(string(buf), "\n\n") {
+		header, _, _ := strings.Cut(g, "\n")
+		if strings.Contains(header, "synctest bubble") {
+			n++
+		}
+	}
+	return n
+}
+
 // First, so that goroutines left behind are reported in plain words before
 // a later test's bubble panics over them.
 func TestGoroutinesEnd(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		before := runtime.NumGoroutine()
+		before := inBubble()
 		cs, ro := inputs(20)
 		out := Or(ro...)
 		if out == nil {
@@ -40,7 +57,7 @@ func TestGoroutinesEnd(t *testing.T) {
 		if !isClosed(out) {
 			t.Fatal("closing one of 20 inputs didn't close Or's result")
 		}
-		if left := runtime.NumGoroutine() - before; left > 0 {
+		if left := inBubble() - before; left > 0 {
 			t.Errorf("one of 20 inputs closed, the rest never will, and %d goroutines Or started are still running: "+
 				"once the result is closed, every one of them must end", left)
 		}
