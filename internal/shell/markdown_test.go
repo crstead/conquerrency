@@ -55,6 +55,19 @@ func TestMarkdownStyledInline(t *testing.T) {
 	}
 }
 
+// A bold span may contain code, in a list item or anywhere else.
+func TestMarkdownStyledBoldAroundCode(t *testing.T) {
+	var f textFormat
+	f.styled.Store(true)
+	got := f.md("- **`close` the channel** once, then `range` it.", 0)
+	if strings.Contains(got, "`") || strings.Contains(got, "**") {
+		t.Errorf("markup left in %q", got)
+	}
+	if ansi.Strip(got) != "- close the channel once, then range it." {
+		t.Errorf("visible text = %q", ansi.Strip(got))
+	}
+}
+
 func TestLabelledAlignsContinuation(t *testing.T) {
 	var f textFormat
 	f.width.Store(40)

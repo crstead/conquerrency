@@ -225,26 +225,49 @@ func keepCodeTogether(s string) string {
 	return strings.Join(parts, "`")
 }
 
-// inline styles `code` and **bold** spans on a terminal.
+// inline styles `code` and **bold** spans on a terminal. Bold spans are
+// found first, so a bold span may contain code.
 func (f *textFormat) inline(s string) string {
 	if !f.styled.Load() {
 		return s
 	}
+	var b strings.Builder
+	last := 0
+	for _, m := range boldSpan.FindAllStringIndex(s, -1) {
+		b.WriteString(codeSpans(s[last:m[0]], false))
+		b.WriteString(codeSpans(s[m[0]+2:m[1]-2], true))
+		last = m[1]
+	}
+	b.WriteString(codeSpans(s[last:], false))
+	return b.String()
+}
+
+// codeSpans styles the `code` spans in s, and the rest of s too if bold.
+// Unbalanced backticks are left alone.
+func codeSpans(s string, bold bool) string {
+	text := func(t string) string {
+		if bold && t != "" {
+			return boldStyle.Render(t)
+		}
+		return t
+	}
 	parts := strings.Split(s, "`")
-	if len(parts)%2 == 0 { // unbalanced backticks: leave them alone
-		return boldSpan.ReplaceAllStringFunc(s, renderBold)
+	if len(parts)%2 == 0 {
+		return text(s)
+	}
+	code := codeStyle
+	if bold {
+		code = code.Bold(true)
 	}
 	for i := range parts {
 		if i%2 == 1 {
-			parts[i] = codeStyle.Render(parts[i])
+			parts[i] = code.Render(parts[i])
 		} else {
-			parts[i] = boldSpan.ReplaceAllStringFunc(parts[i], renderBold)
+			parts[i] = text(parts[i])
 		}
 	}
 	return strings.Join(parts, "")
 }
-
-func renderBold(m string) string { return boldStyle.Render(m[2 : len(m)-2]) }
 
 // labelled renders markdown after a label such as "tutor: " or "  2. ",
 // with later lines indented to line up under the first.
