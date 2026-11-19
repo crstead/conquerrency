@@ -124,6 +124,7 @@ conq
 | `/skip` | abandon without penalty; a skipped Rep doesn't count either way |
 | `/giveup` | show the Reference solution, which counts as a fail; for a Kata, the Canonical version, and the Rep isn't clean |
 | `/reference` | show the Canonical version of the active or last Kata, once you've passed it or given up |
+| `/map` | the roadmap: Katas, then each level of Concepts (Primitives → Patterns → Composition → Systems) with Mastery, when each is due and what it waits on |
 | `/stats` | Concepts by Mastery, upcoming Reviews, most missed Concepts, Katas |
 | `/show` | show the active exercise or Kata again |
 | `/edit` | write a long message in `$EDITOR` |

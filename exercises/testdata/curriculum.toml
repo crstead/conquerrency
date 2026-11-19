@@ -1,5 +1,9 @@
 # Topics and Concepts in curriculum order: prerequisites come first.
 # New Concepts are introduced in the order they appear here.
+#
+# Each Concept has a roadmap level (1 Primitives, 2 Patterns, 3 Composition,
+# 4 Systems; default 1) and may list the earlier Concepts it requires;
+# /map draws the roadmap from them.
 
 [[topic]]
 id = "channels"
@@ -11,10 +15,12 @@ title = "Channels"
 
   [[topic.concept]]
   id = "close-and-range"
+  requires = ["buffered-vs-unbuffered"]
   title = "Closing and ranging over channels"
 
   [[topic.concept]]
   id = "select-default-nil"
+  requires = ["close-and-range"]
   title = "select with default and nil channels"
 
 [[topic]]
@@ -23,6 +29,7 @@ title = "Coordination"
 
   [[topic.concept]]
   id = "waitgroup-fan-in"
+  requires = ["close-and-range"]
   title = "WaitGroup fan-in with close"
 
 [[topic]]
@@ -31,6 +38,7 @@ title = "Failure modes"
 
   [[topic.concept]]
   id = "leak-abandoned-send"
+  requires = ["buffered-vs-unbuffered", "select-default-nil"]
   title = "Goroutine leak on an abandoned send"
 
   [[topic.concept]]

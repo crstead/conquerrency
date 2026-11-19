@@ -100,6 +100,7 @@ Composition (pipelines with cancellation, batchers, graceful shutdown and so on)
 | `/skip` | abandon without penalty (a Rep doesn't count either way) |
 | `/giveup` | show the Reference solution, which counts as a fail; for a Kata, the Canonical version |
 | `/reference` | the Canonical version of the active or last Kata, once you've passed it or given up |
+| `/map` | the roadmap by level, with each Concept's Mastery, due date and what it waits on (prerequisites, or Katas not yet fluent) |
 | `/stats` | Concepts by Mastery, upcoming Reviews, most missed Concepts |
 | `/edit` | write a long message in `$EDITOR` |
 | `/show` | show the active exercise again |

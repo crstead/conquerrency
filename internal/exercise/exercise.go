@@ -121,8 +121,16 @@ type Topic struct {
 type Concept struct {
 	ID    string `toml:"id"`
 	Title string `toml:"title"`
-	Topic string `toml:"-"`
+	// Level places the Concept on the roadmap (see Levels); 1 if unset.
+	Level int `toml:"level"`
+	// Requires lists the Concepts it builds on; each comes earlier in the
+	// curriculum.
+	Requires []string `toml:"requires"`
+	Topic    string   `toml:"-"`
 }
+
+// Levels names the roadmap's levels, from 1: each builds on the last.
+var Levels = []string{"Primitives", "Patterns", "Composition", "Systems"}
 
 // Catalog is the loaded curriculum, exercises and Katas.
 type Catalog struct {
@@ -192,6 +200,17 @@ func Load(fsys fs.FS) (*Catalog, error) {
 			}
 			if _, dup := c.concepts[k.ID]; dup {
 				fail("curriculum.toml: duplicate concept id %q", k.ID)
+			}
+			if k.Level == 0 {
+				k.Level = 1
+			}
+			if k.Level < 1 || k.Level > len(Levels) {
+				fail("curriculum.toml: concept %q: level %d isn't 1 to %d", k.ID, k.Level, len(Levels))
+			}
+			for _, r := range k.Requires {
+				if _, earlier := c.concepts[r]; !earlier {
+					fail("curriculum.toml: concept %q requires %q, which isn't a Concept earlier in the curriculum", k.ID, r)
+				}
 			}
 			c.concepts[k.ID] = k
 			c.Concepts = append(c.Concepts, k)

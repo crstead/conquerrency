@@ -250,6 +250,8 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 		s.warmup(out)
 	case "/reference":
 		s.reference(out)
+	case "/map":
+		s.roadmap(out)
 	case "/stats":
 		s.stats(out)
 	case "/show":
