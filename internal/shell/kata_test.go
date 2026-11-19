@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -87,7 +88,7 @@ func TestWarmUpEndToEnd(t *testing.T) {
 	if r := reps[1]; r.Kata != "wait-for-all-go" || r.Outcome != attempts.GiveUp || r.Clean {
 		t.Errorf("second rep = %+v", r)
 	}
-	e.must("/stats", "Katas: 0 fluent · 2 in play · 1 not started · 0 due for maintenance")
+	e.must("/stats", fmt.Sprintf("Katas: 0 fluent · 2 in play · %d not started · 0 due for maintenance", len(e.cat.Katas)-2))
 }
 
 func TestCleanFirstRepIsFluentAndMaintenanceComesBack(t *testing.T) {

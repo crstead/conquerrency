@@ -1,0 +1,4 @@
+- One forwarding goroutine per input, each a `for v := range in { out <- v }`, so a slow or idle input never holds up the others. Ranging over the inputs one after another in a single goroutine serialises them.
+- Exactly one goroutine may close `out`, and only after every forwarder is done: that's the extra goroutine doing `wg.Wait(); close(out)`. A forwarder that closes `out` itself makes the others panic with "send on closed channel".
+- `Wait` can't run in `Merge` itself, or `Merge` wouldn't return until the inputs close, and with an unbuffered `out` nobody would be receiving: deadlock.
+- `Add` before starting the goroutines (or `wg.Go`), so the closer can't see a zero counter and close early. With no inputs that same closer closes `out` at once, with no special case.

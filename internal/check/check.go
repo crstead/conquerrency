@@ -1,9 +1,9 @@
 // Package check runs the Standard checks and Bespoke tests against a set of
 // Go source files, and runs subject code for /run.
 //
-// Every check runs in a fresh temporary module with go.uber.org/goleak
-// vendored in, so it works offline and the learner's workspace is never
-// modified.
+// Every check runs in a fresh temporary module with go.uber.org/goleak and
+// golang.org/x/sync/errgroup vendored in, so it works offline and the
+// learner's workspace is never modified.
 package check
 
 import (
@@ -257,7 +257,7 @@ const ModulePath = "exercise"
 const GoMod = "module " + ModulePath + "\n\ngo 1.26\n"
 
 func writeModule(dir string, files Files) error {
-	goMod := GoMod + "\nrequire go.uber.org/goleak v1.3.0\n"
+	goMod := GoMod + "\nrequire (\n\tgo.uber.org/goleak v1.3.0\n\tgolang.org/x/sync v0.22.0\n)\n"
 	all := Merge(files, Files{"go.mod": []byte(goMod)})
 	delete(all, "go.sum")
 	if err := WriteFiles(dir, all); err != nil {

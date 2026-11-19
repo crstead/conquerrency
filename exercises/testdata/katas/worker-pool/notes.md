@@ -1,0 +1,5 @@
+- It's fan-out and fan-in together: `workers` goroutines `range` over the one `jobs` channel, all send on the one `results` channel, and a separate goroutine closes `results` after `wg.Wait()`.
+- The number of workers is the bound; nothing else is needed. Starting a goroutine per job loses the bound.
+- Closing `results` when `jobs` closes (or when one worker finishes) is too early: other workers may still be sending, and a send on a closed channel panics.
+- Waiting in `Pool` before returning deadlocks: the workers block sending results that nobody can receive yet.
+- The caller must drain `results`; a caller that stops early leaves workers blocked on their sends. Exercises add a `ctx` or `done` channel for that.

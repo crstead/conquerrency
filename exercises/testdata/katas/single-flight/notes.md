@@ -1,0 +1,4 @@
+- A map from key to the in-flight call, guarded by a mutex; the call holds the result and a `done` channel (or `WaitGroup`) that latecomers wait on. Closing `done` wakes every waiter at once, and the writes to the result made before the close are visible to all of them.
+- Never hold the mutex while `fn` runs: that serialises every key, and turns one slow fetch into a stall for all callers.
+- Delete the key from the map when the call finishes (under the lock, before closing `done`), or it becomes a cache that never refreshes and keeps failed results for ever.
+- The check "is there a call?" and the insert of a new one must be in the same critical section; checking, unlocking and then inserting lets two callers both start `fn`.

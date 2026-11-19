@@ -1,0 +1,4 @@
+- The channel's capacity is the limit: a send takes a slot and blocks while all are taken, a receive frees one. The values carry nothing, so the element type is `struct{}`.
+- `Acquire` sends and `Release` receives, so the channel starts empty and needs no filling. The other way round works only if you first fill it with `n` tokens.
+- A missing `Release` on some path loses a slot for good, and after `n` of those every `Acquire` blocks; callers write `sem.Acquire(); defer sem.Release()`.
+- An unbuffered channel isn't a semaphore of 1: its send waits for a receiver, so `Acquire` would block until someone calls `Release`.

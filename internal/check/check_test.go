@@ -114,6 +114,22 @@ func TestBlock(t *testing.T) { synctest.Test(t, func(t *testing.T) { Block() }) 
 	}
 }
 
+func TestErrgroupIsVendored(t *testing.T) {
+	t.Parallel()
+	o := run(t, pkg(`
+import "golang.org/x/sync/errgroup"
+func Run() error {
+	var g errgroup.Group
+	g.Go(func() error { return nil })
+	return g.Wait()
+}`, `
+import "testing"
+func TestRun(t *testing.T) { if err := Run(); err != nil { t.Fatal(err) } }`), fast)
+	if !o.Passed {
+		t.Fatalf("want pass, got %s\n%s", o.Summary(), o.Output)
+	}
+}
+
 func TestRunProgram(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer

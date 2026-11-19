@@ -1,0 +1,4 @@
+- The map is a local variable of the owner's loop, so nothing else can reach it: there's nothing to lock, and the race detector has nothing to find. "Share memory by communicating."
+- Each request carries its own reply channel, so concurrent callers can't pick up each other's answers. Make it buffered (size 1) so the owner never waits on a caller.
+- A `select` over one channel per kind of request, plus `quit`, keeps the requests typed. Read-modify-write (`Add` returning the new value) happens inside the owner, so it's atomic for free; doing a `Get` then a `Set` from the caller wouldn't be.
+- Forgetting the `quit` case leaks the owner for ever. Reading the map from a method "just for a quick Get" brings the race back.

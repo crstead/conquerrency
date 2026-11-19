@@ -1,0 +1,2 @@
+id = "fan-out"
+title = "Fan-out: N workers reading one jobs channel"

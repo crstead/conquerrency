@@ -1,0 +1,4 @@
+- `SetLimit(n)` makes `g.Go` itself block while `n` functions are running, so the loop that starts them is throttled with no semaphore of your own. Call it before the first `Go`.
+- The blocking happens in the caller's loop, so items are started in order, and `Wait` still waits for the last ones.
+- After the first error the group's `ctx` is cancelled, but the loop keeps calling `Go` for the remaining items; `f` must notice `ctx.Done()` and return early. (`TryGo` is the non-blocking variant, for when you'd rather skip than wait.)
+- Mixing your own semaphore with `SetLimit`, or starting extra goroutines inside `Go`, defeats the bound.
