@@ -9,7 +9,7 @@
 - **Katas** drill the primitives and patterns (wait for N goroutines, a mutex-guarded map, a worker pool…) until writing them is automatic. Same spec every time; judged by the checks alone.
 - **Exercises** combine those parts into harder problems: bugs to fix, code to write, programs to analyse, growing towards real business systems. The Tutor judges your reasoning as well as your code.
 
-Today: 35 Katas, and 36 exercises across six Concepts (6 each, at three Difficulties), all about failure modes: buffered vs unbuffered blocking, closing and ranging over channels, `select` with `default` and nil channels, WaitGroup fan-in, goroutine leaks on an abandoned send, and data races. More of both are planned.
+Today: 60 Katas, and 36 exercises across six Concepts (6 each, at three Difficulties), all about failure modes: buffered vs unbuffered blocking, closing and ranging over channels, `select` with `default` and nil channels, WaitGroup fan-in, goroutine leaks on an abandoned send, and data races. More of both are planned.
 
 ## Install
 

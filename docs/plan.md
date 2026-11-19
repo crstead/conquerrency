@@ -80,7 +80,7 @@ See design.md, "Katas".
 - Kata model and loader (`katas.toml`, per-Kata directories), with `conq selftest` covering them: the Canonical version passes, the starter fails.
 - Reps in the log; Fluency, in-play and maintenance state derived from it.
 - Shell: `/warmup`, `/reference`, Kata-aware `/check`, `/skip`, `/giveup`, the first-session suggestion, the `/stats` line, and `/next` holding back Concepts whose Katas aren't fluent.
-- Content: the 35 Katas of the first batch, in order.
+- Content: the 35 Katas of the first batch, in order; then a second batch of 25 (60 in all), inserted next to related ones.
 
 ### 9. Full-screen shell (done)
 See [ADR 0005](adr/0005-full-screen-shell.md).
