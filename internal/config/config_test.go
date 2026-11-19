@@ -33,3 +33,26 @@ func TestSetTutorBackend(t *testing.T) {
 		t.Error("accepted an unknown backend")
 	}
 }
+
+func TestMouse(t *testing.T) {
+	for _, tc := range []struct {
+		name, text string
+		want       bool
+	}{
+		{"unset", "", true},
+		{"on", "[shell]\nmouse = true\n", true},
+		{"off", "[shell]\nmouse = false\n", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.toml")
+			os.WriteFile(path, []byte(tc.text), 0o644)
+			c, err := Load(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := c.Mouse(); got != tc.want {
+				t.Errorf("Mouse() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

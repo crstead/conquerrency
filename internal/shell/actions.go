@@ -30,7 +30,7 @@ var commands = []command{
 	{name: "/reference", arg: "", desc: "the Canonical version of the active or last Kata, once seen"},
 	{name: "/map", arg: "", desc: "the roadmap: where you are and what's left"},
 	{name: "/stats", arg: "", desc: "Concepts by Mastery, upcoming Reviews, most missed, Katas"},
-	{name: "/show", arg: "", desc: "show the active exercise or Kata again"},
+	{name: "/show", arg: "", desc: "open the active exercise or Kata (ctrl+e; esc closes)"},
 	{name: "/edit", arg: "", desc: "write a long message in $EDITOR"},
 	{name: "/tutor", arg: "[codex|claude|none]", desc: "show or switch the Tutor (saved)"},
 	{name: "/help", arg: "", desc: "list the commands"},

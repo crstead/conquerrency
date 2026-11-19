@@ -12,32 +12,32 @@ import (
 	"sync"
 
 	"charm.land/bubbles/v2/textarea"
+	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/term"
 )
 
-// Run runs the session shell. On a terminal it uses an inline Bubble Tea
-// input box (Enter sends, Shift+Enter or Alt+Enter inserts a new line);
-// otherwise it reads plain lines from in, which is handy for scripting.
-func Run(ctx context.Context, s *Session, in io.Reader, out io.Writer, interactive bool) error {
-	width := 0
-	if interactive {
-		// Style and size the text before the first lesson card, which
-		// may be printed before the input box starts.
-		s.SetStyled(true)
-		if f, ok := out.(interface{ Fd() uintptr }); ok {
-			if w, _, err := term.GetSize(f.Fd()); err == nil {
-				s.SetWidth(w)
-				width = w
-			}
-		}
-	}
-	PrintSplash(out, interactive, width)
-	fmt.Fprintln(out)
-	s.Resumed(out)
-	if !interactive {
+// RunOptions configures Run.
+type RunOptions struct {
+	// Interactive runs the full-screen shell; otherwise plain lines are
+	// read from in and output is written line by line, for scripting.
+	Interactive bool
+	// Mouse captures the mouse so the wheel scrolls the transcript.
+	Mouse bool
+}
+
+// Run runs the session shell. On a terminal it takes over the screen
+// (the alternate screen, restored on exit) with a header, the transcript
+// and an input box (Enter sends, Shift+Enter or Alt+Enter inserts a new
+// line), and prints a short summary on the way out. Otherwise it reads
+// plain lines from in, which is handy for scripting.
+func Run(ctx context.Context, s *Session, in io.Reader, out io.Writer, o RunOptions) error {
+	if !o.Interactive {
+		PrintSplash(out, false, 0)
+		fmt.Fprintln(out)
+		s.Resumed(out)
 		sc := bufio.NewScanner(in)
 		for {
 			fmt.Fprint(out, s.Prompt())
@@ -51,17 +51,41 @@ func Run(ctx context.Context, s *Session, in io.Reader, out io.Writer, interacti
 		}
 	}
 
-	m := newModel(ctx, s)
+	width, height := 80, 24
+	if f, ok := out.(interface{ Fd() uintptr }); ok {
+		if w, h, err := term.GetSize(f.Fd()); err == nil {
+			width, height = w, h
+		}
+	}
+	// Style and size the text before the first lesson card, which goes
+	// into the transcript before the program starts.
+	s.SetStyled(true)
+	s.SetWidth(width)
+	var start bytes.Buffer
+	PrintSplash(&start, true, width)
+	fmt.Fprintln(&start)
+	s.Resumed(&start)
+
+	m := newModel(ctx, s, o.Mouse)
+	m.resize(width, height)
+	m.appendOutput(start.String())
 	p := tea.NewProgram(m, tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out))
 	m.prog.Store(p)
 	_, err := p.Run()
 	if err == tea.ErrProgramKilled && ctx.Err() != nil {
 		return nil
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	// Back on the normal screen the transcript is gone: say where things
+	// stand.
+	fmt.Fprint(out, s.Summary())
+	return nil
 }
 
-// progRef lets commands running in goroutines print through the program.
+// progRef lets commands running in goroutines send their output to the
+// program.
 type progRef struct {
 	mu sync.Mutex
 	p  *tea.Program
@@ -70,31 +94,27 @@ type progRef struct {
 func (r *progRef) Store(p *tea.Program) { r.mu.Lock(); r.p = p; r.mu.Unlock() }
 func (r *progRef) Load() *tea.Program   { r.mu.Lock(); defer r.mu.Unlock(); return r.p }
 
-// lineWriter prints each complete line above the input box as it arrives,
-// so long-running output (like /run) streams.
+// outputMsg is output from a command, for the transcript.
+type outputMsg string
+
+// lineWriter sends complete lines to the transcript as they arrive, so
+// long-running output (like /run) streams.
 type lineWriter struct {
-	prog *progRef
+	send func(tea.Msg)
 	buf  bytes.Buffer
 }
 
 func (w *lineWriter) Write(b []byte) (int, error) {
 	w.buf.Write(b)
-	for {
-		i := bytes.IndexByte(w.buf.Bytes(), '\n')
-		if i < 0 {
-			return len(b), nil
-		}
-		line := strings.TrimSuffix(string(w.buf.Next(i+1)), "\n")
-		if line == "" {
-			line = " " // Println drops empty lines, and with them paragraph breaks
-		}
-		w.prog.Load().Println(line)
+	if i := bytes.LastIndexByte(w.buf.Bytes(), '\n'); i >= 0 {
+		w.send(outputMsg(w.buf.Next(i + 1)))
 	}
+	return len(b), nil
 }
 
 func (w *lineWriter) Flush() {
 	if w.buf.Len() > 0 {
-		w.prog.Load().Println(w.buf.String())
+		w.send(outputMsg(w.buf.String()))
 		w.buf.Reset()
 	}
 }
@@ -103,13 +123,30 @@ type model struct {
 	ctx    context.Context
 	s      *Session
 	prog   *progRef
+	send   func(tea.Msg) // sends to the program from a command's goroutine
 	input  textarea.Model
 	busy   bool
 	cancel context.CancelFunc // cancels the running command
 	width  int
+	height int
+	mouse  bool // capture the mouse, for the wheel
+
+	// The transcript: everything the session printed, as logical lines
+	// and wrapped to the width, shown in a viewport.
+	lines   []string
+	wrapped []string
+	vp      viewport.Model
+	follow  bool // keep the newest output in view; false once scrolled up
+	unseen  bool // output arrived while scrolled up
+
+	// The exercise card, shown over the transcript.
+	overlay bool
+	ov      viewport.Model
 
 	// Refreshed between commands, never while one runs.
 	actions []Action
+	status  Status
+	card    string // the active exercise's card; "" when none
 
 	menu     bool // the action menu has the focus
 	menuSel  int
@@ -130,9 +167,16 @@ var (
 	menuStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("250"))
 	menuSelStyle = lipgloss.NewStyle().Background(lipgloss.Color("111")).Foreground(lipgloss.Color("234")).Bold(true)
 	hintStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("244"))
+	unseenStyle  = lipgloss.NewStyle().Background(lipgloss.Color("3")).Foreground(lipgloss.Color("234"))
+
+	headerBg         = lipgloss.Color("236")
+	headerTitleStyle = lipgloss.NewStyle().Background(headerBg).Foreground(titleColor).Bold(true)
+	headerStyle      = lipgloss.NewStyle().Background(headerBg).Foreground(lipgloss.Color("250"))
+	headerPassStyle  = lipgloss.NewStyle().Background(headerBg).Foreground(lipgloss.Color("2")).Bold(true)
+	headerFailStyle  = lipgloss.NewStyle().Background(headerBg).Foreground(lipgloss.Color("1")).Bold(true)
 )
 
-func newModel(ctx context.Context, s *Session) *model {
+func newModel(ctx context.Context, s *Session, mouse bool) *model {
 	ta := textarea.New()
 	ta.ShowLineNumbers = false
 	ta.DynamicHeight = true
@@ -141,13 +185,22 @@ func newModel(ctx context.Context, s *Session) *model {
 	ta.CharLimit = 0
 	ta.Placeholder = "message the Tutor · / for commands · tab for the menu"
 	ta.KeyMap.InsertNewline.SetKeys("shift+enter", "alt+enter", "ctrl+j")
+	// These keys scroll the transcript or open the card instead.
+	ta.KeyMap.LineEnd.SetKeys("end")
+	ta.KeyMap.InputBegin.SetKeys("alt+<")
+	ta.KeyMap.InputEnd.SetKeys("alt+>")
+	ta.KeyMap.PageUp.SetEnabled(false)
+	ta.KeyMap.PageDown.SetEnabled(false)
 	styles := textarea.DefaultDarkStyles()
 	styles.Focused.CursorLine = lipgloss.NewStyle()
 	ta.SetStyles(styles)
 	ta.Focus()
-	m := &model{ctx: ctx, s: s, prog: &progRef{}, input: ta, width: 80}
+	m := &model{ctx: ctx, s: s, prog: &progRef{}, input: ta, mouse: mouse, follow: true,
+		vp: viewport.New(), ov: viewport.New()}
+	m.send = func(msg tea.Msg) { m.prog.Load().Send(msg) }
 	m.refresh()
 	m.setPrompt()
+	m.resize(80, 24)
 	return m
 }
 
@@ -165,37 +218,184 @@ func (m *model) setPrompt() {
 
 func (m *model) Init() tea.Cmd { return textarea.Blink }
 
+// resize lays the screen out for a terminal size, re-wrapping the
+// transcript and the card to the width.
+func (m *model) resize(w, h int) {
+	rewrap := w != m.width
+	m.width, m.height = w, h
+	m.s.SetWidth(w)
+	m.input.SetWidth(w)
+	if rewrap {
+		m.wrapped = m.wrapped[:0]
+		for _, l := range m.lines {
+			m.wrapped = append(m.wrapped, wrapLine(l, w)...)
+		}
+		m.vp.SetContentLines(m.wrapped)
+		if !m.busy {
+			m.card = m.renderCard()
+		}
+		if m.overlay {
+			m.ov.SetContentLines(wrapText(m.card, w))
+		}
+	}
+	m.layout()
+}
+
+// layout sizes the viewports to what the header and the bottom leave.
+func (m *model) layout() {
+	m.vp.SetWidth(m.width)
+	m.vp.SetHeight(max(1, m.height-1-lipgloss.Height(m.bottom())))
+	m.ov.SetWidth(m.width)
+	m.ov.SetHeight(max(1, m.height-2))
+	if m.follow {
+		m.vp.GotoBottom()
+	}
+}
+
+// appendOutput adds text to the transcript, keeping the newest output in
+// view unless you've scrolled up.
+func (m *model) appendOutput(text string) {
+	for l := range strings.SplitSeq(strings.TrimSuffix(text, "\n"), "\n") {
+		m.lines = append(m.lines, l)
+		m.wrapped = append(m.wrapped, wrapLine(l, m.width)...)
+	}
+	m.vp.SetContentLines(m.wrapped)
+	if m.follow {
+		m.vp.GotoBottom()
+	} else {
+		m.unseen = true
+	}
+}
+
+// scrolled notes where the transcript is after you scroll it.
+func (m *model) scrolled() {
+	m.follow = m.vp.AtBottom()
+	if m.follow {
+		m.unseen = false
+	}
+}
+
+// wrapLine expands tabs and word-wraps a line to width.
+func wrapLine(l string, width int) []string {
+	l = expandTabs(strings.TrimSuffix(l, "\r"))
+	if width <= 0 || ansi.StringWidth(l) <= width {
+		return []string{l}
+	}
+	return strings.Split(ansi.Wrap(l, width, ""), "\n")
+}
+
+// wrapText wraps every line of s to width.
+func wrapText(s string, width int) []string {
+	var out []string
+	for l := range strings.SplitSeq(strings.TrimSuffix(s, "\n"), "\n") {
+		out = append(out, wrapLine(l, width)...)
+	}
+	return out
+}
+
+// expandTabs replaces tabs with spaces up to the next multiple of 4, as
+// a cell on the screen can't hold a tab.
+func expandTabs(l string) string {
+	if !strings.Contains(l, "\t") {
+		return l
+	}
+	var b strings.Builder
+	col := 0
+	for part := range strings.SplitAfterSeq(l, "\t") {
+		text, tab := strings.CutSuffix(part, "\t")
+		b.WriteString(text)
+		col += ansi.StringWidth(text)
+		if tab {
+			n := 4 - col%4
+			b.WriteString(strings.Repeat(" ", n))
+			col += n
+		}
+	}
+	return b.String()
+}
+
+// renderCard renders the active exercise's card; only between commands.
+func (m *model) renderCard() string {
+	var b strings.Builder
+	if !m.s.ShowCard(&b) {
+		return ""
+	}
+	return b.String()
+}
+
+// openCard shows the card over the transcript; false when there's none.
+func (m *model) openCard() bool {
+	if m.card == "" {
+		return false
+	}
+	m.overlay = true
+	m.ov.SetContentLines(wrapText(m.card, m.width))
+	m.ov.GotoTop()
+	return true
+}
+
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	cmd := m.update(msg)
+	m.layout()
+	return m, cmd
+}
+
+func (m *model) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
-		m.width = msg.Width
-		m.s.SetWidth(msg.Width)
-		m.input.SetWidth(msg.Width)
-		return m, nil
+		m.resize(msg.Width, msg.Height)
+		return nil
+
+	case outputMsg:
+		m.appendOutput(string(msg))
+		return nil
 
 	case doneMsg:
 		m.busy, m.cancel = false, nil
 		if msg.quit {
-			return m, tea.Quit
+			return tea.Quit
 		}
 		m.refresh()
 		m.setPrompt()
-		return m, m.input.Focus()
+		return m.input.Focus()
 
 	case editorMsg:
 		if msg.err != nil {
-			return m, tea.Println("/edit: ", msg.err)
+			m.appendOutput(fmt.Sprint("/edit: ", msg.err))
+			return nil
 		}
 		m.input.SetValue(strings.TrimRight(msg.text, "\n"))
-		return m, nil
+		return nil
+
+	case tea.MouseWheelMsg:
+		if m.overlay {
+			m.ov, _ = m.ov.Update(msg)
+			return nil
+		}
+		m.vp, _ = m.vp.Update(msg)
+		m.scrolled()
+		return nil
 
 	case tea.KeyPressMsg:
+		if m.overlay {
+			m.overlayKey(msg)
+			return nil
+		}
+		if m.scrollKey(msg) {
+			return nil
+		}
+		if msg.String() == "ctrl+e" {
+			if !m.openCard() {
+				m.appendOutput("No active exercise. /next starts one.")
+			}
+			return nil
+		}
 		if !m.busy {
 			if m.menu {
-				return m, m.menuKey(msg)
+				return m.menuKey(msg)
 			}
 			if cmd, ok := m.slashKey(msg); ok {
-				return m, cmd
+				return cmd
 			}
 		}
 		switch msg.String() {
@@ -203,35 +403,71 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if !m.busy {
 				m.menu, m.menuSel = true, 0
 				m.input.Blur()
-				return m, nil
+				return nil
 			}
 		case "ctrl+c":
 			if m.busy && m.cancel != nil {
 				m.cancel()
-				return m, nil
+				return nil
 			}
 			if m.input.Value() != "" {
 				m.input.Reset()
-				return m, nil
+				return nil
 			}
-			return m, m.quit()
+			return m.quit()
 		case "ctrl+d":
 			if !m.busy && m.input.Value() == "" {
-				return m, m.quit()
+				return m.quit()
 			}
 		case "enter":
 			if m.busy {
-				return m, nil
+				return nil
 			}
-			return m, m.submit()
+			return m.submit()
 		}
 		if m.busy {
-			return m, nil
+			return nil
 		}
 	}
 	var cmd tea.Cmd
 	m.input, cmd = m.input.Update(msg)
-	return m, cmd
+	return cmd
+}
+
+// scrollKey scrolls the transcript: PgUp/PgDn always, Ctrl+Home/Ctrl+End
+// to the top or bottom, and Home/End too while the input is empty (in
+// text they move the cursor).
+func (m *model) scrollKey(msg tea.KeyPressMsg) bool {
+	free := m.busy || m.menu || m.input.Value() == ""
+	switch k := msg.String(); {
+	case k == "pgup":
+		m.vp.PageUp()
+	case k == "pgdown":
+		m.vp.PageDown()
+	case k == "ctrl+home" || k == "home" && free:
+		m.vp.GotoTop()
+	case k == "ctrl+end" || k == "end" && free:
+		m.vp.GotoBottom()
+	default:
+		return false
+	}
+	m.scrolled()
+	return true
+}
+
+// overlayKey handles a key while the card is open: Esc (or Ctrl+E, q)
+// closes it, leaving the transcript where it was; the rest scroll it.
+func (m *model) overlayKey(msg tea.KeyPressMsg) {
+	switch msg.String() {
+	case "esc", "ctrl+e", "q", "ctrl+c":
+		m.overlay = false
+	case "home", "ctrl+home", "g":
+		m.ov.GotoTop()
+	case "end", "ctrl+end", "G":
+		m.ov.GotoBottom()
+	default:
+		m.ov, _ = m.ov.Update(msg)
+	}
 }
 
 func (m *model) quit() tea.Cmd {
@@ -245,28 +481,34 @@ func (m *model) submit() tea.Cmd {
 	if strings.TrimSpace(text) == "" {
 		return nil
 	}
+	// /show opens the card over the transcript rather than printing it
+	// again.
+	if strings.TrimSpace(text) == "/show" && m.openCard() {
+		return nil
+	}
 	// Your message sits between blank lines, so it stands apart from the
-	// output above and the reply below. (Println drops empty lines, hence
-	// the spaces.)
+	// output above and the reply below; sending brings the newest output
+	// back into view.
 	prompt := m.s.Prompt()
 	body := strings.ReplaceAll(text, "\n", "\n"+strings.Repeat(" ", len([]rune(prompt))))
-	echo := tea.Println(" \n" + promptStyle.Render(prompt) + echoStyle.Render(body) + "\n ")
+	m.follow, m.unseen = true, false
+	m.appendOutput("\n" + promptStyle.Render(prompt) + echoStyle.Render(body) + "\n")
 	if strings.TrimSpace(text) == "/edit" {
-		return tea.Sequence(echo, m.editor())
+		return m.editor()
 	}
 	m.busy = true
 	m.input.Blur()
-	return tea.Sequence(echo, m.exec(text))
+	return m.exec(text)
 }
 
 // exec runs one line through the session in the background, streaming its
-// output above the input box.
+// output into the transcript.
 func (m *model) exec(line string) tea.Cmd {
 	ctx, cancel := context.WithCancel(m.ctx)
 	m.cancel = cancel
 	return func() tea.Msg {
 		defer cancel()
-		w := &lineWriter{prog: m.prog}
+		w := &lineWriter{send: m.send}
 		quit := m.s.Handle(ctx, line, w)
 		w.Flush()
 		return doneMsg{quit: quit}
@@ -301,10 +543,13 @@ func (m *model) editor() tea.Cmd {
 	})
 }
 
-// refresh reloads the actions; only between commands.
+// refresh reloads the actions, the header and the card; only between
+// commands.
 func (m *model) refresh() {
 	m.actions = m.s.Actions()
 	m.menuSel = min(m.menuSel, max(len(m.actions)-1, 0))
+	m.status = m.s.Status()
+	m.card = m.renderCard()
 }
 
 // menuKey handles a key while the action menu has the focus.
@@ -326,7 +571,11 @@ func (m *model) menuKey(msg tea.KeyPressMsg) tea.Cmd {
 			return m.input.Focus()
 		}
 		m.input.SetValue(a.Line)
-		return m.submit()
+		cmd := m.submit()
+		if !m.busy {
+			return tea.Batch(cmd, m.input.Focus())
+		}
+		return cmd
 	}
 	return nil
 }
@@ -385,6 +634,41 @@ func (m *model) complete(c command) {
 	m.slashSel = 0
 }
 
+// header is the line pinned at the top: what's active, its Concept and
+// Mastery and the last /check, or when idle what's due.
+func (m *model) header() string {
+	st := m.status
+	title := "conq"
+	if st.Title != "" {
+		title = st.Title
+	}
+	right := ""
+	if st.Check != "" {
+		right = st.Check + " "
+	}
+	room := max(m.width-ansi.StringWidth(right), 0)
+	left := ansi.Truncate(" "+title, room, "…")
+	detail := ""
+	if st.Detail != "" {
+		detail = ansi.Truncate("  "+st.Detail, max(room-ansi.StringWidth(left), 0), "…")
+	}
+	pad := max(m.width-ansi.StringWidth(left)-ansi.StringWidth(detail)-ansi.StringWidth(right), 0)
+	checkStyle := headerFailStyle
+	if st.Passed {
+		checkStyle = headerPassStyle
+	}
+	return headerTitleStyle.Render(left) + headerStyle.Render(detail+strings.Repeat(" ", pad)) + checkStyle.Render(right)
+}
+
+// keyHints is the line pinned at the bottom.
+func (m *model) keyHints() string {
+	hint := "pgup/pgdn scroll · ctrl+home/end top/bottom · ctrl+e exercise"
+	if m.mouse {
+		hint += " · shift+drag selects text"
+	}
+	return hintStyle.Render(ansi.Truncate(hint, max(m.width-1, 10), "…"))
+}
+
 // menuBar renders the actions, highlighting the selection when the menu
 // has the focus.
 func (m *model) menuBar() string {
@@ -436,15 +720,36 @@ func (m *model) slashMenu(ms []command) string {
 	return strings.Join(lines, "\n")
 }
 
-func (m *model) View() tea.View {
+// bottom is everything pinned below the transcript: a spacer (or the
+// new-output hint), the input or the working line, the menus and the key
+// hints.
+func (m *model) bottom() string {
+	top := ""
+	if m.unseen {
+		top = unseenStyle.Render(" ↓ new output · ctrl+end to jump ")
+	}
 	if m.busy {
-		return tea.NewView("\n" + busyStyle.Render("  working… (ctrl+c cancels)"))
+		return top + "\n" + busyStyle.Render("  working… (ctrl+c cancels)") + "\n\n" + m.keyHints()
 	}
 	below := m.menuBar()
 	if ms := m.slashMatches(); len(ms) > 0 && !m.menu {
 		below = m.slashMenu(ms)
 	}
-	// Blank lines set the input apart from the text above and the menu
-	// below.
-	return tea.NewView("\n" + m.input.View() + "\n\n" + below)
+	return top + "\n" + m.input.View() + "\n\n" + below + "\n" + m.keyHints()
+}
+
+func (m *model) View() tea.View {
+	var content string
+	if m.overlay {
+		hint := hintStyle.Render(ansi.Truncate(" esc back · pgup/pgdn ↑/↓ scroll · home/end top/bottom", max(m.width-1, 10), "…"))
+		content = m.header() + "\n" + m.ov.View() + "\n" + hint
+	} else {
+		content = m.header() + "\n" + m.vp.View() + "\n" + m.bottom()
+	}
+	v := tea.NewView(content)
+	v.AltScreen = true
+	if m.mouse {
+		v.MouseMode = tea.MouseModeCellMotion
+	}
+	return v
 }

@@ -111,7 +111,10 @@ func runShell(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return shell.Run(ctx, s, os.Stdin, os.Stdout, isTerminal(os.Stdin) && isTerminal(os.Stdout))
+	return shell.Run(ctx, s, os.Stdin, os.Stdout, shell.RunOptions{
+		Interactive: isTerminal(os.Stdin) && isTerminal(os.Stdout),
+		Mouse:       cfg.Mouse(),
+	})
 }
 
 // newTutor picks the configured Tutor backend: with none configured, the
