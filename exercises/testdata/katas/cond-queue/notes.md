@@ -1,0 +1,5 @@
+- A Cond is a waiting room attached to a mutex: `Wait` unlocks it, sleeps, and locks it again before returning, so the condition is always checked and acted on under the lock.
+- `for !condition { c.Wait() }`, never `if`: by the time a woken goroutine has the lock again, another one may have taken the item or the free slot (and `Broadcast` wakes everyone).
+- Two Conds sharing one mutex, `notEmpty` and `notFull`, let each side `Signal` exactly the kind of waiter it unblocks. With one Cond and `Signal`, a getter's wake-up can land on another getter while a putter sleeps on, and everything stalls.
+- Signal after changing the state, while still holding the lock (or right after unlocking); a Signal sent before anyone waits is simply lost, which is why the loop checks state, not signals.
+- In most Go code a buffered channel is this queue already; Cond earns its place when the condition isn't "a value arrived" (several conditions, or waking everyone with `Broadcast`).

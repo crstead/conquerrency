@@ -1,0 +1,5 @@
+- `ctx, cancel := context.WithTimeout(ctx, d)` then `defer cancel()` on the next line: `cancel` frees the timer as soon as `Call` returns, rather than when the deadline fires (`go vet` warns when it's dropped).
+- Derive from the caller's `ctx`, not `context.Background()`, so the caller's own cancellation and earlier deadlines still apply.
+- The result channel has a buffer of 1: if `Call` has already returned, the goroutine's one send still succeeds and it exits. An unbuffered channel leaks one goroutine per timeout, for ever.
+- Return `ctx.Err()` from the `Done` case; it says which of the two ended the call. Don't wrap the return values of an abandoned call: discard them.
+- The timeout doesn't stop `slow`; it only stops waiting for it. If `slow` could take a `ctx`, passing one down is what actually cancels the work.

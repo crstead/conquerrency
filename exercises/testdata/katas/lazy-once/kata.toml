@@ -1,0 +1,2 @@
+id = "lazy-once"
+title = "Lazy initialisation with sync.Once and sync.OnceValue"

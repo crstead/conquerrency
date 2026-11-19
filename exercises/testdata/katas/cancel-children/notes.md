@@ -1,0 +1,5 @@
+- Contexts form a tree: cancelling one cancels everything derived from it, never its parent. So the workers stop either when `stop` cancels their own context or when anything above it is cancelled, with no extra code.
+- `stop` is "cancel, then wait": cancelling only asks the workers to stop; `wg.Wait()` is what guarantees they have, so whatever the caller does next can't overlap with them.
+- Derive from `parent`, not `context.Background()`: otherwise the caller's cancellation, deadline and values never reach the workers.
+- `cancel` is safe to call many times and from any goroutine, and calling it releases the context's resources; every `WithCancel` needs its `cancel` called eventually, and here `stop` is that call.
+- One shared child context is enough when the group lives and dies together; give each worker its own `WithCancel` only if they need stopping one by one.

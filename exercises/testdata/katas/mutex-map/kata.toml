@@ -1,0 +1,3 @@
+id = "mutex-map"
+title = "A mutex-guarded map"
+concepts = ["race-shared-state"]

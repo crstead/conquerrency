@@ -1,0 +1,2 @@
+id = "cond-queue"
+title = "A blocking bounded queue with sync.Cond"

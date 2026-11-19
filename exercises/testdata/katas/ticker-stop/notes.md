@@ -1,0 +1,5 @@
+- Two channels, two directions: `stop` closes `done` to ask the loop to end, and the loop closes `exited` (deferred) to say it has. Closing `done` alone only asks; without waiting on `exited`, a tick can still be running, or about to start, after `stop` returns.
+- `defer ticker.Stop()` inside the goroutine, so the ticker is released however the loop ends. (Since Go 1.23 an unstopped ticker is garbage-collected, but stopping it says when it's finished.)
+- `time.Tick` can't be stopped, and a `time.Sleep` loop can't be interrupted: `stop` would have to wait out the whole interval.
+- A ticker drops ticks rather than queueing them when `tick` runs long, so ticks never overlap or pile up; they all run in the one goroutine.
+- `select` picks at random when both `done` and a tick are ready, so one extra tick may run after `stop` is called; it still finishes before `stop` returns.

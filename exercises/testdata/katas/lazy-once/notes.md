@@ -1,0 +1,5 @@
+- `once.Do(f)` runs `f` exactly once, and every other caller blocks until it has returned; the writes `f` makes are then visible to all of them, so reading `c.conn` after `Do` needs no lock.
+- `sync.OnceValue(f)` (Go 1.21) packages the same thing with the result: it returns a function that calls `f` once and then hands back the cached value. Create it once (in `New`, or a package-level `var`); calling `sync.OnceValue` inside the method makes a fresh one each time and loads every time.
+- The hand-rolled `if c.conn == nil { c.conn = dial() }` races, and dials more than once when callers overlap; a mutex plus a `done` bool works but is what `Once` already is.
+- A `sync.Once` must not be copied after first use, so keep the struct behind a pointer.
+- If `f` panics, `Once` still counts it as done and later calls get the zero value; `OnceValue` re-panics on every call instead. Calling `Do` on the same `Once` from inside `f` deadlocks.
