@@ -58,6 +58,8 @@ func helpText() string {
 	b.WriteString("Anything else is a message for the Tutor chat.\n")
 	b.WriteString("Enter sends; Shift+Enter or Alt+Enter inserts a new line.\n")
 	b.WriteString("Tab opens the action menu; typing / lists matching commands.\n")
+	b.WriteString("PgUp/PgDn or the mouse wheel scroll; Ctrl+Home/Ctrl+End jump to the top or bottom.\n")
+	b.WriteString("Ctrl+E opens the exercise or Kata; Esc closes it. Hold Shift to select text with the mouse.\n")
 	return b.String()
 }
 
