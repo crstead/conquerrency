@@ -1,0 +1,4 @@
+- Shadow the outputs with local copies for each value, then `select` twice: whichever send happens first sets its copy to `nil`, so the second pass can only send to the other one. That's the nil-channel trick doing the bookkeeping.
+- Sending to `out1` then `out2` in sequence deadlocks as soon as one consumer reads the second output first, and a slow consumer on either side holds up both: a tee runs at the pace of its slowest reader.
+- Every wait also watches `done`, so a consumer that stops reading doesn't leak the goroutine; the receive from `in` needs it too, since `in` may never close.
+- A goroutine per send, or buffered outputs, look like they decouple the consumers, but they reorder values or just postpone the stall until the buffer fills.

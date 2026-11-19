@@ -1,0 +1,5 @@
+- Each goroutine selects on its own input and on the result: the result closing is what tells the others to stop. Without that second case they wait for ever on inputs that never close.
+- Closing a closed channel panics, and several inputs can close at the same moment, so the close goes through a `sync.Once`.
+- The loop variable is per-iteration since Go 1.22, so each goroutine gets its own input without copying.
+- *Concurrency in Go* builds the same thing recursively (split the inputs in halves, one goroutine per level); `reflect.Select` does it in one goroutine. The Once version is the easiest to get right.
+- In real code a `context.Context` usually plays this role (`context.AfterFunc`, or a derived context per source); the or-channel is the shape underneath.

@@ -1,0 +1,5 @@
+- The loop is "try to send; if full, try to drop one; try again", both steps a `select` with `default`, so `Put` never blocks whatever other goroutines are doing.
+- The drop must be non-blocking too: between the failed send and the drop, a `Get` may have emptied the queue, and a plain `<-ch` would then wait for ever. Likewise a plain send after the drop: another putter may have taken the freed slot.
+- Checking `len(ch) == cap(ch)` first is a race for the same reason: by the time you act on the answer it can be stale.
+- With many putters, one `Put` may have to drop more than once, because another putter filled the slot it freed; the loop handles that.
+- Drop-oldest suits "latest state wins" data (sensor readings, progress updates); drop-newest (`TrySend`) suits work where the earliest items matter more.

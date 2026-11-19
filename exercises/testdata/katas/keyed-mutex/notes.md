@@ -1,0 +1,5 @@
+- Two levels of locking: the map mutex is held for a few instructions, to find or create the entry and bump its count; the per-key mutex is what goroutines actually wait on, with the map mutex released.
+- Waiting on the key while holding the map mutex deadlocks: the holder's `Unlock` needs the map mutex to get out.
+- The count must include waiters, not just the holder, and it's incremented before waiting. Otherwise `Unlock` deletes an entry someone is still waiting on, the next `Lock` creates a new one, and two goroutines hold the same key.
+- Unlock the per-key mutex after updating the map; the entry pointer stays valid even once it's deleted.
+- A map that only ever grows (one mutex per key ever seen) is the usual leak; with unbounded keys such as user ids it's a memory leak in production.
