@@ -1,0 +1,5 @@
+- A receive from a closed channel succeeds at once, for every receiver, for ever: `close` is Go's broadcast, and it doesn't need to know how many are listening.
+- A send wakes exactly one receiver, and an unbuffered send with nobody waiting blocks the opener; sending "n times" needs n, and misses anyone who arrives late.
+- `chan struct{}` carries no data, only the close. Make it in the constructor: a nil channel blocks a receive for ever, and the zero `Gate` would never open.
+- `close` panics the second time. Here `Open` is called once; when it might not be, wrap it in `sync.Once`.
+- Expose `<-chan struct{}` (as `ctx.Done()` does) when callers need to wait on the gate inside a `select`.

@@ -1,0 +1,5 @@
+- `LoadOrStore` checks and inserts in one step: of all the racing callers exactly one stores, and every caller gets back the value that won (`loaded` tells you whether it was yours). Always return its result, never the value you just built.
+- `Load` then `Store` leaves a gap in which two callers both miss and both store; the second overwrites the first, and the callers end up holding different connections.
+- `Load` first, because `LoadOrStore(k, build(k))` evaluates `build` on every call, hits included. Losing builders still waste a `build`; if that's expensive or has side effects, store a per-key `sync.Once` (or use single-flight) instead.
+- `sync.Map` is meant for keys written once and read many times, or disjoint keys per goroutine; for most other uses a plain map behind a `Mutex` is simpler and as fast. Its values are `any`, so type-assert on the way out.
+- `Range` sees a consistent view of each key but not a snapshot of the whole map; keys stored during the walk may or may not appear.

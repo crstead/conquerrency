@@ -1,0 +1,2 @@
+id = "atomic-pointer-swap"
+title = "Hot-swap a config with atomic.Pointer"

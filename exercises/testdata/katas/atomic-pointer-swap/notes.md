@@ -1,0 +1,5 @@
+- Copy-on-write: the pointed-to `Config` is immutable, so readers need no lock; a change builds a new value and swaps the pointer in one atomic step. Readers see either the old config or the new one, never half of each.
+- `Load` then `Store` loses updates: two updaters both read the same old config, and the second `Store` wipes out the first's change. `CompareAndSwap(old, new)` only installs `new` if nobody has swapped since you read `old`; otherwise loop and recompute.
+- Never modify `*h.Load()` in place: that's a data race with every reader, and the very thing the pointer swap avoids. Pass `f` a copy (`*old`), and take the address of its result.
+- `atomic.Pointer[T]` (Go 1.19) is typed; the older `atomic.Value` needs type assertions and panics on inconsistent types.
+- Suits read-mostly data (config, routing tables); under heavy write contention the CAS loop retries a lot and a mutex is simpler.

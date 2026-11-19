@@ -1,0 +1,5 @@
+- `Get`, `Reset`, use, copy out, `Put`. A pooled object comes back in whatever state its last user left it, so reset it right after `Get`: resetting before `Put` instead trusts every other user of the pool to have done the same.
+- After `Put` the buffer belongs to the pool: anything still pointing into it (`buf.Bytes()`, a slice of it) may be overwritten by the next `Get`. Copy with `bytes.Clone` or `buf.String()` first.
+- `New` makes `Get` never return nil; the type assertion `bufPool.Get().(*bytes.Buffer)` then can't fail. Pool pointers, not values: putting a `bytes.Buffer` (not `*`) into an `any` allocates, which defeats the point.
+- The pool is a cache, not a store: the GC may empty it at any time, and `Put` may drop items. Never rely on getting back a particular object, or on objects staying there.
+- Don't `Put` very large buffers back (check `buf.Cap()`): one huge request would otherwise pin that memory for everyone.

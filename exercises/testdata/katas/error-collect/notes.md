@@ -1,0 +1,5 @@
+- One error slot per task, `make([]error, len(tasks))`, filled in by index: no lock, and the order is the task order whatever order they finish in.
+- `errors.Join` skips `nil`s and returns `nil` when every argument is `nil`, so it does the filtering and the "no errors" case for you.
+- Appending to a shared slice from the goroutines races, and even under a mutex gives finishing order, so the joined message changes from run to run.
+- errgroup is the wrong tool here: it keeps only the first error. Use it when one failure should cancel the rest, and this when you want the full report.
+- The joined error unwraps to all of them: `errors.Is` and `errors.As` see every one.
