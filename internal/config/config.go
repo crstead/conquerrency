@@ -27,7 +27,14 @@ type Config struct {
 		Count   int    `toml:"count"`
 		Timeout string `toml:"timeout"`
 	} `toml:"check"`
+	Shell struct {
+		Mouse *bool `toml:"mouse"` // unset: true
+	} `toml:"shell"`
 }
+
+// Mouse reports whether the shell captures the mouse, for wheel
+// scrolling; on unless shell.mouse is false.
+func (c Config) Mouse() bool { return c.Shell.Mouse == nil || *c.Shell.Mouse }
 
 // Example is written as documentation by `conq config` (and in the README).
 const Example = `# ~/.config/conquerrency/config.toml
@@ -41,6 +48,9 @@ const Example = `# ~/.config/conquerrency/config.toml
 # cpu = "1,2,4"
 # count = 5
 # timeout = "10s"
+
+[shell]
+# mouse = true      # the wheel scrolls; hold Shift to select text. false: no capture
 `
 
 // DefaultPath is config.toml under $XDG_CONFIG_HOME (default ~/.config).

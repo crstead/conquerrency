@@ -31,6 +31,8 @@ mkdir -p ~/go-practice && cd ~/go-practice && conq
 
 Type `/next` (or press **Tab** for a menu of what makes sense now). The task appears as a card and its files go in `./workspace/<id>/`: open them in your editor. Plain text goes to the Tutor; Enter sends, Shift+Enter adds a line. Typing **/** lists commands, and after `/practice ` or `/tutor ` the choices, filtered fuzzily (`/practice wgfan` finds *WaitGroup fan-in with close*).
 
+`conq` takes over the terminal while it runs, as Neovim does, and gives it back on exit with a short note of what's in progress and what's due. The header shows the exercise, its Mastery and your last `/check`. **PgUp/PgDn** or the mouse wheel scroll the output, **Ctrl+Home/Ctrl+End** (or Home/End with an empty input) jump to the top or bottom, and `/show` or **Ctrl+E** opens the task full-screen; **Esc** closes it. Hold **Shift** to select text with the mouse, or set `mouse = false` under `[shell]` in the config.
+
 ### Exercises
 
 - **Construction**: fix or write code. `/check` runs it with the race detector, many times on 1, 2 and 4 CPUs, with leak and deadlock checks and hidden tests that reject tempting wrong fixes.
@@ -74,7 +76,7 @@ The result sets the Concept's **Mastery** (1–5), and Mastery sets when it's ne
 | `/reference` | the Canonical version of the current or last Kata, once seen |
 | `/map` | roadmap: Katas, then Concepts by level with Mastery and what each waits on |
 | `/stats` | Mastery, upcoming Reviews, most missed, Katas |
-| `/show` | show the current task again |
+| `/show` | open the current task full-screen (Ctrl+E; Esc closes) |
 | `/edit` | write a long message in `$EDITOR` |
 | `/tutor [codex\|claude\|none]` | show or switch the Tutor (saved) |
 | `/quit` | leave; unfinished work resumes next time |
@@ -94,6 +96,9 @@ The Tutor is the `codex` or `claude` CLI you already use, on your own subscripti
 # cpu = "1,2,4"
 # count = 5
 # timeout = "10s"
+
+[shell]
+# mouse = true        # false: don't capture the mouse (no wheel scrolling)
 ```
 
 Your history is an append-only log in `~/.local/share/conquerrency/` (or `$XDG_DATA_HOME`). Tutor sessions run in `~/.cache/conquerrency/tutor`.

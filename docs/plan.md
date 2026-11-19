@@ -21,7 +21,7 @@ exercises/           embed.go (package exercises); content in testdata/ (curricu
 
 ## Phases
 
-Status: phases 0–7 done, first batch written and verified (M4): 24 exercises, then 12 more (an Analysis at Difficulty 1 and a Construction at Difficulty 3 per Concept), 36 in all. Phase 8: the engine is done (loader, selftest, Reps and Kata state, shell) with the first 3 Katas; the other 32 of the first batch are still to be written.
+Status: phases 0–7 done, first batch written and verified (M4): 24 exercises, then 12 more (an Analysis at Difficulty 1 and a Construction at Difficulty 3 per Concept), 36 in all. Phase 8: the engine is done (loader, selftest, Reps and Kata state, shell) with the first 3 Katas; the other 32 of the first batch are still to be written. Phase 9 (the full-screen shell) is done.
 
 ### 0. Skeleton
 Go module, `cmd/conq` that prints the splash screen, a `Makefile` (`build`, `test`, `selftest`), a `.gitignore` for `workspace/`.
@@ -49,7 +49,7 @@ ADR 0003 depends on selftest, so it comes before any real content.
 ### 4. Session shell, self-graded (**first end-to-end milestone**)
 - Workspace lifecycle: `/next`, `/practice`, `/skip`, `/giveup`, with the directory deleted when the Attempt ends.
 - `/check`, `/run`, `/stats`.
-- Input via Bubble Tea v2 running inline (no full-screen takeover): Enter sends, Shift+Enter inserts a new line (kitty keyboard protocol), Alt+Enter as a fallback on other terminals, `/edit` opens `$EDITOR` for long messages.
+- Input via Bubble Tea v2 running inline (no full-screen takeover): Enter sends, Shift+Enter inserts a new line (kitty keyboard protocol), Alt+Enter as a fallback on other terminals, `/edit` opens `$EDITOR` for long messages. (Superseded by the full-screen shell, phase 9.)
 - Config at `~/.config/conquerrency/config.toml`: Tutor backend, model override, default check repetition and timeout.
 - `/verdict` in self-graded mode: show the explanation + Rubric, you choose pass / partly correct / fail.
 - From here on the app is usable every day, even before the Tutor exists.
@@ -81,6 +81,13 @@ See design.md, "Katas".
 - Reps in the log; Fluency, in-play and maintenance state derived from it.
 - Shell: `/warmup`, `/reference`, Kata-aware `/check`, `/skip`, `/giveup`, the first-session suggestion, the `/stats` line, and `/next` holding back Concepts whose Katas aren't fluent.
 - Content: the 35 Katas of the first batch, in order.
+
+### 9. Full-screen shell (done)
+See [ADR 0005](adr/0005-full-screen-shell.md).
+- `conq` runs in the alternate screen: a header (exercise or Kata, Concept and Mastery, last `/check`; what's due when idle), one scrolling transcript and the input, menus and key hints pinned at the bottom. Re-laid out and re-wrapped on resize.
+- All output, the splash included, goes into the transcript, which follows new output unless you've scrolled up ("↓ new output"). PgUp/PgDn, the wheel, Ctrl+Home/Ctrl+End, and Home/End while the input is empty.
+- `/show` and Ctrl+E open the card as a full-screen overlay; Esc closes it. The card appears in the transcript once, when the exercise or Rep starts or resumes.
+- Mouse capture on by default, `[shell] mouse = false` turns it off. On quit, a 2–3 line summary on the normal screen. Non-terminal output stays plain.
 
 ## Under discussion
 

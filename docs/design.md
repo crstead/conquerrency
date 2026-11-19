@@ -87,7 +87,7 @@ Composition (pipelines with cancellation, batchers, graceful shutdown and so on)
 
 ## Interface
 
-`conq` is a line-based session shell, kept in a terminal pane beside your editor (ADR 0004). The ASCII logo is its splash screen. Plain text goes to the Tutor; commands:
+`conq` is a session shell kept in a terminal pane beside your editor (ADR 0004). It runs full-screen in the terminal's alternate screen, as Neovim and `less` do (ADR 0005): a slim header at the top, one scrolling transcript, and the input, menus and key hints pinned at the bottom. The ASCII logo opens the transcript. Plain text goes to the Tutor; commands:
 
 | Command | Effect |
 |---|---|
@@ -103,14 +103,17 @@ Composition (pipelines with cancellation, batchers, graceful shutdown and so on)
 | `/map` | the roadmap by level, with each Concept's Mastery, due date and what it waits on (prerequisites, or Katas not yet fluent) |
 | `/stats` | Concepts by Mastery, upcoming Reviews, most missed Concepts |
 | `/edit` | write a long message in `$EDITOR` |
-| `/show` | show the active exercise again |
+| `/show` | open the active exercise's card over the transcript (also Ctrl+E; Esc closes it) |
 | `/quit` | leave; an active Attempt resumes next time |
 
 - `/run` for Analysis runs the program twice: first without `-race`, because the race detector stops the runtime from reporting deadlocks, then with `-race` if the first run finished. It's only available once you've answered in the chat. For Construction it runs your visible tests once.
 - Self-grading (no Tutor): `/verdict` shows the Rubric (and for Analysis the expected answer) and you choose. A pass needs the checks to pass (Construction) and your reasoning stated in the chat, as with the Tutor.
-- Input: Enter sends, Shift+Enter inserts a new line (Alt+Enter on terminals without the kitty keyboard protocol), `/edit` opens `$EDITOR` for long messages. The input box runs inline, over an action menu of what makes sense now (Tab to focus, ←/→, Enter); typing `/` lists matching commands. The shell never takes over the full screen.
-- Where things stand is shown in the text, not a status bar: the lesson card gives the Concept's Mastery, and a one-line overview (Reviews due, Concepts not started) follows startup and every recorded Attempt.
-- Settings live in `~/.config/conquerrency/config.toml`: Tutor backend, model override, default check repetition and timeout.
+- Input: Enter sends, Shift+Enter inserts a new line (Alt+Enter on terminals without the kitty keyboard protocol), `/edit` opens `$EDITOR` for long messages. Under the input sits an action menu of what makes sense now (Tab to focus, ←/→, Enter); typing `/` lists matching commands.
+- Screen: the header shows the active exercise or Kata (title, Concept and Mastery or the Rep, and the last `/check` as ✔ or ✘), or when idle what's due. All output goes into the transcript, which follows the newest output unless you've scrolled up (then a "↓ new output" hint shows). PgUp/PgDn and the mouse wheel scroll it; Ctrl+Home/Ctrl+End jump to the top or bottom, and so do Home/End while the input is empty. Up/Down stay with the input. The mouse is captured for the wheel, so selecting text needs Shift; `mouse = false` under `[shell]` in the config turns capture off. There's no folding and no search.
+- The exercise card appears once in the transcript, when the exercise or Rep starts or resumes. `/show` and Ctrl+E open it full-screen over the transcript (scrollable); Esc returns to the transcript where you left it.
+- The transcript isn't kept: on `/quit` (or Ctrl+D, Ctrl+C on an empty input) the normal terminal comes back with a 2–3 line summary (what's in progress and resumes next time, the next Review and Warm-up), and resuming starts a fresh screen with the card. When stdout isn't a terminal, output is plain text, line by line.
+- A one-line overview (Reviews due, Concepts not started) also follows startup and every recorded Attempt.
+- Settings live in `~/.config/conquerrency/config.toml`: Tutor backend, model override, default check repetition and timeout, mouse capture.
 - One active exercise at a time, written to `./workspace/<exercise-id>/`, which is a Go module. Construction exercises get starter code plus visible example tests; `/check` copies your code into a temp directory together with the hidden Bespoke tests. Analysis exercises get the subject code as a `.go` file for reading in your editor.
 - When an Attempt ends, its workspace directory is deleted.
 
