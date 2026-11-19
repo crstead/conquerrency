@@ -28,14 +28,13 @@ It deadlocks.
 2. Second point.
 `
 
-const constructionPrompt = `## What it should do
-Hands back every job.
-
-## What goes wrong
-It never returns.
+const constructionPrompt = `Enqueue hands back jobs.
 
 ## Your task
-Fix it.
+It never returns. Fix it.
+
+## Requirements
+- Every job is handed back.
 `
 
 const analysisPrompt = `## Questions
@@ -161,11 +160,15 @@ func TestPromptSections(t *testing.T) {
 		{"construction ok", constructionPrompt, true, ""},
 		{"analysis ok", analysisPrompt, false, ""},
 		{"analysis with the program", "## The program\nIt sums.\n\n## Questions\n1. What?\n", false, ""},
-		{"text first", "Hello.\n\n" + constructionPrompt, true, "text before the first section"},
-		{"missing task", "## What it should do\nA.\n\n## What goes wrong\nB.\n", true, "sections are"},
+		{"analysis text first", "Hello.\n\n" + analysisPrompt, false, "text before the first section"},
+		{"no setting", "## Your task\nA.\n\n## Requirements\n- B.\n", true, "no setting paragraph"},
+		{"missing requirements", "S.\n\n## Your task\nA.\n", true, "sections are"},
+		{"swapped", "S.\n\n## Requirements\n- B.\n\n## Your task\nA.\n", true, "sections are"},
+		{"old headings", "S.\n\n## What it should do\nA.\n\n## What goes wrong\nB.\n\n## Your task\nC.\n", true, "sections are"},
 		{"out of order", "## Questions\n1. What?\n\n## The program\nIt.\n", false, "sections are"},
 		{"questions not numbered", "## Questions\nWhat?\n", false, "numbered list"},
-		{"empty section", "## What it should do\n\n## What goes wrong\nB.\n\n## Your task\nC.\n", true, "is empty"},
+		{"empty task", "S.\n\n## Your task\n\n## Requirements\n- B.\n", true, "is empty"},
+		{"empty requirements", "S.\n\n## Your task\nA.\n\n## Requirements\n", true, "is empty"},
 		{"boilerplate", constructionPrompt + "\nYour workspace has x.go.\n", true, "added by the app"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
