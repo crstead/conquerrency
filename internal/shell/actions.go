@@ -30,7 +30,6 @@ var commands = []command{
 	{name: "/reference", arg: "", desc: "the Canonical version of the active or last Kata, once seen"},
 	{name: "/map", arg: "", desc: "the roadmap: where you are and what's left"},
 	{name: "/stats", arg: "", desc: "Concepts by Mastery, upcoming Reviews, most missed, Katas"},
-	{name: "/show", arg: "", desc: "open the active exercise or Kata (ctrl+e; esc closes)"},
 	{name: "/edit", arg: "", desc: "write a long message in $EDITOR"},
 	{name: "/tutor", arg: "[codex|claude|none]", desc: "show or switch the Tutor (saved)"},
 	{name: "/help", arg: "", desc: "list the commands"},
@@ -101,7 +100,6 @@ func (s *Session) Actions() []Action {
 		return []Action{
 			{Label: "Check", Line: "/check"},
 			{Label: "Run", Line: "/run"},
-			{Label: "Show Kata", Line: "/show"},
 			{Label: "Skip", Line: "/skip"},
 			{Label: "Give up", Line: "/giveup"},
 			{Label: "Map", Line: "/map"}, {Label: "Stats", Line: "/stats"},
@@ -115,7 +113,6 @@ func (s *Session) Actions() []Action {
 		}
 		a = append(a, Action{Label: "Run", Line: "/run"}, Action{Label: "Verdict", Line: "/verdict"})
 		return append(a,
-			Action{Label: "Show exercise", Line: "/show"},
 			Action{Label: "Skip", Line: "/skip"},
 			Action{Label: "Give up", Line: "/giveup"},
 			Action{Label: "Stats", Line: "/stats"},

@@ -113,7 +113,7 @@ func TestCleanFirstRepIsFluentAndMaintenanceComesBack(t *testing.T) {
 	if !strings.Contains(e.s.Prompt(), "wait-for-all>") {
 		t.Fatalf("second Rep = %q, want the due Kata", e.s.Prompt())
 	}
-	e.must("/show", "Fluent · maintenance Rep")
+	e.mustCard("Fluent · maintenance Rep")
 	e.do("/giveup")
 	if r := e.reps()[3]; !r.Maintenance || r.Clean {
 		t.Fatalf("maintenance rep = %+v", r)

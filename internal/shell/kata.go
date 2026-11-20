@@ -63,8 +63,6 @@ func (s *Session) handleRep(ctx context.Context, cmd, line, msg string, out io.W
 		s.endRep(attempts.Skip, out)
 	case "/giveup":
 		s.endRep(attempts.GiveUp, out)
-	case "/show":
-		s.describeKata("", out)
 	case "/verdict":
 		fmt.Fprintln(out, "Katas have no Verdict: a passing /check ends the Rep.")
 	case "/next", "/practice":

@@ -277,10 +277,6 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 		block(out, rendered(s.roadmap))
 	case "/stats":
 		s.stats(out)
-	case "/show":
-		if s.requireActive(out) {
-			s.describe("", out)
-		}
 	case "/tutor":
 		s.switchTutor(arg, out)
 	case "/help":

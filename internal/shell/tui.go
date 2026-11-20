@@ -802,12 +802,7 @@ func (m *model) submit() tea.Cmd {
 	if strings.TrimSpace(text) == "" {
 		return nil
 	}
-	// /show opens the card over the transcript rather than printing it
-	// again.
-	if strings.TrimSpace(text) == "/show" && m.openCard() {
-		return nil
-	}
-	// Views show over the transcript too, leaving it as it was.
+	// Views show over the transcript, as the card does, leaving it as it was.
 	if isView(text) {
 		m.input.Blur()
 		return m.startView(strings.TrimSpace(text))
