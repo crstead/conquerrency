@@ -1,0 +1,9 @@
+id = "conn-pool"
+title = "A database connection pool"
+kind = "construction"
+concept = "deadlock-lock-order"
+difficulty = 3
+claims = ["deadlock"]
+
+[check]
+timeout = "5s"

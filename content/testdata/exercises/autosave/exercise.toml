@@ -1,0 +1,6 @@
+id = "autosave"
+title = "Autosave for a document editor"
+kind = "construction"
+concept = "timer-lifetimes"
+difficulty = 3
+claims = []

@@ -1,0 +1,6 @@
+id = "import-stall"
+title = "Spotting a stalled upload"
+kind = "construction"
+concept = "timer-lifetimes"
+difficulty = 2
+claims = []

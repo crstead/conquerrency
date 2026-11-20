@@ -1,0 +1,9 @@
+id = "feature-flags"
+title = "Feature flags that depend on each other"
+kind = "analysis"
+concept = "deadlock-lock-order"
+difficulty = 1
+claims = ["deadlock"]
+
+[check]
+timeout = "3s"

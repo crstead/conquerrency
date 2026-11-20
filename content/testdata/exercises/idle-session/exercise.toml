@@ -1,0 +1,6 @@
+id = "idle-session"
+title = "Greying out an idle chat client"
+kind = "analysis"
+concept = "timer-lifetimes"
+difficulty = 2
+claims = ["deadlock"]

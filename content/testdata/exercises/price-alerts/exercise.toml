@@ -1,0 +1,9 @@
+id = "price-alerts"
+title = "A price alert that unsubscribes itself"
+kind = "analysis"
+concept = "deadlock-lock-order"
+difficulty = 2
+claims = ["deadlock"]
+
+[check]
+timeout = "3s"

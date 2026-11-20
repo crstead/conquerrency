@@ -1,0 +1,9 @@
+id = "resolver-cache"
+title = "A DNS cache for a web crawler"
+kind = "construction"
+concept = "deadlock-lock-order"
+difficulty = 2
+claims = ["deadlock"]
+
+[check]
+timeout = "5s"

@@ -1,0 +1,9 @@
+id = "price-list-export"
+title = "Exporting a price list during a sale"
+kind = "analysis"
+concept = "deadlock-lock-order"
+difficulty = 3
+claims = ["deadlock"]
+
+[check]
+timeout = "3s"
