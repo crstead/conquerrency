@@ -1,0 +1,6 @@
+id = "ledger-transfer"
+title = "A ledger that checks the balance first"
+kind = "analysis"
+concept = "owner-goroutine"
+difficulty = 2
+claims = ["deadlock"]

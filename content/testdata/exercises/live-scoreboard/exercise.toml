@@ -1,0 +1,6 @@
+id = "live-scoreboard"
+title = "The quiz-night scoreboard"
+kind = "construction"
+concept = "owner-goroutine"
+difficulty = 1
+claims = ["race"]

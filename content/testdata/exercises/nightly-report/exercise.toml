@@ -1,0 +1,6 @@
+id = "nightly-report"
+title = "The nightly report that never saves"
+kind = "analysis"
+concept = "errgroup-first-error"
+difficulty = 2
+output = "report not saved: context canceled\n"

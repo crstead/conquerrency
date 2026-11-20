@@ -1,0 +1,6 @@
+id = "api-quota"
+title = "Stopping the API quota"
+kind = "analysis"
+concept = "owner-goroutine"
+difficulty = 3
+claims = ["deadlock"]
