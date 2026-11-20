@@ -56,7 +56,8 @@ func helpText() string {
 		}
 	}
 	b.WriteString("Anything else is a message for the Tutor chat.\n")
-	b.WriteString("Enter sends; Shift+Enter or Alt+Enter inserts a new line.\n")
+	b.WriteString("Enter sends; Shift+Enter or Alt+Enter inserts a new line; Ctrl+G (or /edit) writes the message in $EDITOR.\n")
+	b.WriteString("A paste of more than 5 lines shows as a chip like [pasted 42 lines] and is sent in full, code fenced as Go.\n")
 	b.WriteString("Tab opens the action menu; typing / lists matching commands.\n")
 	b.WriteString("PgUp/PgDn or the mouse wheel scroll; Ctrl+Home/Ctrl+End jump to the top or bottom.\n")
 	b.WriteString("Ctrl+E opens the exercise or Kata; Ctrl+T the Tutor chat; Esc closes them. Hold Shift to select text with the mouse.\n")

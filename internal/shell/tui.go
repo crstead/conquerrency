@@ -16,6 +16,7 @@ import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/atotto/clipboard"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/term"
 )
@@ -159,6 +160,7 @@ type model struct {
 	prog   *progRef
 	send   func(tea.Msg) // sends to the program from a command's goroutine
 	input  textarea.Model
+	pastes []paste // long pastes, shown in the input as chips
 	busy   bool
 	cancel context.CancelFunc // cancels the running command
 
@@ -205,6 +207,9 @@ type model struct {
 	tutor   bool   // a Tutor is configured
 	grading bool   // at the grade prompt
 
+	// openEditor opens $EDITOR on a message; a field for the tests.
+	openEditor func(text string) tea.Cmd
+
 	menu     bool // the action menu has the focus
 	menuSel  int
 	slashSel int // selected entry of the slash menu
@@ -238,7 +243,9 @@ func newModel(ctx context.Context, s *Session, mouse bool) *model {
 	ta.ShowLineNumbers = false
 	ta.DynamicHeight = true
 	ta.MinHeight = 1
-	ta.MaxHeight = 12
+	ta.MaxHeight = inputMaxHeight
+	// Without this, the textarea stops new lines at MaxHeight lines.
+	ta.MaxContentHeight = 10000
 	ta.CharLimit = 0
 	ta.KeyMap.InsertNewline.SetKeys("shift+enter", "alt+enter", "ctrl+j")
 	// These keys scroll the transcript or open the card instead.
@@ -254,6 +261,7 @@ func newModel(ctx context.Context, s *Session, mouse bool) *model {
 	m := &model{ctx: ctx, s: s, prog: &progRef{}, input: ta, mouse: mouse, follow: true,
 		vp: viewport.New(), ov: viewport.New(), cv: viewport.New(), spinEvery: 100 * time.Millisecond, now: time.Now}
 	m.send = func(msg tea.Msg) { m.prog.Load().Send(msg) }
+	m.openEditor = m.editor
 	m.refresh()
 	m.setPrompt()
 	m.resize(80, 24)
@@ -303,8 +311,27 @@ func (m *model) resize(w, h int) {
 	}
 }
 
-// layout sizes the viewports to what the bottom leaves.
+// inputMaxHeight is the most lines the input shows at once; it grows
+// while the chat is open (see inputHeight).
+const inputMaxHeight = 12
+
+// inputHeight is the input's most lines: a third of the screen while the
+// chat is open, but leaving the popup a few lines.
+func (m *model) inputHeight() int {
+	if !m.chat {
+		return inputMaxHeight
+	}
+	// The rule, a blank line and the action bar; the popup's margin,
+	// borders and four lines.
+	return max(1, min(max(inputMaxHeight, m.height/3), m.height-3-7))
+}
+
+// layout sizes the input and the viewports to what the bottom leaves.
 func (m *model) layout() {
+	if h := m.inputHeight(); h != m.input.MaxHeight {
+		m.input.MaxHeight = h
+		m.input.SetWidth(m.width) // to fit its height to the new limit
+	}
 	m.vp.SetWidth(m.width)
 	m.vp.SetHeight(max(1, m.height-lipgloss.Height(m.bottom())))
 	m.ov.SetWidth(m.width)
@@ -487,7 +514,14 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			m.appendOutput(fmt.Sprint("/edit: ", msg.err))
 			return nil
 		}
-		m.input.SetValue(strings.TrimRight(msg.text, "\n"))
+		m.pastes = nil
+		m.input.SetValue(expandTabsLines(strings.TrimRight(normalizeNewlines(msg.text), "\n")))
+		return nil
+
+	case tea.PasteMsg:
+		if !m.busy && !m.menu && !m.overlay {
+			m.paste(msg.Content)
+		}
 		return nil
 
 	case tea.MouseWheelMsg:
@@ -520,6 +554,17 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			}
 			return nil
 		}
+		if msg.String() == "ctrl+v" && !m.busy && !m.menu {
+			// The textarea's own clipboard paste would skip the chips.
+			return readClipboard
+		}
+		if msg.String() == "ctrl+g" {
+			// The textarea's select-all; the editor instead, as /edit.
+			if !m.busy && !m.menu {
+				return m.openEditor(m.message())
+			}
+			return nil
+		}
 		if msg.String() == "ctrl+e" {
 			m.closeChat()
 			if !m.openCard() {
@@ -548,7 +593,7 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 				return nil
 			}
 			if m.input.Value() != "" {
-				m.input.Reset()
+				m.clearInput()
 				return nil
 			}
 			return m.quit()
@@ -661,9 +706,44 @@ func (m *model) busyLine() string {
 	return busyStyle.Render(text + " · ctrl+c cancels")
 }
 
-func (m *model) submit() tea.Cmd {
-	text := m.input.Value()
+// paste puts pasted text in the input: as it is when short, tabs
+// expanded, else as a chip for the text, which is kept as pasted.
+func (m *model) paste(text string) {
+	text = normalizeNewlines(text)
+	n := lineCount(text)
+	if n <= pasteCollapse {
+		m.input.InsertString(expandTabsLines(text))
+		return
+	}
+	p := paste{chip: pasteChip(len(m.pastes)+1, n), text: text}
+	m.pastes = append(m.pastes, p)
+	m.input.InsertString(p.chip)
+}
+
+// readClipboard reads the clipboard for Ctrl+V, as a paste.
+func readClipboard() tea.Msg {
+	text, err := clipboard.ReadAll()
+	if err != nil || text == "" {
+		return nil
+	}
+	return tea.PasteMsg{Content: text}
+}
+
+// message is the input as it's sent: with the pastes in place of their
+// chips.
+func (m *model) message() string { return expandPastes(m.input.Value(), m.pastes) }
+
+// clearInput empties the input and forgets its pastes.
+func (m *model) clearInput() {
 	m.input.Reset()
+	m.pastes = nil
+}
+
+func (m *model) submit() tea.Cmd {
+	// The transcript echoes the input as it is, chips and all; the
+	// session gets the message in full.
+	text, line := m.input.Value(), m.message()
+	m.clearInput()
 	if strings.TrimSpace(text) == "" {
 		return nil
 	}
@@ -680,15 +760,15 @@ func (m *model) submit() tea.Cmd {
 	m.follow, m.unseen = true, false
 	m.appendOutput("\n" + promptStyle.Render(prompt) + echoStyle.Render(body) + "\n")
 	if strings.TrimSpace(text) == "/edit" {
-		return m.editor()
+		return m.openEditor("")
 	}
 	// A message to the Tutor opens the chat, to read the reply there.
-	if !strings.HasPrefix(strings.TrimSpace(text), "/") && m.tutor && !m.grading && m.card != "" {
-		m.pending = text
+	if !strings.HasPrefix(strings.TrimSpace(line), "/") && m.tutor && !m.grading && m.card != "" {
+		m.pending = line
 		m.openChat()
 	}
 	m.input.Blur()
-	return m.start(text)
+	return m.start(line)
 }
 
 // exec runs one line through the session in the background, streaming its
@@ -705,14 +785,14 @@ func (m *model) exec(line string) tea.Cmd {
 	}
 }
 
-// editor opens $EDITOR (or vi) on a temporary file and puts the result in
-// the input box, ready to send.
-func (m *model) editor() tea.Cmd {
+// editor opens $EDITOR (or vi) on a temporary file holding text and puts
+// the result in the input box, ready to send.
+func (m *model) editor(text string) tea.Cmd {
 	f, err := os.CreateTemp("", "conq-message-*.md")
 	if err != nil {
 		return func() tea.Msg { return editorMsg{err: err} }
 	}
-	f.WriteString(m.input.Value())
+	f.WriteString(text)
 	f.Close()
 	editor := os.Getenv("VISUAL")
 	if editor == "" {
@@ -769,7 +849,7 @@ func (m *model) placeholder() string {
 		}
 		return "type " + g + ", or /cancel to keep working"
 	case m.chat:
-		return "reply to the Tutor · / for commands"
+		return "reply to the Tutor · ctrl+g editor · / for commands"
 	case m.tutor:
 		return "message the Tutor · / for commands · tab for the menu"
 	case m.card != "":
