@@ -1,0 +1,7 @@
+id = "spellcheck-worker"
+title = "A spell-checker that stops when the editor closes"
+kind = "analysis"
+concept = "ctx-propagation"
+difficulty = 1
+claims = ["leak"]
+output = "typos: 1\ngoroutines: 2\n"

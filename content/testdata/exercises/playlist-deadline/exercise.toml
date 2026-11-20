@@ -1,0 +1,6 @@
+id = "playlist-deadline"
+title = "A playlist built against the clock"
+kind = "analysis"
+concept = "pipeline-cancel"
+difficulty = 1
+claims = ["deadlock"]

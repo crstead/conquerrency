@@ -1,0 +1,7 @@
+id = "quote-merge"
+title = "Merge stock feeds while one market sleeps"
+kind = "analysis"
+concept = "pipeline-cancel"
+difficulty = 2
+claims = ["leak"]
+output = "AAPL 100.00\nMSFT 101.00\nIBM 102.00\ngoroutines: 3\n"

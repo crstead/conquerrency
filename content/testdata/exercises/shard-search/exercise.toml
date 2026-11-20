@@ -1,0 +1,6 @@
+id = "shard-search"
+title = "Search-as-you-type across index shards"
+kind = "analysis"
+concept = "ctx-propagation"
+difficulty = 2
+output = "search: 0 results, context canceled\nqueries still running 50ms later: 3\nqueries that answered: 3\n"

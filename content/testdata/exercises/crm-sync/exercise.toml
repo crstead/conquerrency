@@ -1,0 +1,6 @@
+id = "crm-sync"
+title = "Cancel a contact import to the CRM"
+kind = "construction"
+concept = "ctx-propagation"
+difficulty = 2
+claims = []

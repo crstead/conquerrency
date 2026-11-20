@@ -1,0 +1,59 @@
+package crm
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync"
+	"time"
+)
+
+type Contact struct {
+	ID    int
+	Email string
+}
+
+type Pusher func(ctx context.Context, c Contact) error
+
+const (
+	pushTimeout = 5 * time.Second
+	backoff     = time.Second
+	tries       = 3
+)
+
+func SyncAll(ctx context.Context, pages [][]Contact, push Pusher) error {
+	for _, page := range pages {
+		if err := syncPage(ctx, page, push); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func syncPage(ctx context.Context, page []Contact, push Pusher) error {
+	errs := make([]error, len(page))
+	var wg sync.WaitGroup
+	for i, c := range page {
+		wg.Go(func() { errs[i] = pushWithRetry(ctx, c, push) })
+	}
+	wg.Wait()
+	return errors.Join(errs...)
+}
+
+// The pushes now hear the cancel, but the backoff sleep doesn't, and a push
+// that failed only because of the cancel is retried after it.
+func pushWithRetry(ctx context.Context, c Contact, push Pusher) error {
+	var err error
+	for try := 1; try <= tries; try++ {
+		if try > 1 {
+			time.Sleep(backoff)
+		}
+		pctx, cancel := context.WithTimeout(ctx, pushTimeout)
+		err = push(pctx, c)
+		cancel()
+		if err == nil {
+			return nil
+		}
+	}
+	return fmt.Errorf("contact %d: %w", c.ID, err)
+}
