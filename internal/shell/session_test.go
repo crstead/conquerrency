@@ -156,6 +156,12 @@ func TestAttemptResumesInNewSession(t *testing.T) {
 	if !e.s.hasReasoning() {
 		t.Error("chat transcript not resumed")
 	}
+	var b strings.Builder
+	e.s.Resumed(&b)
+	out := b.String()
+	if card, tut := strings.Index(out, "Enqueue every job up front"), strings.Index(out, "No Tutor"); card < 0 || tut < card {
+		t.Errorf("the Tutor line isn't below the resumed card:\n%s", out)
+	}
 }
 
 func TestAnalysisSelfGradedPass(t *testing.T) {

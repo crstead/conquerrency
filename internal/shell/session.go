@@ -119,8 +119,25 @@ func (s *Session) SetWidth(w int) { s.text.width.Store(int64(w)) }
 // SetStyled turns terminal styling of exercise text on or off.
 func (s *Session) SetStyled(on bool) { s.text.styled.Store(on) }
 
-// Resumed describes the Attempt resumed at startup, if any.
+// Resumed describes the Attempt resumed at startup, if any, then the
+// Tutor below it.
 func (s *Session) Resumed(out io.Writer) {
+	switch {
+	case s.rep != nil:
+		s.describeKata("Resumed · started "+s.rep.st.Started.Format("Mon 2 Jan 15:04"), out)
+	case s.active != nil:
+		s.describe("Resumed · started "+s.active.st.Started.Format("Mon 2 Jan 15:04"), out)
+	default:
+		if o := s.overview(); o != "" {
+			fmt.Fprintln(out, s.text.muted(o))
+		}
+		if h := s.warmupHint(); h != "" {
+			fmt.Fprintln(out, s.text.muted(h))
+		}
+	}
+	if s.rep != nil || s.active != nil {
+		fmt.Fprintln(out)
+	}
 	switchable := s.switchTo != nil && len(s.tutors) > 1
 	switch {
 	case s.tutor != nil && switchable:
@@ -132,23 +149,9 @@ func (s *Session) Resumed(out io.Writer) {
 	default:
 		fmt.Fprintln(out, "No Tutor: Verdicts are self-graded. Install the codex or claude CLI to get one.")
 	}
-	if s.rep != nil {
-		fmt.Fprintln(out)
-		s.describeKata("Resumed · started "+s.rep.st.Started.Format("Mon 2 Jan 15:04"), out)
-		return
-	}
-	if s.active == nil {
-		if o := s.overview(); o != "" {
-			fmt.Fprintln(out, s.text.muted(o))
-		}
-		if h := s.warmupHint(); h != "" {
-			fmt.Fprintln(out, s.text.muted(h))
-		}
+	if s.rep == nil && s.active == nil {
 		fmt.Fprintln(out, "Type /next to start, /help for commands.")
-		return
 	}
-	fmt.Fprintln(out)
-	s.describe("Resumed · started "+s.active.st.Started.Format("Mon 2 Jan 15:04"), out)
 }
 
 // tutorName is the current Tutor's name, "none" when self-grading.
