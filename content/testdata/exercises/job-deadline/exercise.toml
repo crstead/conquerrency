@@ -1,0 +1,6 @@
+id = "job-deadline"
+title = "Paging when a nightly job overruns"
+kind = "analysis"
+concept = "timer-lifetimes"
+difficulty = 3
+claims = ["race"]

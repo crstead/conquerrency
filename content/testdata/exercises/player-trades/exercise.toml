@@ -1,0 +1,9 @@
+id = "player-trades"
+title = "Players trading items"
+kind = "construction"
+concept = "deadlock-lock-order"
+difficulty = 1
+claims = ["deadlock"]
+
+[check]
+timeout = "5s"

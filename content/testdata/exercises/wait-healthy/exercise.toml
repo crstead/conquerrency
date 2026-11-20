@@ -1,0 +1,6 @@
+id = "wait-healthy"
+title = "Waiting for a deploy to come up"
+kind = "construction"
+concept = "timer-lifetimes"
+difficulty = 1
+claims = []

@@ -1,0 +1,7 @@
+id = "cache-janitor"
+title = "A cache that sweeps itself"
+kind = "analysis"
+concept = "timer-lifetimes"
+difficulty = 1
+claims = ["leak"]
+output = "before sweep: 1\nafter sweep: 0\ngoroutines: 102\n"
