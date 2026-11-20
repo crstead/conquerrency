@@ -1,0 +1,6 @@
+id = "subtitle-translate"
+title = "Translating a scene's subtitles"
+kind = "analysis"
+concept = "ordered-results"
+difficulty = 1
+output = "1 Dehors.\n2 Dehors avec qui ?\n3 Est-ce que ça compte ?\n4 Où étais-tu hier soir ?\n"

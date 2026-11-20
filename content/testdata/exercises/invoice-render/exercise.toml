@@ -1,0 +1,6 @@
+id = "invoice-render"
+title = "Rendering the month's invoices"
+kind = "analysis"
+concept = "worker-pool"
+difficulty = 1
+claims = ["deadlock"]

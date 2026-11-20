@@ -1,0 +1,7 @@
+id = "coupon-check"
+title = "The first coupon that still works"
+kind = "analysis"
+concept = "worker-pool"
+difficulty = 2
+claims = ["leak"]
+output = "first valid: SPRING25\ngoroutines: 7\n"

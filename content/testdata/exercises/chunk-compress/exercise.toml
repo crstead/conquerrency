@@ -1,0 +1,5 @@
+id = "chunk-compress"
+title = "Compressing log chunks for upload"
+kind = "construction"
+concept = "ordered-results"
+difficulty = 3

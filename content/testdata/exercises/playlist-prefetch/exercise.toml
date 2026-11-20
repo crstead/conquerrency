@@ -1,0 +1,6 @@
+id = "playlist-prefetch"
+title = "Downloading ahead of the player"
+kind = "analysis"
+concept = "ordered-results"
+difficulty = 3
+output = "[intro.mp3 overture.mp3 aria.mp3 march.mp3 finale.mp3 encore.mp3]\nat most 4 downloads at once\n"

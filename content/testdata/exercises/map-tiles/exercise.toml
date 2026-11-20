@@ -1,0 +1,7 @@
+id = "map-tiles"
+title = "A map that fills in from the top"
+kind = "analysis"
+concept = "ordered-results"
+difficulty = 2
+claims = ["race"]
+output = "tile-0.png\ntile-1.png\ntile-2.png\ntile-3.png\ntile-4.png\ntile-5.png\n"
