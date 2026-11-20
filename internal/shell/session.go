@@ -219,9 +219,24 @@ func (s *Session) Prompt() string {
 	return "conq> "
 }
 
+// messageText is a line as a message to the Tutor: without the blank
+// lines around it or trailing space, but keeping the first line's
+// indentation, which may be part of pasted code.
+func messageText(line string) string {
+	line = strings.TrimRight(line, " \t\r\n")
+	for {
+		first, rest, ok := strings.Cut(line, "\n")
+		if !ok || strings.TrimSpace(first) != "" {
+			return line
+		}
+		line = rest
+	}
+}
+
 // Handle processes one input line. It returns true when the session
 // should end.
 func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit bool) {
+	msg := messageText(line)
 	line = strings.TrimSpace(line)
 	if line == "" {
 		return false
@@ -232,11 +247,11 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 	}
 	cmd, arg, _ := strings.Cut(line, " ")
 	arg = strings.TrimSpace(arg)
-	if s.rep != nil && s.handleRep(ctx, cmd, line, out) {
+	if s.rep != nil && s.handleRep(ctx, cmd, line, msg, out) {
 		return false
 	}
 	if !strings.HasPrefix(line, "/") {
-		s.chat(ctx, line, out)
+		s.chat(ctx, msg, out)
 		return false
 	}
 	switch cmd {

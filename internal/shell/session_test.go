@@ -353,3 +353,18 @@ func TestOverview(t *testing.T) {
 	e.must("/next", "Concept: Buffered vs unbuffered blocking · Mastery not set yet")
 	e.must("/giveup", "Next Review tomorrow · 13 of 14 Concepts not started.")
 }
+
+// A message keeps its leading indentation (a pasted snippet that isn't
+// fenced); only blank lines around it and trailing space go.
+func TestMessageKeepsLeadingIndent(t *testing.T) {
+	e := newEnv(t)
+	e.do("/next")
+	e.do("\n    indented first\n\tsecond  \n\n")
+	_, turns, ok := e.s.Chat()
+	if !ok || len(turns) == 0 {
+		t.Fatal("no chat turns")
+	}
+	if got, want := turns[len(turns)-1].text, "    indented first\n\tsecond"; got != want {
+		t.Errorf("message = %q, want %q", got, want)
+	}
+}

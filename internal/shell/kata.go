@@ -49,9 +49,9 @@ func kataState(states []schedule.KataState, id string) schedule.KataState {
 
 // handleRep handles a line during a Rep; handled is false for commands
 // that work the same as outside one.
-func (s *Session) handleRep(ctx context.Context, cmd, line string, out io.Writer) (handled bool) {
+func (s *Session) handleRep(ctx context.Context, cmd, line, msg string, out io.Writer) (handled bool) {
 	if !strings.HasPrefix(line, "/") {
-		s.repChat(ctx, line, out)
+		s.repChat(ctx, msg, out)
 		return true
 	}
 	switch cmd {
