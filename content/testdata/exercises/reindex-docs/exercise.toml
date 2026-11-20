@@ -1,0 +1,6 @@
+id = "reindex-docs"
+title = "Rebuilding the search index"
+kind = "construction"
+concept = "errgroup-first-error"
+difficulty = 3
+claims = ["deadlock"]

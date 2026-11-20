@@ -1,0 +1,6 @@
+id = "cache-warmup"
+title = "Warming the caches at startup"
+kind = "analysis"
+concept = "errgroup-first-error"
+difficulty = 1
+output = "startup failed after 1.5s: users: connection refused\n"

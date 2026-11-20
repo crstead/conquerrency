@@ -1,0 +1,6 @@
+id = "device-registry"
+title = "Shutting down the device registry"
+kind = "construction"
+concept = "owner-goroutine"
+difficulty = 2
+claims = ["deadlock"]

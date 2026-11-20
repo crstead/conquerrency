@@ -1,0 +1,6 @@
+id = "resolve-deps"
+title = "Resolving dependencies, two downloads at a time"
+kind = "analysis"
+concept = "errgroup-first-error"
+difficulty = 3
+claims = ["deadlock"]

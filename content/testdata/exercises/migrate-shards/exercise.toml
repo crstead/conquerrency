@@ -1,0 +1,5 @@
+id = "migrate-shards"
+title = "Which shard broke the migration?"
+kind = "construction"
+concept = "errgroup-first-error"
+difficulty = 2

@@ -1,0 +1,7 @@
+id = "box-office"
+title = "Selling seats at the box office"
+kind = "analysis"
+concept = "owner-goroutine"
+difficulty = 1
+claims = ["race"]
+output = "40 customers got a seat, 10 were turned away\n"

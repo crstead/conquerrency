@@ -1,0 +1,6 @@
+id = "stock-reservations"
+title = "Reserving stock at checkout"
+kind = "construction"
+concept = "owner-goroutine"
+difficulty = 3
+claims = ["deadlock"]
