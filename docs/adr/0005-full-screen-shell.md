@@ -8,6 +8,7 @@ Supersedes the "line-based, inline" part of [ADR 0004](0004-session-shell-beside
 - The mouse is captured so the wheel scrolls the transcript; selecting text needs Shift held. `mouse = false` in the config turns capture off.
 - Scrolling: PgUp/PgDn, the wheel, Home/End. No folding of long output and no transcript search for now.
 - The Tutor chat is a popup over the transcript's area (Ctrl+T, and it opens when you message the Tutor), with the input still below it; the transcript only notes each reply. Replies inline were crammed between check output and commands, and a conversation was hard to follow.
+- Long pastes collapse into a chip in the input (`[pasted 42 lines]`) and are sent in full, code fenced as Go; the transcript echoes the chip. Ctrl+G opens `$EDITOR` on the message, as `/edit` does. The input grows to a third of the screen while the chat is open.
 - The transcript isn't kept: on `/quit` a 2–3 line summary is printed to the normal terminal (what's in progress, what's due next), and resuming starts a fresh screen with the card. The Tutor's own session keeps the chat context.
 - When stdout isn't a terminal, output stays plain and line by line. There is no flag to keep the inline shell interactively.
 

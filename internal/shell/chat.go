@@ -145,7 +145,8 @@ func (m *model) chatBox() (w, h int) {
 }
 
 // chatLines renders the turns for a width: a header for each speaker,
-// the Tutor's replies as markdown, and markers muted.
+// your messages with their code blocks, the Tutor's replies as markdown, and
+// markers muted.
 func (m *model) chatLines(width int) []string {
 	var f textFormat
 	f.width.Store(int64(width + 1))
@@ -163,7 +164,7 @@ func (m *model) chatLines(width int) []string {
 		switch t.role {
 		case "learner":
 			add(promptStyle.Render("you"))
-			add(f.wrap(echoStyle.Render(t.text), 0))
+			add(f.learnerText(t.text))
 		case "tutor":
 			add(labelStyle.Render("tutor"))
 			add(f.md(t.text, 0))
