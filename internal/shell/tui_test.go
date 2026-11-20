@@ -457,3 +457,38 @@ func TestPlaceholder(t *testing.T) {
 		t.Errorf("with a Tutor: %q", p)
 	}
 }
+
+// /map, /stats and /help show over the transcript, as the card does, and
+// leave it as it was: Esc goes back to what was there.
+func TestViewsOpenOverTheTranscript(t *testing.T) {
+	u := newTUI(t, newEnv(t))
+	u.send("/next")
+	lines := len(u.m.lines)
+	for line, want := range map[string]string{"/map": "PRIMITIVES", "/stats": "Not started", "/help": "Ctrl+T"} {
+		u.send(line)
+		if !u.m.overlay {
+			t.Fatalf("%s didn't open over the transcript", line)
+		}
+		ov := func() string { return ansi.Strip(u.m.ov.GetContent()) }
+		if !strings.Contains(ov(), want) || !strings.Contains(u.screen(), "esc back") {
+			t.Errorf("%s: the overlay lacks %q or its hint", line, want)
+		}
+		u.update(tea.WindowSizeMsg{Width: 60, Height: 24})
+		if !strings.Contains(ov(), want) {
+			t.Errorf("%s: lost after a resize", line)
+		}
+		u.update(tea.WindowSizeMsg{Width: 80, Height: 24})
+		u.key(keyEsc)
+		if u.m.overlay {
+			t.Fatalf("%s: Esc didn't close it", line)
+		}
+		if len(u.m.lines) != lines {
+			t.Errorf("%s added %d lines to the transcript", line, len(u.m.lines)-lines)
+		}
+	}
+	// Ctrl+E still opens the card, not the last view.
+	u.key(keyCtrlE)
+	if !strings.Contains(u.screen(), "HOW TO FINISH") {
+		t.Error("Ctrl+E didn't open the card after a view")
+	}
+}

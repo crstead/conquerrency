@@ -188,9 +188,11 @@ type model struct {
 	follow  bool // keep the newest output in view; false once scrolled up
 	unseen  bool // output arrived while scrolled up
 
-	// The exercise card, shown over the transcript.
+	// The exercise card or a view (/map, /stats, /help), shown over the
+	// transcript.
 	overlay bool
 	ov      viewport.Model
+	view    string // the view's command line; "" for the card
 
 	// The Tutor chat, in a popup over the transcript with the input
 	// below it.
@@ -215,7 +217,18 @@ type model struct {
 	slashSel int // selected entry of the slash menu
 }
 
-type doneMsg struct{ quit bool }
+type doneMsg struct {
+	quit bool
+	view string // the view's command line, when it ran for one
+	text string // and what it printed
+}
+
+// views are the commands whose output shows over the transcript, as the
+// card does, rather than in it: they look things up and change nothing.
+var views = map[string]bool{"/map": true, "/stats": true, "/help": true}
+
+// isView says whether line runs a view.
+func isView(line string) bool { return views[strings.TrimSpace(line)] }
 
 // tickMsg moves the spinner of the command gen on.
 type tickMsg struct{ gen int }
@@ -301,8 +314,10 @@ func (m *model) resize(w, h int) {
 		if !m.busy {
 			m.card = m.renderCard()
 		}
-		if m.overlay {
+		if m.overlay && m.view == "" {
 			m.ov.SetContentLines(wrapText(m.card, w))
+		} else if m.overlay && !m.busy {
+			m.ov.SetContentLines(wrapText(m.renderView(m.view), w))
 		}
 	}
 	m.layout()
@@ -461,10 +476,43 @@ func (m *model) openCard() bool {
 	if m.card == "" {
 		return false
 	}
-	m.overlay = true
+	m.overlay, m.view = true, ""
 	m.ov.SetContentLines(wrapText(m.card, m.width))
 	m.ov.GotoTop()
 	return true
+}
+
+// renderView runs a view's line and returns what it printed; only
+// between commands.
+func (m *model) renderView(line string) string {
+	var b strings.Builder
+	m.s.Handle(m.ctx, line, &b)
+	return b.String()
+}
+
+// openView shows a view's output over the transcript.
+func (m *model) openView(line, text string) {
+	m.closeChat()
+	m.overlay, m.view = true, line
+	m.ov.SetContentLines(wrapText(strings.Trim(text, "\n"), m.width))
+	m.ov.GotoTop()
+}
+
+// startView runs a view in the background, as start does a command, for
+// openView when it's done.
+func (m *model) startView(line string) tea.Cmd {
+	m.label = "working"
+	m.busy, m.started, m.spin = true, m.now(), 0
+	m.gen++
+	ctx, cancel := context.WithCancel(m.ctx)
+	m.cancel = cancel
+	run := func() tea.Msg {
+		defer cancel()
+		var b strings.Builder
+		m.s.Handle(ctx, line, &b)
+		return doneMsg{view: line, text: b.String()}
+	}
+	return tea.Batch(run, m.tick())
 }
 
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -507,6 +555,9 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		}
 		m.refresh()
 		m.setPrompt()
+		if msg.view != "" {
+			m.openView(msg.view, msg.text)
+		}
 		return m.input.Focus()
 
 	case editorMsg:
@@ -637,11 +688,15 @@ func (m *model) scrollKey(msg tea.KeyPressMsg) bool {
 	return true
 }
 
-// overlayKey handles a key while the card is open: Esc (or Ctrl+E, q)
+// overlayKey handles a key while the card or a view is open: Esc (or Ctrl+E, q)
 // closes it, leaving the transcript where it was; the rest scroll it.
 func (m *model) overlayKey(msg tea.KeyPressMsg) {
-	switch msg.String() {
+	switch k := msg.String(); k {
 	case "esc", "ctrl+e", "q", "ctrl+c":
+		// Ctrl+E over a view switches to the card, if there's one.
+		if k == "ctrl+e" && m.view != "" && m.openCard() {
+			return
+		}
 		m.overlay = false
 	case "home", "ctrl+home", "g":
 		m.ov.GotoTop()
@@ -751,6 +806,11 @@ func (m *model) submit() tea.Cmd {
 	// again.
 	if strings.TrimSpace(text) == "/show" && m.openCard() {
 		return nil
+	}
+	// Views show over the transcript too, leaving it as it was.
+	if isView(text) {
+		m.input.Blur()
+		return m.startView(strings.TrimSpace(text))
 	}
 	// Your message sits between blank lines, so it stands apart from the
 	// output above and the reply below; sending brings the newest output
@@ -1078,7 +1138,11 @@ func (m *model) bottom() string {
 func (m *model) View() tea.View {
 	var content string
 	if m.overlay {
-		hint := hintStyle.Render(ansi.Truncate(" esc back · pgup/pgdn ↑/↓ scroll · home/end top/bottom", max(m.width-1, 10), "…"))
+		hint := " esc back · pgup/pgdn ↑/↓ scroll · home/end top/bottom"
+		if m.view != "" {
+			hint = " " + m.view + " ·" + hint
+		}
+		hint = hintStyle.Render(ansi.Truncate(hint, max(m.width-1, 10), "…"))
 		content = m.ov.View() + "\n" + hint
 	} else if m.chat {
 		content = m.chatView() + "\n" + m.bottom()
