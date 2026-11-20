@@ -36,8 +36,6 @@ type RunOptions struct {
 // plain lines from in, which is handy for scripting.
 func Run(ctx context.Context, s *Session, in io.Reader, out io.Writer, o RunOptions) error {
 	if !o.Interactive {
-		PrintSplash(out, false, 0)
-		fmt.Fprintln(out)
 		s.Resumed(out)
 		sc := bufio.NewScanner(in)
 		for {
@@ -65,11 +63,6 @@ func Run(ctx context.Context, s *Session, in io.Reader, out io.Writer, o RunOpti
 	m := newModel(ctx, s, o.Mouse)
 	m.resize(width, height)
 	start := &startWriter{m: m}
-	block(start, func() string {
-		var b strings.Builder
-		PrintSplash(&b, true, int(s.text.width.Load()))
-		return b.String() + "\n"
-	})
 	s.Resumed(start)
 	start.flush()
 	p := tea.NewProgram(m, tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out))

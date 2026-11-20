@@ -14,7 +14,7 @@ internal/workspace/  creating and deleting ./workspace/<id>/, copying into a tem
 internal/attempts/   append-only JSONL Attempt log, replay
 internal/schedule/   Mastery, due Reviews, exercise rotation, curriculum order
 internal/tutor/      prompts, context assembly, Verdict schema and gates; backend/: codex + claude adapters
-internal/shell/      session shell, /commands, splash screen
+internal/shell/      session shell, /commands
 internal/selftest/   content and Tutor self-tests
 content/             embed.go (package content); in testdata/ (curriculum.toml, exercises/<id>/, katas/)
 ```
@@ -85,7 +85,7 @@ See design.md, "Katas".
 ### 9. Full-screen shell (done)
 See [ADR 0005](adr/0005-full-screen-shell.md).
 - `conq` runs in the alternate screen: one scrolling transcript and the input, menus and key hints pinned at the bottom. On resize, cards, Verdicts, Tutor replies and the map are drawn again at the new width (after the running command, if any); other output is re-wrapped.
-- All output, the splash included, goes into the transcript, which follows new output unless you've scrolled up ("↓ new output"). PgUp/PgDn, the wheel, Ctrl+Home/Ctrl+End, and Home/End while the input is empty.
+- All output goes into the transcript, which follows new output unless you've scrolled up ("↓ new output"). PgUp/PgDn, the wheel, Ctrl+Home/Ctrl+End, and Home/End while the input is empty.
 - `/show` and Ctrl+E open the card as a full-screen overlay; Esc closes it. The card appears in the transcript once, when the exercise or Rep starts or resumes.
 - Mouse capture on by default, `[shell] mouse = false` turns it off. On quit, a 2–3 line summary on the normal screen. Non-terminal output stays plain.
 
