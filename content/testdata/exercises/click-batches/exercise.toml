@@ -1,0 +1,6 @@
+id = "click-batches"
+title = "Flush the last batch of clicks on shutdown"
+kind = "analysis"
+concept = "pipeline-cancel"
+difficulty = 3
+claims = ["deadlock"]

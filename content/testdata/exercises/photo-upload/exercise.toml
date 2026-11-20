@@ -1,0 +1,6 @@
+id = "photo-upload"
+title = "Cancel a photo upload without losing finished files"
+kind = "construction"
+concept = "pipeline-cancel"
+difficulty = 2
+claims = ["leak"]

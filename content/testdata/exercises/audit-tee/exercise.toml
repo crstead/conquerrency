@@ -1,0 +1,6 @@
+id = "audit-tee"
+title = "Tee the audit trail to the store and the monitor"
+kind = "construction"
+concept = "pipeline-cancel"
+difficulty = 3
+claims = ["leak"]

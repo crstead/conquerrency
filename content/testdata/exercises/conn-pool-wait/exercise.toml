@@ -1,0 +1,7 @@
+id = "conn-pool-wait"
+title = "Wait for a pooled connection, with a deadline"
+kind = "analysis"
+concept = "ctx-propagation"
+difficulty = 3
+claims = ["deadlock"]
+output = "request: got connection 1 after 1s\n"
