@@ -60,6 +60,7 @@ func Run(ctx context.Context, s *Session, in io.Reader, out io.Writer, o RunOpti
 	// into the transcript before the program starts.
 	s.SetStyled(true)
 	s.SetWidth(width)
+	s.SetChatPopup(true)
 	m := newModel(ctx, s, o.Mouse)
 	m.resize(width, height)
 	start := &startWriter{m: m}
@@ -189,6 +190,15 @@ type model struct {
 	overlay bool
 	ov      viewport.Model
 
+	// The Tutor chat, in a popup over the transcript with the input
+	// below it.
+	chat      bool
+	cv        viewport.Model
+	chatOK    bool       // there's a chat to show
+	chatTitle string     // refreshed between commands
+	chatTurns []chatTurn // refreshed between commands
+	pending   string     // your message while the Tutor replies
+
 	// Refreshed between commands, never while one runs.
 	actions []Action
 	card    string // the active exercise's card; "" when none
@@ -242,7 +252,7 @@ func newModel(ctx context.Context, s *Session, mouse bool) *model {
 	ta.SetStyles(styles)
 	ta.Focus()
 	m := &model{ctx: ctx, s: s, prog: &progRef{}, input: ta, mouse: mouse, follow: true,
-		vp: viewport.New(), ov: viewport.New(), spinEvery: 100 * time.Millisecond, now: time.Now}
+		vp: viewport.New(), ov: viewport.New(), cv: viewport.New(), spinEvery: 100 * time.Millisecond, now: time.Now}
 	m.send = func(msg tea.Msg) { m.prog.Load().Send(msg) }
 	m.refresh()
 	m.setPrompt()
@@ -288,6 +298,9 @@ func (m *model) resize(w, h int) {
 		}
 	}
 	m.layout()
+	if rewrap && m.chat {
+		m.setChat()
+	}
 }
 
 // layout sizes the viewports to what the bottom leaves.
@@ -296,6 +309,14 @@ func (m *model) layout() {
 	m.vp.SetHeight(max(1, m.height-lipgloss.Height(m.bottom())))
 	m.ov.SetWidth(m.width)
 	m.ov.SetHeight(max(1, m.height-1))
+	// The chat keeps its newest turn in view as the bottom changes height.
+	bw, bh := m.chatBox()
+	atBottom := m.cv.AtBottom()
+	m.cv.SetWidth(max(1, bw-4))
+	m.cv.SetHeight(max(1, bh-2))
+	if atBottom {
+		m.cv.GotoBottom()
+	}
 	if m.follow {
 		m.vp.GotoBottom()
 	}
@@ -474,6 +495,10 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			m.ov, _ = m.ov.Update(msg)
 			return nil
 		}
+		if m.chat {
+			m.cv, _ = m.cv.Update(msg)
+			return nil
+		}
 		m.vp, _ = m.vp.Update(msg)
 		m.scrolled()
 		return nil
@@ -483,10 +508,20 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			m.overlayKey(msg)
 			return nil
 		}
+		if m.chat && m.chatKey(msg) {
+			return nil
+		}
 		if m.scrollKey(msg) {
 			return nil
 		}
+		if msg.String() == "ctrl+t" {
+			if !m.openChat() {
+				m.appendOutput("No chat yet. /next starts an exercise, /warmup a Kata.")
+			}
+			return nil
+		}
 		if msg.String() == "ctrl+e" {
+			m.closeChat()
 			if !m.openCard() {
 				m.appendOutput("No active exercise. /next starts one.")
 			}
@@ -647,6 +682,11 @@ func (m *model) submit() tea.Cmd {
 	if strings.TrimSpace(text) == "/edit" {
 		return m.editor()
 	}
+	// A message to the Tutor opens the chat, to read the reply there.
+	if !strings.HasPrefix(strings.TrimSpace(text), "/") && m.tutor && !m.grading && m.card != "" {
+		m.pending = text
+		m.openChat()
+	}
 	m.input.Blur()
 	return m.start(text)
 }
@@ -702,6 +742,11 @@ func (m *model) refresh() {
 	m.tutor = m.s.tutorName() != "none"
 	m.grading = m.s.Prompt() == "grade> "
 	m.input.Placeholder = m.placeholder()
+	m.chatTitle, m.chatTurns, m.chatOK = m.s.Chat()
+	m.pending = ""
+	if m.chat {
+		m.setChat()
+	}
 }
 
 // placeholder is the hint in the empty input, for where you are.
@@ -723,6 +768,8 @@ func (m *model) placeholder() string {
 			g = strings.Join(grades[:len(grades)-1], ", ") + " or " + g
 		}
 		return "type " + g + ", or /cancel to keep working"
+	case m.chat:
+		return "reply to the Tutor · / for commands"
 	case m.tutor:
 		return "message the Tutor · / for commands · tab for the menu"
 	case m.card != "":
@@ -841,6 +888,10 @@ func (m *model) menuBar() string {
 	switch {
 	case m.menu:
 		hint = "←/→ choose · enter run · esc back"
+	case m.chat:
+		hint = "esc close · ctrl+e card · pgup/pgdn scroll"
+	case m.card != "" && m.tutor:
+		hint = "tab menu · ctrl+e card · ctrl+t chat"
 	case m.card != "":
 		hint = "tab menu · ctrl+e card · pgup/pgdn scroll"
 	}
@@ -949,6 +1000,8 @@ func (m *model) View() tea.View {
 	if m.overlay {
 		hint := hintStyle.Render(ansi.Truncate(" esc back · pgup/pgdn ↑/↓ scroll · home/end top/bottom", max(m.width-1, 10), "…"))
 		content = m.ov.View() + "\n" + hint
+	} else if m.chat {
+		content = m.chatView() + "\n" + m.bottom()
 	} else {
 		content = m.vp.View() + "\n" + m.bottom()
 	}

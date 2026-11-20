@@ -143,6 +143,7 @@ func (s *Session) startRep(id string, done int, queue []string, states []schedul
 		return
 	}
 	s.rep = &rep{k: k, dir: dir, st: st}
+	s.beginChat(k.Title, nil)
 	s.describeKata("", out)
 }
 
@@ -233,6 +234,7 @@ func (s *Session) repCheck(ctx context.Context, out io.Writer) {
 	}
 	s.saveRep(out)
 	report(o, log, out)
+	s.chatTurn("mark", checkMark(o))
 	if o.Passed {
 		s.endRep(attempts.Pass, out)
 	}
@@ -278,6 +280,7 @@ func (s *Session) repChat(ctx context.Context, text string, out io.Writer) {
 	in := s.repTutorInput()
 	first := !r.st.Rep.Tutored
 	r.st.Transcript = append(r.st.Transcript, attempts.Message{Role: "learner", Text: text, At: s.now()})
+	s.chatTurn("learner", text)
 	r.st.Rep.Tutored = true
 	s.saveRep(out)
 	if first {
@@ -286,11 +289,13 @@ func (s *Session) repChat(ctx context.Context, text string, out io.Writer) {
 	reply, err := s.tutor.Say(ctx, &r.st.Tutor, in, text)
 	if err != nil {
 		fmt.Fprintln(out, "The Tutor couldn't reply:", err)
+		s.chatTurn("mark", "The Tutor couldn't reply.")
 		return
 	}
 	r.st.Transcript = append(r.st.Transcript, attempts.Message{Role: "tutor", Text: reply, At: s.now()})
+	s.chatTurn("tutor", reply)
 	s.saveRep(out)
-	block(out, func() string { return s.text.label("tutor: ", reply, true) + "\n" })
+	s.tutorReply(reply, out)
 }
 
 // repTutorInput is the state of the Rep for the Tutor.
@@ -327,6 +332,7 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer) {
 		fmt.Fprintln(out, "Can't record the Rep (workspace kept):", err)
 		return
 	}
+	s.chatTurn("mark", "Rep recorded: "+string(o))
 
 	switch o {
 	case attempts.Pass:

@@ -38,6 +38,9 @@ type Session struct {
 	rep      *rep     // the Kata Rep in progress; never at the same time as active
 	lastKata string   // the Kata of the last Rep this session, for /reference
 	grading  *grading // non-nil while waiting for a self-graded Verdict
+
+	chatLog   *chatLog // the chat of the current or last Attempt or Rep
+	chatPopup bool     // replies are read in the chat popup
 }
 
 type active struct {
@@ -102,12 +105,14 @@ func NewSession(o Options) (*Session, error) {
 			return nil, fmt.Errorf("%s holds a Rep of unknown Kata %q; delete it to continue", dir, st.Kata)
 		}
 		s.rep = &rep{k: k, dir: dir, st: st}
+		s.beginChat(k.Title, st.Transcript)
 	} else if ok {
 		ex, found := s.catalog.Exercise(st.Exercise)
 		if !found {
 			return nil, fmt.Errorf("%s holds an Attempt at unknown exercise %q; delete it to continue", dir, st.Exercise)
 		}
 		s.active = &active{ex: ex, dir: dir, st: st}
+		s.beginChat(ex.Title, st.Transcript)
 	}
 	return s, nil
 }
@@ -417,6 +422,7 @@ func (s *Session) start(p schedule.Pick, out io.Writer) {
 		return
 	}
 	s.active = &active{ex: ex, dir: dir, st: st}
+	s.beginChat(ex.Title, nil)
 	switch p.Reason {
 	case schedule.DueReview:
 		s.describe("Review due", out)
@@ -507,6 +513,7 @@ func (s *Session) chat(ctx context.Context, text string, out io.Writer) {
 	a := s.active
 	in := s.tutorInput()
 	a.st.Transcript = append(a.st.Transcript, attempts.Message{Role: "learner", Text: text, At: s.now()})
+	s.chatTurn("learner", text)
 	if err := workspace.Save(a.dir, a.st); err != nil {
 		fmt.Fprintln(out, "Can't save the chat:", err)
 		return
@@ -519,14 +526,15 @@ func (s *Session) chat(ctx context.Context, text string, out io.Writer) {
 	if err != nil {
 		fmt.Fprintln(out, "The Tutor couldn't reply:", err)
 		fmt.Fprintln(out, "Your message is kept and counts as stated reasoning.")
+		s.chatTurn("mark", "The Tutor couldn't reply.")
 		return
 	}
 	a.st.Transcript = append(a.st.Transcript, attempts.Message{Role: "tutor", Text: reply, At: s.now()})
+	s.chatTurn("tutor", reply)
 	if err := workspace.Save(a.dir, a.st); err != nil {
 		fmt.Fprintln(out, "Can't save the chat:", err)
 	}
-	// Tutor replies are marked so they stand apart from command output.
-	block(out, func() string { return s.text.label("tutor: ", reply, true) + "\n" })
+	s.tutorReply(reply, out)
 }
 
 // tutorInput is the state of the active Attempt for the Tutor.
@@ -634,6 +642,7 @@ func (s *Session) check(ctx context.Context, out io.Writer) {
 	}
 	if o, log, ok := s.runChecks(ctx, code, out); ok {
 		report(o, log, out)
+		s.chatTurn("mark", checkMark(o))
 	}
 }
 
@@ -870,6 +879,7 @@ func (s *Session) end(o attempts.Outcome, how ending, code check.Files, out io.W
 		fmt.Fprintln(out, "Can't record the Attempt (workspace kept):", err)
 		return
 	}
+	s.chatTurn("mark", endMark(o, how))
 
 	switch o {
 	case attempts.Pass, attempts.GiveUp:

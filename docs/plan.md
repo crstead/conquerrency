@@ -83,7 +83,7 @@ See design.md, "Katas".
 - Content: the 35 Katas of the first batch, in order; then a second batch of 25 (60 in all), inserted next to related ones.
 
 ### 9. Full-screen shell (done)
-See [ADR 0005](adr/0005-full-screen-shell.md).
+See [ADR 0005](adr/0005-full-screen-shell.md). The Tutor chat popup (design.md, "Shell") is done too.
 - `conq` runs in the alternate screen: one scrolling transcript and the input, menus and key hints pinned at the bottom. On resize, cards, Verdicts, Tutor replies and the map are drawn again at the new width (after the running command, if any); other output is re-wrapped.
 - All output goes into the transcript, which follows new output unless you've scrolled up ("↓ new output"). PgUp/PgDn, the wheel, Ctrl+Home/Ctrl+End, and Home/End while the input is empty.
 - `/show` and Ctrl+E open the card as a full-screen overlay; Esc closes it. The card appears in the transcript once, when the exercise or Rep starts or resumes.
@@ -91,15 +91,7 @@ See [ADR 0005](adr/0005-full-screen-shell.md).
 
 ## Under discussion
 
-### Tutor chat in a popup
-
-Requested 2026-11-19: the Tutor conversation for the current exercise or Rep, toggled as a large overlay inside the full-screen shell (like the card's), so it can be read without scrolling through check output and commands. It should be roomy, not cramped. To discuss:
-- **Contents:** only your messages and the Tutor's replies, or also `/check` results?
-- **Key:** which key opens it, alongside Ctrl+E for the card.
-- **Replying:** can you type a reply inside the popup, or is it read-only?
-- **Transcript:** do Tutor replies still appear in the main transcript too?
-- **Size:** full-screen, or a centred box with a margin?
-- **History:** what does it show after a `/quit` and resume? The Tutor session keeps the chat, but the transcript doesn't.
+Nothing at the moment.
 
 ## Milestones
 
