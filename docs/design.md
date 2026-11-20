@@ -16,6 +16,7 @@ A personal, local tool for someone who already uses goroutines, channels, `sync`
 - In scope: goroutines, channels (buffered/unbuffered, closing, nil channels), `select`, `sync.Mutex`/`RWMutex`/`WaitGroup`/`Once`/`Cond`, `sync/atomic`, `context`, `errgroup`, semaphores; pipelines, fan-out/fan-in, worker pools, rate limiting, pub/sub, graceful shutdown; data races, deadlocks, goroutine leaks, livelock/starvation, closed-channel misuse; the Go memory model. Out of scope: distributed systems, other languages.
 - The assistant writes all content and the learner never reads it in advance (ADR 0003). A wrong exercise is reported in conversation with the assistant, who fixes it.
 - First batch: 6 Concepts (36 exercises; 24 at first, then 12 more to fill Difficulties 1 and 3) covering buffered vs unbuffered blocking, closing and ranging over channels, `select` with `default` and nil channels, WaitGroup fan-in with close, a goroutine leak on an abandoned send, and a data race on a shared map or counter.
+- Second batch, level 2 (Patterns): 8 Concepts, 48 exercises, in docs/plan.md phase 10. Topics may come back in later blocks of `curriculum.toml` so each level follows the one before.
 
 ### Exercise format
 

@@ -9,7 +9,7 @@
 - **Katas** drill the parts: one primitive or pattern (wait for N goroutines, a mutex-guarded map, a worker pool…) to the same spec every time, until writing it is automatic.
 - **Exercises** combine the parts into harder problems: bugs to fix, code to write, programs to analyse. A Tutor (an LLM) judges your reasoning as well as your code.
 
-Today there are 60 Katas and 36 Exercises across six Concepts: buffered vs unbuffered blocking, closing and ranging over channels, `select` with `default` and nil channels, WaitGroup fan-in with close, a goroutine leak on an abandoned send, and a data race on a shared map or counter. More are planned.
+Today there are 60 Katas and 84 Exercises across 14 Concepts. Level 1, Primitives: buffered vs unbuffered blocking, closing and ranging over channels, `select` with `default` and nil channels, WaitGroup fan-in with close, a goroutine leak on an abandoned send, and a data race on a shared map or counter. Level 2, Patterns: propagating cancellation, pipelines that shut down on cancel, worker pools, keeping input order, first error cancels the rest, an owner goroutine, timer and ticker lifetimes, and deadlock from lock order. Levels 3 and 4 are planned.
 
 ## Install
 

@@ -21,7 +21,7 @@ content/             embed.go (package content); in testdata/ (curriculum.toml, 
 
 ## Phases
 
-Status: phases 0–7 done, first batch written and verified (M4): 24 exercises, then 12 more (an Analysis at Difficulty 1 and a Construction at Difficulty 3 per Concept), 36 in all. Phase 8: the engine is done (loader, selftest, Reps and Kata state, shell) with the first 3 Katas; the other 32 of the first batch are still to be written. Phase 9 (the full-screen shell) is done.
+Status: phases 0–7 done, first batch written and verified (M4): 24 exercises, then 12 more (an Analysis at Difficulty 1 and a Construction at Difficulty 3 per Concept), 36 in all. Phase 8: the engine is done (loader, selftest, Reps and Kata state, shell) with the first 3 Katas; the other 32 of the first batch are still to be written. Phase 9 (the full-screen shell) is done. Phase 10: the 48 level-2 exercises are written and verified, 84 in all.
 
 ### 0. Skeleton
 Go module, `cmd/conq` that prints the splash screen, a `Makefile` (`build`, `test`, `selftest`), a `.gitignore` for `workspace/`.
@@ -90,7 +90,7 @@ See [ADR 0005](adr/0005-full-screen-shell.md). The Tutor chat popup (design.md, 
 - Pasting and long messages: a paste of more than 5 lines is a chip in the input, sent in full (code in a fenced Go block); Ctrl+G opens `$EDITOR`; the input grows to a third of the screen while the chat is open.
 - Mouse capture on by default, `[shell] mouse = false` turns it off. On quit, a 2–3 line summary on the normal screen. Non-terminal output stays plain.
 
-### 10. Level 2 content, Patterns (in progress)
+### 10. Level 2 content, Patterns (done)
 8 Concepts × 6 exercises = 48, in curriculum order, each holding back on one tagged Kata:
 1. propagating cancellation through every blocking step (new Topic, Cancellation; Kata ctx-done-loop)
 2. pipeline stages that shut down cleanly on cancel (pipeline)
