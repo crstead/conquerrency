@@ -1,2 +1,3 @@
 id = "reply-channel"
+concepts = ["owner-goroutine"]
 title = "Request/response with a reply channel"

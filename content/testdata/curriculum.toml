@@ -44,3 +44,70 @@ title = "Failure modes"
   [[topic.concept]]
   id = "race-shared-state"
   title = "Data race on a shared map or counter"
+
+# Level 2, Patterns. Topics come back in later blocks so that each level's
+# Concepts follow all of the level before.
+
+[[topic]]
+id = "cancellation"
+title = "Cancellation"
+
+  [[topic.concept]]
+  id = "ctx-propagation"
+  level = 2
+  requires = ["leak-abandoned-send"]
+  title = "Propagating cancellation through every blocking step"
+
+[[topic]]
+id = "channels"
+
+  [[topic.concept]]
+  id = "pipeline-cancel"
+  level = 2
+  requires = ["close-and-range", "ctx-propagation"]
+  title = "Pipeline stages that shut down cleanly on cancel"
+
+[[topic]]
+id = "coordination"
+
+  [[topic.concept]]
+  id = "worker-pool"
+  level = 2
+  requires = ["waitgroup-fan-in"]
+  title = "Bounded worker pool with fan-in of results"
+
+  [[topic.concept]]
+  id = "ordered-results"
+  level = 2
+  requires = ["worker-pool"]
+  title = "Keeping input order in parallel work"
+
+  [[topic.concept]]
+  id = "errgroup-first-error"
+  level = 2
+  requires = ["waitgroup-fan-in", "ctx-propagation"]
+  title = "First error cancels the rest"
+
+  [[topic.concept]]
+  id = "owner-goroutine"
+  level = 2
+  requires = ["race-shared-state"]
+  title = "Confining state to one owner goroutine"
+
+[[topic]]
+id = "cancellation"
+
+  [[topic.concept]]
+  id = "timer-lifetimes"
+  level = 2
+  requires = ["select-default-nil"]
+  title = "Timers and tickers that stop and reset correctly"
+
+[[topic]]
+id = "failure-modes"
+
+  [[topic.concept]]
+  id = "deadlock-lock-order"
+  level = 2
+  requires = ["race-shared-state"]
+  title = "Deadlock from lock order, or a lock held across a blocking call"

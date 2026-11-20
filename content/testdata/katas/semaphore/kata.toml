@@ -1,2 +1,3 @@
 id = "semaphore"
+concepts = ["worker-pool"]
 title = "A semaphore from a buffered channel"

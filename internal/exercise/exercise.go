@@ -190,16 +190,26 @@ func Load(fsys fs.FS) (*Catalog, error) {
 	if _, err := toml.Decode(string(data), &cur); err != nil {
 		return nil, fmt.Errorf("curriculum.toml: %w", err)
 	}
-	c.Topics = cur.Topics
-	topics := map[string]bool{}
+	// A Topic may have several blocks, so that a later level's Concept
+	// comes after the earlier level's Concepts of other Topics; the blocks
+	// merge into the first, and file order stays the order of Concepts.
+	topics := map[string]int{} // index in c.Topics
 	for _, t := range cur.Topics {
-		if !idPattern.MatchString(t.ID) || topics[t.ID] {
-			fail("curriculum.toml: bad or duplicate topic id %q", t.ID)
+		i, seen := topics[t.ID]
+		switch {
+		case !idPattern.MatchString(t.ID):
+			fail("curriculum.toml: bad topic id %q", t.ID)
+		case seen && t.Title != "" && t.Title != c.Topics[i].Title:
+			fail("curriculum.toml: topic %q has title %q here and %q earlier", t.ID, t.Title, c.Topics[i].Title)
 		}
-		topics[t.ID] = true
+		if !seen {
+			i = len(c.Topics)
+			topics[t.ID] = i
+			c.Topics = append(c.Topics, Topic{ID: t.ID, Title: t.Title})
+		}
 		for _, k := range t.Concepts {
 			k.Topic = t.ID
-			if !idPattern.MatchString(k.ID) || topics[k.ID] {
+			if _, clash := topics[k.ID]; !idPattern.MatchString(k.ID) || clash {
 				fail("curriculum.toml: bad concept id %q (or it clashes with a topic)", k.ID)
 			}
 			if _, dup := c.concepts[k.ID]; dup {
@@ -218,6 +228,7 @@ func Load(fsys fs.FS) (*Catalog, error) {
 			}
 			c.concepts[k.ID] = k
 			c.Concepts = append(c.Concepts, k)
+			c.Topics[i].Concepts = append(c.Topics[i].Concepts, k)
 		}
 	}
 

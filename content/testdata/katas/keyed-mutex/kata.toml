@@ -1,2 +1,3 @@
 id = "keyed-mutex"
+concepts = ["deadlock-lock-order"]
 title = "Per-key locking without leaking entries"

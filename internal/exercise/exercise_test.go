@@ -191,3 +191,62 @@ func TestLoadRejectsStrayTopLevel(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// A Topic may come back in a later block, so that a level-2 Concept can
+// follow the level-1 Concepts of other Topics: the blocks merge into one
+// Topic, and the Concepts keep their order in the file.
+func TestTopicInSeveralBlocks(t *testing.T) {
+	fsys := validConstruction()
+	fsys["curriculum.toml"] = &fstest.MapFile{Data: []byte(curriculum + `
+[[topic]]
+id = "coordination"
+title = "Coordination"
+
+  [[topic.concept]]
+  id = "fan-in"
+  title = "Fan-in"
+
+[[topic]]
+id = "channels"
+
+  [[topic.concept]]
+  id = "pipeline"
+  level = 2
+  requires = ["blocking", "fan-in"]
+  title = "Pipeline"
+`)}
+	c, err := Load(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var topics []string
+	for _, tp := range c.Topics {
+		var ks []string
+		for _, k := range tp.Concepts {
+			ks = append(ks, k.ID+"@"+k.Topic)
+		}
+		topics = append(topics, tp.ID+":"+tp.Title+"="+strings.Join(ks, ","))
+	}
+	if got, want := strings.Join(topics, " "), "channels:Channels=blocking@channels,pipeline@channels coordination:Coordination=fan-in@coordination"; got != want {
+		t.Errorf("topics = %s, want %s", got, want)
+	}
+	var order []string
+	for _, k := range c.Concepts {
+		order = append(order, k.ID)
+	}
+	if got := strings.Join(order, ","); got != "blocking,fan-in,pipeline" {
+		t.Errorf("concepts = %s", got)
+	}
+}
+
+func TestTopicTitleMustAgree(t *testing.T) {
+	fsys := validConstruction()
+	fsys["curriculum.toml"] = &fstest.MapFile{Data: []byte(curriculum + `
+[[topic]]
+id = "channels"
+title = "Chans"
+`)}
+	if _, err := Load(fsys); err == nil || !strings.Contains(err.Error(), "title") {
+		t.Errorf("err = %v, want a title mismatch", err)
+	}
+}

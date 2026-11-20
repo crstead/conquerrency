@@ -1,2 +1,3 @@
 id = "ctx-done-loop"
+concepts = ["ctx-propagation"]
 title = "A loop that stops on ctx.Done()"

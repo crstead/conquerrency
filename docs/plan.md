@@ -89,6 +89,19 @@ See [ADR 0005](adr/0005-full-screen-shell.md). The Tutor chat popup (design.md, 
 - `/show` and Ctrl+E open the card as a full-screen overlay; Esc closes it. The card appears in the transcript once, when the exercise or Rep starts or resumes.
 - Mouse capture on by default, `[shell] mouse = false` turns it off. On quit, a 2–3 line summary on the normal screen. Non-terminal output stays plain.
 
+### 10. Level 2 content, Patterns (in progress)
+8 Concepts × 6 exercises = 48, in curriculum order, each holding back on one tagged Kata:
+1. propagating cancellation through every blocking step (new Topic, Cancellation; Kata ctx-done-loop)
+2. pipeline stages that shut down cleanly on cancel (pipeline)
+3. bounded worker pool with fan-in of results (semaphore)
+4. keeping input order in parallel work (results-in-slots)
+5. first error cancels the rest (error-collect)
+6. confining state to one owner goroutine (reply-channel)
+7. timers and tickers that stop and reset correctly (ticker-stop)
+8. deadlock from lock order, or a lock held across a blocking call (keyed-mutex)
+
+Left for level 3: rate limiter, retry with backoff, circuit breaker, pub-sub, single-flight, debounce, tee.
+
 ## Under discussion
 
 Nothing at the moment.
