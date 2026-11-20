@@ -1,0 +1,6 @@
+id = "link-checker"
+title = "Check every link with a few workers"
+kind = "construction"
+concept = "worker-pool"
+difficulty = 1
+claims = ["deadlock"]

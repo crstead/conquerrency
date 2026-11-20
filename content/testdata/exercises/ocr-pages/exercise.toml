@@ -1,0 +1,5 @@
+id = "ocr-pages"
+title = "Show each scanned page as soon as it's read"
+kind = "construction"
+concept = "ordered-results"
+difficulty = 2

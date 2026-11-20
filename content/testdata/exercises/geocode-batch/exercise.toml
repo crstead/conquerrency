@@ -1,0 +1,7 @@
+id = "geocode-batch"
+title = "Geocoding a batch of addresses"
+kind = "analysis"
+concept = "worker-pool"
+difficulty = 3
+claims = ["leak"]
+output = "found 4, failed 3\ngoroutines: 2\n"

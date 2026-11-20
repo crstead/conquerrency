@@ -1,0 +1,5 @@
+id = "queue-leases"
+title = "Leases that run out in the queue"
+kind = "construction"
+concept = "worker-pool"
+difficulty = 2

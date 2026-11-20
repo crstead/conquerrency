@@ -1,0 +1,6 @@
+id = "ticket-export"
+title = "Exporting redacted tickets"
+kind = "construction"
+concept = "worker-pool"
+difficulty = 3
+claims = ["deadlock"]

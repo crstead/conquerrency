@@ -1,0 +1,5 @@
+id = "manifest-checksums"
+title = "Checksums for a release manifest"
+kind = "construction"
+concept = "ordered-results"
+difficulty = 1
