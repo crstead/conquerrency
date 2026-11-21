@@ -1,7 +1,7 @@
 `ForEach` runs `work` over a slice of items concurrently, but caps how many calls run at once.
 
 ## Your task
-Users report that `ForEach` never returns once it has any items. Fix it so it returns, never has more than `limit` calls running at once, and still runs `limit` calls side by side when there is enough work.
+`ForEach` never returns once it has any items. Fix it so it returns, never has more than `limit` calls running at once, and still runs `limit` calls side by side when there is enough work.
 
 ## Requirements
 - `work` is called exactly once for every item, in any order; `limit` is at least 1.

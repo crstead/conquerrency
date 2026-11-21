@@ -1,7 +1,7 @@
 A `Signal` tells a background worker that it has work to do again, for example rebuilding a search index after files change. A file watcher calls `Request` whenever something changes; the worker loops, calling `Wait` and then rebuilding.
 
 ## Your task
-Users report that a second `Request` before the worker waits never returns. Fix `Signal` so it meets the requirements below.
+A second `Request` before the worker waits never returns. Fix `Signal` so it meets the requirements below.
 
 ## Requirements
 - `Request` may be called from any number of goroutines at once, and **never blocks**.

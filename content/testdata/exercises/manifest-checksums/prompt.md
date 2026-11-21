@@ -1,7 +1,7 @@
 A release tool writes a manifest listing every file of the release next to its checksum. `Checksums` computes the checksums with a few workers, since hashing large files is slow, and the manifest writer pairs `files[i]` with the i-th checksum it returns.
 
 ## Your task
-Users report that the manifest pairs files with the wrong checksums whenever some files are bigger than others. Fix `Checksums` so it meets the requirements below.
+The manifest pairs files with the wrong checksums whenever some files are bigger than others. Fix `Checksums` so it meets the requirements below.
 
 ## Requirements
 - `Checksums` returns one checksum per file, **with `sums[i]` the checksum of `files[i]`**. The same file may be listed more than once.

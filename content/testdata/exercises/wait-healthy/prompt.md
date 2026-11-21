@@ -1,7 +1,7 @@
 After the deploy tool starts a new version of a service, `WaitReady` polls the service's health check until it reports healthy, so traffic is only switched over once it is up.
 
 ## Your task
-Users report that a deploy whose service never comes up hangs instead of giving up after `timeout`. Fix `WaitReady` so it meets the requirements below.
+A deploy whose service never comes up hangs instead of giving up after `timeout`. Fix `WaitReady` so it meets the requirements below.
 
 ## Requirements
 - `healthy` is called once straight away, then once every `interval`.

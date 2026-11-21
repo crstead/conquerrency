@@ -1,7 +1,7 @@
 A table is split into shards (slices of `Row`), and `Scan` finds the rows that `match` accepts across all of them.
 
 ## Your task
-Users report that `Scan` works with a single shard but crashes with several. Fix it so it meets the requirements below, for any number of shards.
+`Scan` works with a single shard but crashes with several. Fix it so it meets the requirements below, for any number of shards.
 
 ## Requirements
 - `Scan` returns a channel at once, and scans every shard at the same time, each in its own goroutine.

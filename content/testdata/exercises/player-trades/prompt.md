@@ -1,7 +1,7 @@
 In an online game, players swap items with each other through a `Desk`. Each player's inventory has its own mutex, so trades between different players can happen at the same time, and the desk checks every trade against market prices to stop scams.
 
 ## Your task
-Users report that the trading service sometimes freezes: a trade never completes, and from then on every trade involving either of its two players hangs too. It seems to happen when two players start trading with each other at about the same moment. Fix `Swap` so it meets the requirements below.
+The trading service sometimes freezes: a trade never completes, and from then on every trade involving either of its two players hangs too. It seems to happen when two players start trading with each other at about the same moment. Fix `Swap` so it meets the requirements below.
 
 ## Requirements
 - **`Swap` never hangs**, however many trades run at once, between whichever players, in either direction.

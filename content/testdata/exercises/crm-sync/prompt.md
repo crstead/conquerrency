@@ -1,7 +1,7 @@
 A nightly job copies customer contacts into a CRM. `SyncAll` goes through the contacts page by page, pushing everyone on a page at the same time; each push has its own time limit and is retried after a short wait if it fails.
 
 ## Your task
-Operators report that cancelling an import doesn't stop it: `SyncAll` carries on pushing contacts for a long time afterwards, as the example test shows. Fix it so it meets the requirements below.
+Cancelling an import doesn't stop it: `SyncAll` carries on pushing contacts for a long time afterwards, as the example test shows. Fix it so it meets the requirements below.
 
 ## Requirements
 - Pages are pushed one after another; the contacts on a page are pushed at the same time.

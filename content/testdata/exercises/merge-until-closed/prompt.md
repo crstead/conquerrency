@@ -1,7 +1,7 @@
 `Merge` combines two feeds of readings, `a` and `b`, into one channel that the caller can `range` over.
 
 ## Your task
-Users report that some readings never arrive. Fix `Merge` so it meets the requirements below, keeping a single goroutine with a `select`.
+Some readings never arrive. Fix `Merge` so it meets the requirements below, keeping a single goroutine with a `select`.
 
 ## Requirements
 - `Merge` returns its output channel at once.

@@ -1,7 +1,7 @@
 An order service consumes a message queue. `Receive` leases a message: the consumer must finish handling it before the lease runs out, or the queue hands it to another consumer and the order is processed twice. `Drain` empties the queue with at most `workers` messages being handled at a time.
 
 ## Your task
-Users report that when the queue is long, most leases run out before their messages are handled, so orders get processed twice. Fix `Drain` so it meets the requirements below.
+When the queue is long, most leases run out before their messages are handled, so orders get processed twice. Fix `Drain` so it meets the requirements below.
 
 ## Requirements
 - Every message is handled exactly once. `workers` is at least 1.

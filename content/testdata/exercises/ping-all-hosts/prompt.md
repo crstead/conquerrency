@@ -1,7 +1,7 @@
 `PingAll` checks the round-trip time to a list of hosts, calling `ping` once for each.
 
 ## Your task
-Users report that ranging over the results never ends. Fix `PingAll` so it meets the requirements below.
+Ranging over the results never ends. Fix `PingAll` so it meets the requirements below.
 
 ## Requirements
 - `PingAll` returns its channel at once, and pings every host at the same time.

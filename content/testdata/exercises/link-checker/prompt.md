@@ -1,7 +1,7 @@
 Before a docs site is published, `CheckAll` requests every link on it with `check` and reports each one's HTTP status. The site's server can only take a few requests at a time, so the checks run in a fixed pool of `workers` goroutines.
 
 ## Your task
-Users report that ranging over the statuses never ends, although every link's status arrives. Fix `CheckAll` so it meets the requirements below.
+Ranging over the statuses never ends, although every link's status arrives. Fix `CheckAll` so it meets the requirements below.
 
 ## Requirements
 - `CheckAll` returns its channel at once. `workers` is at least 1.

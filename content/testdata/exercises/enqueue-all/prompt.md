@@ -1,7 +1,7 @@
 `Enqueue` turns a slice of jobs into a channel that callers receive jobs from.
 
 ## Your task
-Users report that `Enqueue` never returns once it has any jobs. Fix it so it returns and meets the requirements below.
+`Enqueue` never returns once it has any jobs. Fix it so it returns and meets the requirements below.
 
 ## Requirements
 - **When `Enqueue` returns, the channel already holds every job, in order, and is closed.**

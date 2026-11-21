@@ -1,7 +1,7 @@
 A web crawler resolves the host of every URL it fetches through a shared `Resolver`, which caches answers from a slow upstream DNS server. Almost every call is for a host already cached, so it uses a `sync.RWMutex` to let those run side by side.
 
 ## Your task
-Users report that resolving any host that isn't cached yet never returns. Fix `Resolve` so it meets the requirements below.
+Resolving any host that isn't cached yet never returns. Fix `Resolve` so it meets the requirements below.
 
 ## Requirements
 - `Resolve` never hangs, from any number of goroutines at once.

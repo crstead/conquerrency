@@ -1,7 +1,7 @@
 `Words` streams the words of a text on a channel, and `Longest` uses it to find the longest word.
 
 ## Your task
-Users report that `Longest` never returns. Fix the code so that `Longest` works and `Words` meets the requirements below.
+`Longest` never returns. Fix the code so that `Longest` works and `Words` meets the requirements below.
 
 ## Requirements
 - Words are the pieces of text separated by whitespace (spaces, tabs, newlines), and `Words` sends them in order.
