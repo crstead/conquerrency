@@ -103,11 +103,6 @@ func (s *Session) warmup(out io.Writer) {
 	for _, p := range picks[1:] {
 		queue = append(queue, p.Kata)
 	}
-	reps := "1 Rep"
-	if len(picks) > 1 {
-		reps = fmt.Sprintf("%d Reps", len(picks))
-	}
-	fmt.Fprintf(out, "Warm-up: %s, one after the other.\n\n", reps)
 	s.startRep(picks[0].Kata, 0, queue, states, out)
 }
 

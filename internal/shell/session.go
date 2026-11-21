@@ -280,7 +280,7 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 	case "/tutor":
 		s.switchTutor(arg, out)
 	case "/help":
-		fmt.Fprint(out, helpText())
+		s.help(out)
 	case "/quit", "/exit":
 		if s.active != nil {
 			fmt.Fprintln(out, "Your Attempt is saved; it resumes next time you start conq.")
@@ -333,6 +333,7 @@ func (s *Session) next(out io.Writer) {
 	if !ok {
 		return
 	}
+	var note string // why a Concept is held back; after the card, which comes first
 	p, found, held := schedule.NextUnheld(s.curriculum, h, now, schedule.HeldConcepts(s.katas, states))
 	if held != "" {
 		k, _ := s.catalog.Concept(held)
@@ -341,13 +342,11 @@ func (s *Session) next(out io.Writer) {
 			kt, _ := s.catalog.Kata(id)
 			titles = append(titles, kt.Title)
 		}
-		fmt.Fprintln(out, s.text.muted(fmt.Sprintf("%s waits until its Katas are fluent: %s. /warmup drills them.",
-			k.Title, strings.Join(titles, "; "))))
-		if found {
-			fmt.Fprintln(out)
-		}
+		note = s.text.muted(fmt.Sprintf("%s waits until its Katas are fluent: %s. /warmup drills them.",
+			k.Title, strings.Join(titles, "; ")))
 	}
 	if !found && held != "" {
+		fmt.Fprintln(out, note)
 		return
 	}
 	if !found {
@@ -359,6 +358,9 @@ func (s *Session) next(out io.Writer) {
 		return
 	}
 	s.start(p, out)
+	if note != "" {
+		fmt.Fprintln(out, "\n"+note)
+	}
 }
 
 func (s *Session) practice(arg string, out io.Writer) {

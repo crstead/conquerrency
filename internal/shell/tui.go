@@ -190,6 +190,11 @@ type model struct {
 	unseen  bool // output arrived while scrolled up
 	home    bool // the page is the card (or the start), as Esc shows it
 
+	// A command that may start an exercise or a Rep, and the prompt
+	// before it: when the prompt changes, the page opens on the new card.
+	starting   bool
+	lastPrompt string
+
 	// The exercise card or a view (/map, /stats, /help), shown over the
 	// transcript.
 	overlay bool
@@ -375,6 +380,30 @@ func (m *model) newPage() {
 	m.follow, m.unseen, m.home = true, false, false
 }
 
+// startsCard are the commands that start an exercise or a Rep.
+var startsCard = map[string]bool{"/next": true, "/practice": true, "/warmup": true}
+
+// openOnCard makes the page start at the card a command just started:
+// without the echo of the command, scrolled to the top.
+func (m *model) openOnCard() {
+	if len(m.entries) == 0 {
+		return
+	}
+	entries := m.entries[1:]
+	m.entries, m.lines = nil, nil
+	for _, e := range entries {
+		m.entries = append(m.entries, e)
+		m.lines = append(m.lines, entryLines(e.text)...)
+	}
+	for len(m.lines) > 0 && strings.TrimSpace(ansi.Strip(m.lines[0])) == "" {
+		m.lines = m.lines[1:]
+	}
+	m.rewrap()
+	m.vp.GotoTop()
+	m.scrolled()
+	m.home = true
+}
+
 // notice shows a short message on a page of its own.
 func (m *model) notice(text string) {
 	m.newPage()
@@ -389,6 +418,8 @@ func (m *model) goHome() bool {
 	}
 	m.newPage()
 	m.addEntry(entry{text: m.card, render: m.renderCard})
+	m.vp.GotoTop()
+	m.scrolled()
 	m.home = true
 	return true
 }
@@ -584,6 +615,10 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		}
 		m.refresh()
 		m.setPrompt()
+		if m.starting && m.card != "" && m.s.Prompt() != m.lastPrompt {
+			m.openOnCard()
+		}
+		m.starting = false
 		if msg.view != "" {
 			m.openView(msg.view, msg.text)
 		}
@@ -856,6 +891,8 @@ func (m *model) submit() tea.Cmd {
 	body := strings.ReplaceAll(text, "\n", "\n"+strings.Repeat(" ", len([]rune(prompt))))
 	m.newPage()
 	m.appendOutput(promptStyle.Render(prompt) + echoStyle.Render(body) + "\n")
+	cmd, _, _ := strings.Cut(strings.TrimSpace(line), " ")
+	m.starting, m.lastPrompt = startsCard[cmd], prompt
 	m.input.Blur()
 	return m.start(line)
 }

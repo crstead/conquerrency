@@ -2,65 +2,127 @@ package shell
 
 import (
 	"fmt"
+	"io"
 	"strings"
+
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/crstead/conquerrency/internal/exercise"
 )
 
 // command is a slash command, for /help and the slash menu.
 type command struct {
-	name string // with the slash
-	arg  string // placeholder for its argument, "" if none
-	desc string
+	name  string // with the slash
+	arg   string // placeholder for its argument, "" if none
+	desc  string
+	group string // its section in /help
 
 	// For argument suggestions, where name is the whole line: what the
 	// menu shows instead of name, and extra text the filter matches.
 	show, match string
 }
 
+// The sections of /help, in order.
+const (
+	groupPractice = "Practice"
+	groupWorking  = "While working"
+	groupProgress = "Progress"
+	groupShell    = "Shell"
+)
+
 var commands = []command{
-	{name: "/next", arg: "", desc: "start the next exercise"},
-	{name: "/practice", arg: "<topic|concept>", desc: "start an exercise from a specific Topic or Concept"},
-	{name: "/warmup", arg: "", desc: "a Warm-up: 2 Kata Reps, one after the other"},
-	{name: "/check", arg: "", desc: "run the Standard checks and hidden tests (Construction, Kata)"},
-	{name: "/run", arg: "", desc: "run the code to see its behaviour"},
-	{name: "/verdict", arg: "", desc: "end the Attempt and get the Verdict"},
-	{name: "/skip", arg: "", desc: "abandon without penalty (a Rep: doesn't count)"},
-	{name: "/giveup", arg: "", desc: "show the Reference solution (a fail) or Canonical version"},
-	{name: "/reference", arg: "", desc: "the Canonical version of the active or last Kata, once seen"},
-	{name: "/map", arg: "", desc: "the roadmap: where you are and what's left"},
-	{name: "/stats", arg: "", desc: "Concepts by Mastery, upcoming Reviews, most missed, Katas"},
-	{name: "/edit", arg: "", desc: "write a long message in $EDITOR"},
-	{name: "/tutor", arg: "[codex|claude|none]", desc: "show or switch the Tutor (saved)"},
-	{name: "/help", arg: "", desc: "list the commands"},
-	{name: "/quit", arg: "", desc: "leave (an active Attempt resumes next time)"},
+	{name: "/next", desc: "start the next exercise", group: groupPractice},
+	{name: "/practice", arg: "<topic|concept>", desc: "start an exercise from a specific Topic or Concept", group: groupPractice},
+	{name: "/warmup", desc: "a Warm-up: 2 Kata Reps, one after the other", group: groupPractice},
+	{name: "/check", desc: "Standard checks and hidden tests (Construction, Kata)", group: groupWorking},
+	{name: "/run", desc: "run the code to see its behaviour", group: groupWorking},
+	{name: "/verdict", desc: "end the Attempt and get the Verdict", group: groupWorking},
+	{name: "/skip", desc: "abandon without penalty (a Rep: doesn't count)", group: groupWorking},
+	{name: "/giveup", desc: "the Reference solution or Canonical version (a fail)", group: groupWorking},
+	{name: "/reference", desc: "the last Kata's Canonical version, once seen", group: groupWorking},
+	{name: "/map", desc: "the roadmap: where you are and what's left", group: groupProgress},
+	{name: "/stats", desc: "Mastery, upcoming Reviews, most missed, Katas", group: groupProgress},
+	{name: "/edit", desc: "write a long message in $EDITOR", group: groupShell},
+	{name: "/tutor", arg: "[codex|claude|none]", desc: "show or switch the Tutor (saved)", group: groupShell},
+	{name: "/help", desc: "list the commands", group: groupShell},
+	{name: "/quit", desc: "leave (an active Attempt resumes next time)", group: groupShell},
 }
 
-// helpText lists the commands.
-func helpText() string {
-	var b strings.Builder
-	b.WriteString("Commands:\n")
-	for _, c := range commands {
-		if c.name == "/help" {
-			continue
+// helpKeys are the keys /help lists, with what they do.
+var helpKeys = [][2]string{
+	{"Enter", "send"},
+	{"Shift/Alt+Enter", "new line"},
+	{"Ctrl+G", "write the message in $EDITOR (or /edit)"},
+	{"Tab", "the action menu"},
+	{"/", "matching commands"},
+	{"PgUp/PgDn, wheel", "scroll"},
+	{"Ctrl+Home/Ctrl+End", "jump to the top or bottom"},
+	{"Esc", "back to the exercise or Kata; closes a full-screen view"},
+	{"Ctrl+E", "the exercise or Kata, full-screen"},
+	{"Ctrl+T", "the Tutor chat"},
+	{"Shift+drag", "select text with the mouse"},
+}
+
+// helpColumn is where /help's descriptions start, after the indent.
+const helpColumn = 22
+
+// help lists the commands by section, then the keys.
+func (s *Session) help(out io.Writer) {
+	f := &s.text
+	muted := func(text string) string {
+		if !f.styled.Load() {
+			return text
 		}
-		usage := c.name
-		if c.arg != "" {
-			usage += " " + c.arg
+		return mutedStyle.Render(text)
+	}
+	bold := func(text string) string {
+		if !f.styled.Load() {
+			return text
 		}
-		if len(usage) > 21 {
-			fmt.Fprintf(&b, "  %s\n  %-21s %s\n", usage, "", c.desc)
+		return promptStyle.Render(text)
+	}
+	// row is one entry: name in a column, its description wrapped
+	// under itself.
+	row := func(name, desc string) {
+		width := f.measure(2 + helpColumn)
+		lines := []string{desc}
+		if width > 0 {
+			lines = strings.Split(ansi.Wordwrap(desc, width, ""), "\n")
+		}
+		pad := strings.Repeat(" ", 2+helpColumn)
+		if len([]rune(name)) >= helpColumn-1 {
+			fmt.Fprintln(out, "  "+bold(name))
 		} else {
-			fmt.Fprintf(&b, "  %-21s %s\n", usage, c.desc)
+			fmt.Fprintf(out, "  %s%s%s\n", bold(name), strings.Repeat(" ", helpColumn-len([]rune(name))), muted(lines[0]))
+			lines = lines[1:]
+		}
+		for _, l := range lines {
+			fmt.Fprintln(out, pad+muted(l))
 		}
 	}
-	b.WriteString("Anything else is a message for the Tutor chat.\n")
-	b.WriteString("Enter sends; Shift+Enter or Alt+Enter inserts a new line; Ctrl+G (or /edit) writes the message in $EDITOR.\n")
-	b.WriteString("A paste of more than 5 lines shows as a chip like [pasted 42 lines] and is sent in full, code fenced as Go.\n")
-	b.WriteString("Tab opens the action menu; typing / lists matching commands.\n")
-	b.WriteString("PgUp/PgDn or the mouse wheel scroll; Ctrl+Home/Ctrl+End jump to the top or bottom.\n")
-	b.WriteString("Each command replaces the screen; Esc brings the exercise or Kata back. Ctrl+E opens it full-screen; Ctrl+T the Tutor chat; /map, /stats and /help open full-screen too; Esc closes them. Hold Shift to select text with the mouse.\n")
-	return b.String()
+	for i, g := range []string{groupPractice, groupWorking, groupProgress, groupShell} {
+		if i > 0 {
+			fmt.Fprintln(out)
+		}
+		fmt.Fprintln(out, f.sectionLabel(g, 0))
+		for _, c := range commands {
+			if c.group != g || c.name == "/help" {
+				continue
+			}
+			usage := c.name
+			if c.arg != "" {
+				usage += " " + c.arg
+			}
+			row(usage, c.desc)
+		}
+	}
+	fmt.Fprintln(out)
+	fmt.Fprintln(out, f.sectionLabel("Keys", 0))
+	for _, k := range helpKeys {
+		row(k[0], k[1])
+	}
+	fmt.Fprintln(out)
+	fmt.Fprintln(out, f.muted("Anything else you type is a message for the Tutor. A paste of more than 5 lines shows as a chip like [pasted 42 lines] and is sent in full, code fenced as Go."))
 }
 
 // matchCommands lists the commands starting with prefix (which starts

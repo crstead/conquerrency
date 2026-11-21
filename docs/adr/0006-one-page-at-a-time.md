@@ -2,7 +2,7 @@
 
 Supersedes the "one scrolling transcript" part of [ADR 0005](0005-full-screen-shell.md); the full-screen shell, the overlays and the chat popup stay.
 
-The screen above the input shows one page: the card, or the output of the last command. Each command replaces the page rather than adding to it, headed by what you typed; Esc goes back to the card. Messages to the Tutor (or notes, without one) never touch the page: they open the chat popup, which also shows anything said about them ("no Tutor", "couldn't reply", "this Rep won't be clean"). Short notices from keys (Ctrl+T with no chat, say) get a page of their own too. `/map`, `/stats`, `/help` and the card (Ctrl+E) stay overlays over the page.
+The screen above the input shows one page: the card, or the output of the last command. Each command replaces the page rather than adding to it, headed by what you typed; Esc goes back to the card. A command that starts an exercise or a Rep (`/next`, `/practice`, `/warmup`) opens straight on its card instead, with no echo or preamble above it, and the card's page always opens at its top. Messages to the Tutor (or notes, without one) never touch the page: they open the chat popup, which also shows anything said about them ("no Tutor", "couldn't reply", "this Rep won't be clean"). Short notices from keys (Ctrl+T with no chat, say) get a page of their own too. `/map`, `/stats`, `/help` and the card (Ctrl+E) stay overlays over the page.
 
 A growing transcript mixed the card, check results, maps and chat into one scroll, and you had to find the part you wanted; a page holds one thing, and the card is one key away.
 

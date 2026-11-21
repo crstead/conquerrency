@@ -89,7 +89,7 @@ func TestTranscriptGetsOutput(t *testing.T) {
 	u := newTUI(t, newEnv(t))
 	u.send("/next")
 	tr := u.transcript()
-	for _, want := range []string{"conq> /next", "Enqueue every job up front", "HOW TO FINISH"} {
+	for _, want := range []string{"Enqueue every job up front", "HOW TO FINISH"} {
 		if !strings.Contains(tr, want) {
 			t.Errorf("transcript lacks %q", want)
 		}
@@ -309,6 +309,7 @@ func TestBottomBar(t *testing.T) {
 	}
 
 	u.send("/next")
+	u.send("/nosuch")
 	if bar := u.screenLines()[23]; !strings.Contains(bar, "esc card") {
 		t.Errorf("no esc hint on a command's page: %q", bar)
 	}
@@ -523,4 +524,60 @@ func TestCommandsReplaceThePage(t *testing.T) {
 	if tr := u.transcript(); strings.Count(tr, "Enqueue every job up front") != 1 {
 		t.Error("the card is on the page more than once")
 	}
+}
+
+// A command that starts an exercise or a Rep opens on its card: no echo
+// above it, scrolled to the top, and the card's page is home.
+func TestStartingOpensOnTheCard(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		env  func(*testing.T) *env
+		line string
+	}{
+		{"next", newEnv, "/next"},
+		{"practice", newEnv, "/practice " + firstConcept(t)},
+		{"warmup", kataEnv, "/warmup"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			u := newTUI(t, c.env(t))
+			u.send(c.line)
+			if u.m.card == "" {
+				t.Fatal("nothing started")
+			}
+			if strings.Contains(u.transcript(), "> "+c.line) {
+				t.Error("the page echoes the command above the card")
+			}
+			if first := strings.TrimSpace(ansi.Strip(u.m.lines[0])); first == "" || !strings.Contains(ansi.Strip(u.m.card), first) {
+				t.Error("the page doesn't open on the card")
+			}
+			if u.m.vp.YOffset() != 0 {
+				t.Errorf("the page is scrolled to %d, not the top", u.m.vp.YOffset())
+			}
+			if !u.m.home {
+				t.Error("the card's page isn't home")
+			}
+		})
+	}
+	// Other commands still head their page with what you typed.
+	u := newTUI(t, newEnv(t))
+	u.send("/next")
+	u.send("/nosuch")
+	if !strings.Contains(u.transcript(), "> /nosuch") {
+		t.Error("an ordinary command's page lost its echo")
+	}
+	// Esc brings the card back at its top too.
+	u.key(keyEsc)
+	if !u.m.home || u.m.vp.YOffset() != 0 {
+		t.Errorf("Esc brought the card back scrolled to %d, not the top", u.m.vp.YOffset())
+	}
+}
+
+// firstConcept is the id of the curriculum's first Concept.
+func firstConcept(t *testing.T) string {
+	t.Helper()
+	e := newEnv(t)
+	if len(e.s.curriculum) == 0 {
+		t.Fatal("no Concepts")
+	}
+	return e.s.curriculum[0].ID
 }
