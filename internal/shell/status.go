@@ -57,7 +57,7 @@ func (s *Session) Summary() string {
 	}
 	if states, ok := s.kataStates(io.Discard); ok && len(s.katas) > 0 {
 		if n := len(schedule.WarmUp(states, s.now())); n > 0 {
-			lines = append(lines, "Warm-up: "+plural(n, "kata")+" ready.")
+			lines = append(lines, "Warm-up: "+plural(n, "Kata")+" ready.")
 		} else if due := nextMaintenance(states); !due.IsZero() {
 			lines = append(lines, "Next Warm-up: "+s.when(due)+".")
 		}

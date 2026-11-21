@@ -105,7 +105,7 @@ Composition (batchers, graceful shutdown, pipelines combining several of these p
 | `/skip` | abandon without penalty (a Rep doesn't count either way) |
 | `/giveup` | show the Reference solution, which counts as a fail; for a Kata, the Canonical version |
 | `/reference` | the Canonical version of the active or last Kata, once you've passed it or given up |
-| `/map` | the roadmap by level, with each Concept's Mastery, due date and what it waits on (prerequisites, or Katas not yet fluent) |
+| `/map` | the roadmap by level, with each Concept's Mastery, due date and what it waits on (prerequisites, or Katas not yet fluent), the notes in a column cut short with `…` to fit the width |
 | `/stats` | Concepts by Mastery, upcoming Reviews, most missed Concepts |
 | `/edit` | write a long message in `$EDITOR` |
 | `/quit` | leave; an active Attempt resumes next time |

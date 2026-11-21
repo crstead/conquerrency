@@ -459,9 +459,9 @@ func (s *Session) warmupHint() string {
 	case 0:
 		return ""
 	case 1:
-		return "1 kata ready · /warmup"
+		return "1 Kata ready · /warmup"
 	default:
-		return fmt.Sprintf("%d katas ready · /warmup", n)
+		return fmt.Sprintf("%d Katas ready · /warmup", n)
 	}
 }
 
