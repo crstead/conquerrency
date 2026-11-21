@@ -74,7 +74,7 @@ Exercises combine primitives and patterns into increasingly complex problems, ev
 - At most 2 non-fluent Katas are learning at once, introduced in list order. Fluent Katas come back for maintenance 7, 21 and then 60 days after becoming fluent (or after their last maintenance Rep); a maintenance Rep that isn't clean returns the Kata to play.
 - A **Warm-up** is 2 Reps: one in-play Kata, and one fluent Kata due for maintenance (or a second in-play Kata if none is due). `/warmup` starts it; the shell suggests it at the start of each day's first session but never forces it, and refuses it while an Attempt is in progress.
 - Katas may be tagged with Concepts. `/next` holds back an unstarted Concept until its tagged Katas are fluent, offering those Katas instead; `/practice` overrides this.
-- `/stats` has one Kata line: fluent, learning, not started, due for maintenance.
+- `/stats` has one Kata line: fluent, learning, not started, due for maintenance; before any Rep, just how many there are and `/warmup`.
 
 ### Kata format
 
@@ -106,7 +106,7 @@ Composition (batchers, graceful shutdown, pipelines combining several of these p
 | `/giveup` | show the Reference solution, which counts as a fail; for a Kata, the Canonical version |
 | `/reference` | the Canonical version of the active or last Kata, once you've passed it or given up |
 | `/map` | the roadmap by level, with each Concept's Mastery, due date and what it waits on (prerequisites, or Katas not yet fluent), the notes in a column cut short with `…` to fit the width |
-| `/stats` | Concepts by Mastery, upcoming Reviews, most missed Concepts |
+| `/stats` | Concepts by Mastery, upcoming Reviews, most missed Concepts; a section with nothing to show is left out, and before any Attempt a line says so and points to `/next` |
 | `/edit` | write a long message in `$EDITOR` |
 | `/quit` | leave; an active Attempt resumes next time |
 

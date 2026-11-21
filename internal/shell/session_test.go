@@ -3,6 +3,7 @@ package shell
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -269,6 +270,27 @@ func TestPracticeAndStats(t *testing.T) {
 	e.must("/practice channels", "Enqueue every job up front")
 	e.do("/giveup")
 	e.must("/stats", "●○○○○ 1/5  Buffered vs unbuffered blocking", "Not started: 13 of 14", "Most missed Concepts")
+}
+
+// With little history, /stats says so in a line or two rather than
+// showing empty headings and zero counts.
+func TestStatsWhenSparse(t *testing.T) {
+	lacks := func(t *testing.T, out string, nots ...string) {
+		t.Helper()
+		for _, n := range nots {
+			if strings.Contains(out, n) {
+				t.Errorf("/stats has %q", n)
+			}
+		}
+	}
+	e := kataEnv(t)
+	out := e.must("/stats", fmt.Sprintf("No Concepts started yet (%d to go).", len(e.cat.Concepts)),
+		"/next starts your first exercise.", fmt.Sprintf("Katas: none started yet (%d to make fluent). /warmup drills them.", len(e.cat.Katas)))
+	lacks(t, out, "Concepts by Mastery", "Not started:", "0 fluent", "Upcoming Reviews", "Most missed")
+
+	e.do("/next")
+	out = e.must("/stats", "No Concepts started yet")
+	lacks(t, out, "/next starts")
 }
 
 // scripted is a Tutor backend with canned replies.

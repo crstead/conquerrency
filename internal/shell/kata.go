@@ -481,6 +481,9 @@ func (s *Session) kataSummary(states []schedule.KataState) string {
 			notStarted++
 		}
 	}
+	if reps, err := s.log.Reps(); err == nil && len(reps) == 0 {
+		return fmt.Sprintf("Katas: none started yet (%d to make fluent). /warmup drills them.", len(states))
+	}
 	return fmt.Sprintf("Katas: %d fluent · %d learning · %d not started · %d due for maintenance", fluent, learning, notStarted, due)
 }
 

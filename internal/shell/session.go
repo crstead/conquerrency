@@ -979,21 +979,30 @@ func (s *Session) stats(out io.Writer) {
 	masteries := schedule.Masteries(h)
 	title := func(id string) string { k, _ := s.catalog.Concept(id); return k.Title }
 
-	fmt.Fprintln(out, "Concepts by Mastery")
-	started := 0
-	for b := schedule.MaxMastery; b >= 1; b-- {
-		var names []string
-		for _, k := range s.catalog.Concepts {
-			if st, ok := masteries[k.ID]; ok && st.Mastery == b {
-				names = append(names, k.Title)
+	if len(masteries) == 0 {
+		fmt.Fprintf(out, "No Concepts started yet (%d to go).\n", len(s.catalog.Concepts))
+		if s.active == nil && s.rep == nil {
+			fmt.Fprintln(out, s.text.muted("/next starts your first exercise."))
+		}
+	} else {
+		fmt.Fprintln(out, "Concepts by Mastery")
+		started := 0
+		for b := schedule.MaxMastery; b >= 1; b-- {
+			var names []string
+			for _, k := range s.catalog.Concepts {
+				if st, ok := masteries[k.ID]; ok && st.Mastery == b {
+					names = append(names, k.Title)
+				}
+			}
+			started += len(names)
+			if len(names) > 0 {
+				fmt.Fprintf(out, "  %s  %s\n", mastery(b), strings.Join(names, "; "))
 			}
 		}
-		started += len(names)
-		if len(names) > 0 {
-			fmt.Fprintf(out, "  %s  %s\n", mastery(b), strings.Join(names, "; "))
+		if n := len(s.catalog.Concepts) - started; n > 0 {
+			fmt.Fprintf(out, "  Not started: %d of %d Concepts\n", n, len(s.catalog.Concepts))
 		}
 	}
-	fmt.Fprintf(out, "  Not started: %d of %d Concepts\n", len(s.catalog.Concepts)-started, len(s.catalog.Concepts))
 	if len(s.katas) > 0 {
 		if states, ok := s.kataStates(out); ok {
 			fmt.Fprintln(out, "\n"+s.kataSummary(states))

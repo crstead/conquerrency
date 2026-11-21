@@ -468,7 +468,7 @@ func TestViewsOpenOverTheTranscript(t *testing.T) {
 	u := newTUI(t, newEnv(t))
 	u.send("/next")
 	lines := len(u.m.lines)
-	for line, want := range map[string]string{"/map": "PRIMITIVES", "/stats": "Not started", "/help": "Ctrl+T"} {
+	for line, want := range map[string]string{"/map": "PRIMITIVES", "/stats": "No Concepts started", "/help": "Ctrl+T"} {
 		u.send(line)
 		if !u.m.overlay {
 			t.Fatalf("%s didn't open over the transcript", line)
