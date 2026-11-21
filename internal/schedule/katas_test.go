@@ -48,7 +48,7 @@ func stateOf(t *testing.T, rs []attempts.Rep, id string) KataState {
 
 func TestKataStatus(t *testing.T) {
 	const (
-		in    = KataInPlay
+		in    = KataLearning
 		fl    = KataFluent
 		clean = true
 		dirty = false
@@ -60,7 +60,7 @@ func TestKataStatus(t *testing.T) {
 		cleanDays int
 		due       int // Fluent: day maintenance falls due
 	}{
-		{"no reps", nil, in, 0, 0}, // k1 is first in the list, so in play
+		{"no reps", nil, in, 0, 0}, // k1 is first in the list, so learning
 		{"clean first rep tests out", []rep{{0, 0, "k1", pass, clean}}, fl, 0, 7},
 		{"skip first, then clean, still tests out", []rep{{0, 0, "k1", skip, false}, {0, 1, "k1", pass, clean}}, fl, 0, 7},
 		{"dirty first rep", []rep{{0, 0, "k1", pass, dirty}}, in, 0, 0},
@@ -86,7 +86,7 @@ func TestKataStatus(t *testing.T) {
 		{"skipped maintenance changes nothing", []rep{{0, 0, "k1", pass, clean}, {7, 0, "k1", skip, false}}, fl, 0, 7},
 		{"dirty maintenance returns it to play", []rep{{0, 0, "k1", pass, clean}, {7, 0, "k1", pass, dirty}}, in, 0, 0},
 		{"given-up maintenance returns it to play", []rep{{0, 0, "k1", pass, clean}, {7, 0, "k1", giveUp, false}}, in, 0, 0},
-		{"back in play needs three new clean days", []rep{
+		{"back to learning needs three new clean days", []rep{
 			{0, 0, "k1", pass, clean}, {7, 0, "k1", pass, dirty}, {8, 0, "k1", pass, clean}, {9, 0, "k1", pass, clean},
 		}, in, 2, 0},
 		{"no testing out after the first rep", []rep{
@@ -131,10 +131,10 @@ func statuses(rs []attempts.Rep) []KataStatus {
 	return out
 }
 
-func TestAtMostTwoInPlayInListOrder(t *testing.T) {
+func TestAtMostTwoLearningInListOrder(t *testing.T) {
 	const (
 		ns = KataNotStarted
-		in = KataInPlay
+		in = KataLearning
 		fl = KataFluent
 	)
 	tests := []struct {
@@ -144,7 +144,7 @@ func TestAtMostTwoInPlayInListOrder(t *testing.T) {
 	}{
 		{"fresh: the first two", nil, []KataStatus{in, in, ns, ns}},
 		{"first fluent: the third comes in", []rep{{0, 0, "k1", pass, true}}, []KataStatus{fl, in, in, ns}},
-		{"a skipped Kata isn't started but stays in play", []rep{{0, 0, "k2", skip, false}}, []KataStatus{in, in, ns, ns}},
+		{"a skipped Kata isn't started but stays learning", []rep{{0, 0, "k2", skip, false}}, []KataStatus{in, in, ns, ns}},
 		{"started out of order still counts", []rep{{0, 0, "k4", pass, false}}, []KataStatus{in, ns, ns, in}},
 		{"back from maintenance can make three", []rep{
 			{0, 0, "k1", pass, true}, {0, 1, "k2", pass, false}, {0, 2, "k3", pass, false}, {7, 0, "k1", pass, false},
@@ -185,11 +185,11 @@ func TestWarmUp(t *testing.T) {
 		day  int
 		want []RepPick
 	}{
-		{"fresh: two in play", nil, 0, []p{{"k1", false}, {"k2", false}}},
+		{"fresh: two learning", nil, 0, []p{{"k1", false}, {"k2", false}}},
 		{"least recently practised first", []rep{{0, 0, "k1", pass, false}}, 1, []p{{"k2", false}, {"k1", false}}},
-		{"in play, then due for maintenance", []rep{{0, 0, "k1", pass, true}, {0, 1, "k2", pass, false}}, 7,
+		{"learning, then due for maintenance", []rep{{0, 0, "k1", pass, true}, {0, 1, "k2", pass, false}}, 7,
 			[]p{{"k3", false}, {"k1", true}}},
-		{"nothing due: two in play", []rep{{0, 0, "k1", pass, true}, {0, 1, "k2", pass, false}}, 6,
+		{"nothing due: two learning", []rep{{0, 0, "k1", pass, true}, {0, 1, "k2", pass, false}}, 6,
 			[]p{{"k3", false}, {"k2", false}}},
 		{"most overdue first", []rep{
 			{0, 0, "k1", pass, true}, {1, 0, "k2", pass, true}, {1, 0, "k3", pass, false}, {1, 0, "k4", pass, false},

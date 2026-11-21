@@ -168,9 +168,9 @@ func repStanding(st schedule.KataState, maintenance bool) string {
 	case maintenance:
 		return "Fluent · maintenance Rep: a clean one keeps it fluent"
 	case st.Reps == 0:
-		return "In play · first Rep: a clean one makes it fluent at once"
+		return "Learning · first Rep: a clean one makes it fluent at once"
 	}
-	return fmt.Sprintf("In play · clean on %d of %d days", st.CleanDays, schedule.FluentDays)
+	return fmt.Sprintf("Learning · clean on %d of %d days", st.CleanDays, schedule.FluentDays)
 }
 
 // conceptTitles joins the titles of Concepts.
@@ -391,9 +391,9 @@ func (s *Session) standing(before, after schedule.KataState) string {
 	case after.Status == schedule.KataFluent:
 		return "still fluent; next maintenance " + s.when(after.Due)
 	case before.Status == schedule.KataFluent:
-		return fmt.Sprintf("back in play; it needs clean Reps on %d days to be fluent again", schedule.FluentDays)
+		return fmt.Sprintf("back to learning; it needs clean Reps on %d days to be fluent again", schedule.FluentDays)
 	}
-	return fmt.Sprintf("in play, clean on %d of %d days", after.CleanDays, schedule.FluentDays)
+	return fmt.Sprintf("learning, clean on %d of %d days", after.CleanDays, schedule.FluentDays)
 }
 
 // canonical is the Canonical version and its notes, as markdown.
@@ -467,7 +467,7 @@ func (s *Session) warmupHint() string {
 
 // kataSummary is the /stats line for Katas.
 func (s *Session) kataSummary(states []schedule.KataState) string {
-	var fluent, inPlay, notStarted, due int
+	var fluent, learning, notStarted, due int
 	for _, st := range states {
 		switch st.Status {
 		case schedule.KataFluent:
@@ -475,13 +475,13 @@ func (s *Session) kataSummary(states []schedule.KataState) string {
 			if st.DueAt(s.now()) {
 				due++
 			}
-		case schedule.KataInPlay:
-			inPlay++
+		case schedule.KataLearning:
+			learning++
 		default:
 			notStarted++
 		}
 	}
-	return fmt.Sprintf("Katas: %d fluent · %d in play · %d not started · %d due for maintenance", fluent, inPlay, notStarted, due)
+	return fmt.Sprintf("Katas: %d fluent · %d learning · %d not started · %d due for maintenance", fluent, learning, notStarted, due)
 }
 
 // firstSessionToday reports whether no session has started today, by the

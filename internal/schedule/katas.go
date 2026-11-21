@@ -18,14 +18,14 @@ type KataStatus int
 
 const (
 	KataNotStarted KataStatus = iota
-	KataInPlay                // being learned: offered in Warm-ups until Fluent
+	KataLearning              // being learned: offered in Warm-ups until Fluent
 	KataFluent                // learned: back only for maintenance
 )
 
 func (s KataStatus) String() string {
 	switch s {
-	case KataInPlay:
-		return "in play"
+	case KataLearning:
+		return "learning"
 	case KataFluent:
 		return "fluent"
 	}
@@ -35,8 +35,8 @@ func (s KataStatus) String() string {
 const (
 	// FluentDays is how many different days need a Clean rep for Fluency.
 	FluentDays = 3
-	// MaxInPlay is how many non-fluent Katas are introduced at once.
-	MaxInPlay = 2
+	// MaxLearning is how many non-fluent Katas are introduced at once.
+	MaxLearning = 2
 )
 
 // MaintenanceIntervals are the days from becoming Fluent to the first
@@ -76,8 +76,8 @@ func (s KataState) DueAt(now time.Time) bool {
 // once if its very first Rep is clean. A maintenance Rep (any Rep of a
 // Fluent Kata) that's clean moves the next one further out; one that isn't
 // returns the Kata to play, where it needs Clean reps on FluentDays days
-// again. Started Katas that aren't Fluent are in play; then, while fewer
-// than MaxInPlay are, the first Katas not started yet are in play too.
+// again. Started Katas that aren't Fluent are learning; then, while fewer
+// than MaxLearning are, the first Katas not started yet are learning too.
 func KataStates(katas []Kata, reps []attempts.Rep, loc *time.Location) []KataState {
 	byID := map[string]*KataState{}
 	days := map[string]map[time.Time]bool{} // clean days since going into play
@@ -102,12 +102,12 @@ func KataStates(katas []Kata, reps []attempts.Rep, loc *time.Location) []KataSta
 				s.level = min(s.level+1, len(MaintenanceIntervals)-1)
 				s.Since = r.Ended
 			} else {
-				s.Status, s.level, s.Since, s.CleanDays = KataInPlay, 0, time.Time{}, 0
+				s.Status, s.level, s.Since, s.CleanDays = KataLearning, 0, time.Time{}, 0
 				days[r.Kata] = nil
 			}
 			continue
 		}
-		s.Status = KataInPlay
+		s.Status = KataLearning
 		if clean {
 			if days[r.Kata] == nil {
 				days[r.Kata] = map[time.Time]bool{}
@@ -121,7 +121,7 @@ func KataStates(katas []Kata, reps []attempts.Rep, loc *time.Location) []KataSta
 	}
 
 	out := make([]KataState, len(katas))
-	inPlay := 0
+	learning := 0
 	for i, k := range katas {
 		if s := byID[k.ID]; s != nil {
 			out[i] = *s
@@ -132,17 +132,17 @@ func KataStates(katas []Kata, reps []attempts.Rep, loc *time.Location) []KataSta
 		case KataFluent:
 			out[i].CleanDays = 0
 			out[i].Due = startOfDay(out[i].Since, loc).AddDate(0, 0, MaintenanceIntervals[out[i].level])
-		case KataInPlay:
-			inPlay++
+		case KataLearning:
+			learning++
 		}
 	}
 	for i := range out {
-		if inPlay >= MaxInPlay {
+		if learning >= MaxLearning {
 			break
 		}
 		if out[i].Status == KataNotStarted {
-			out[i].Status = KataInPlay
-			inPlay++
+			out[i].Status = KataLearning
+			learning++
 		}
 	}
 	return out
@@ -171,7 +171,7 @@ func WarmUp(states []KataState, now time.Time) []RepPick {
 	var play, due []KataState
 	for _, s := range states {
 		switch {
-		case s.Status == KataInPlay:
+		case s.Status == KataLearning:
 			play = append(play, s)
 		case s.DueAt(now):
 			due = append(due, s)

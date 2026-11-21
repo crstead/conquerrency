@@ -75,7 +75,7 @@ func TestWarmUpEndToEnd(t *testing.T) {
 	}
 	e.solve()
 	e.must("/check", "✓ all checks passed", "Passed, not clean: 1 /check(s) failed first",
-		"Your first pass", "CANONICAL VERSION", "NOTES", "in play, clean on 0 of 3 days",
+		"Your first pass", "CANONICAL VERSION", "NOTES", "learning, clean on 0 of 3 days",
 		"Kata · Start N goroutines and wait, with WaitGroup.Go", "Rep 2 of 2")
 	if _, err := os.Stat(ws); !os.IsNotExist(err) {
 		t.Error("first Rep's workspace not deleted")
@@ -94,7 +94,7 @@ func TestWarmUpEndToEnd(t *testing.T) {
 	if r := reps[1]; r.Kata != "wait-for-all-go" || r.Outcome != attempts.GiveUp || r.Clean {
 		t.Errorf("second rep = %+v", r)
 	}
-	e.must("/stats", fmt.Sprintf("Katas: 0 fluent · 2 in play · %d not started · 0 due for maintenance", len(e.cat.Katas)-2))
+	e.must("/stats", fmt.Sprintf("Katas: 0 fluent · 2 learning · %d not started · 0 due for maintenance", len(e.cat.Katas)-2))
 }
 
 func TestCleanFirstRepIsFluentAndMaintenanceComesBack(t *testing.T) {
@@ -121,7 +121,7 @@ func TestCleanFirstRepIsFluentAndMaintenanceComesBack(t *testing.T) {
 	if r := e.reps()[3]; !r.Maintenance || r.Clean {
 		t.Fatalf("maintenance rep = %+v", r)
 	}
-	e.must("/stats", "Katas: 0 fluent · 2 in play")
+	e.must("/stats", "Katas: 0 fluent · 2 learning")
 }
 
 func TestReference(t *testing.T) {

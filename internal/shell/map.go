@@ -175,7 +175,7 @@ func (s *Session) roadmap(out io.Writer) {
 
 // kataBar summarises the Katas as a progress bar of Fluent ones.
 func (s *Session) kataBar(states []schedule.KataState, width int) string {
-	var fluent, inPlay, due int
+	var fluent, learning, due int
 	for _, st := range states {
 		switch st.Status {
 		case schedule.KataFluent:
@@ -183,8 +183,8 @@ func (s *Session) kataBar(states []schedule.KataState, width int) string {
 			if st.DueAt(s.now()) {
 				due++
 			}
-		case schedule.KataInPlay:
-			inPlay++
+		case schedule.KataLearning:
+			learning++
 		}
 	}
 	n := len(states)
@@ -193,7 +193,7 @@ func (s *Session) kataBar(states []schedule.KataState, width int) string {
 	if n > 0 {
 		filled = fluent * barW / n
 	}
-	text := fmt.Sprintf("%d of %d fluent · %d in play", fluent, n, inPlay)
+	text := fmt.Sprintf("%d of %d fluent · %d learning", fluent, n, learning)
 	if due > 0 {
 		text += fmt.Sprintf(" · %d due · /warmup", due)
 	}

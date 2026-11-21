@@ -71,10 +71,10 @@ Exercises combine primitives and patterns into increasingly complex problems, ev
 - A **Rep** ends when the checks pass, on `/skip` (nothing shown, not counted) or on `/giveup` (the Canonical version is shown; the Rep isn't clean). `/run` is free. You may ask the Tutor anything, but doing so means the Rep isn't clean.
 - A **Clean rep** passes on the first `/check`. A Kata is **Fluent** after Clean reps on three different days, or at once if its very first Rep is clean (testing out).
 - The **Canonical version**, with brief notes, is shown after your first-ever pass of a Kata, on Give up, and on request with `/reference` (only for Katas you've passed or given up, ADR 0003; looking at it during a Rep means the Rep isn't clean).
-- At most 2 non-fluent Katas are in play at once, introduced in list order. Fluent Katas come back for maintenance 7, 21 and then 60 days after becoming fluent (or after their last maintenance Rep); a maintenance Rep that isn't clean returns the Kata to play.
+- At most 2 non-fluent Katas are learning at once, introduced in list order. Fluent Katas come back for maintenance 7, 21 and then 60 days after becoming fluent (or after their last maintenance Rep); a maintenance Rep that isn't clean returns the Kata to play.
 - A **Warm-up** is 2 Reps: one in-play Kata, and one fluent Kata due for maintenance (or a second in-play Kata if none is due). `/warmup` starts it; the shell suggests it at the start of each day's first session but never forces it, and refuses it while an Attempt is in progress.
 - Katas may be tagged with Concepts. `/next` holds back an unstarted Concept until its tagged Katas are fluent, offering those Katas instead; `/practice` overrides this.
-- `/stats` has one Kata line: fluent, in play, not started, due for maintenance.
+- `/stats` has one Kata line: fluent, learning, not started, due for maintenance.
 
 ### Kata format
 
