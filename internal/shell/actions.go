@@ -3,6 +3,7 @@ package shell
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -126,14 +127,41 @@ func (s *Session) help(out io.Writer) {
 }
 
 // matchCommands lists the commands starting with prefix (which starts
-// with a slash).
-func matchCommands(prefix string) []command {
+// with a slash), what's likely next first and what would only refuse
+// right now last; the rest keep /help's order.
+func (s *Session) matchCommands(prefix string) []command {
+	var first, last []string
+	switch {
+	case s.rep != nil:
+		first = []string{"/check", "/run", "/skip", "/giveup"}
+		last = []string{"/next", "/practice", "/warmup", "/verdict"}
+	case s.active != nil:
+		first = []string{"/check", "/run", "/verdict", "/skip", "/giveup"}
+		last = []string{"/next", "/practice", "/warmup"}
+		if s.active.ex.Kind != exercise.Construction {
+			first = first[1:]
+			last = append(last, "/check")
+		}
+	default:
+		first = []string{"/next", "/warmup", "/practice", "/map", "/stats"}
+		last = []string{"/check", "/run", "/verdict", "/skip", "/giveup"}
+	}
+	rank := func(c command) int {
+		if i := slices.Index(first, c.name); i >= 0 {
+			return i - len(first)
+		}
+		if i := slices.Index(last, c.name); i >= 0 {
+			return 1 + i
+		}
+		return 0
+	}
 	var out []command
 	for _, c := range commands {
 		if strings.HasPrefix(c.name, prefix) {
 			out = append(out, c)
 		}
 	}
+	slices.SortStableFunc(out, func(a, b command) int { return rank(a) - rank(b) })
 	return out
 }
 

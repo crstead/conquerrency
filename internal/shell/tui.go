@@ -1026,7 +1026,7 @@ func (m *model) slashMatches() []command {
 	if name, arg, ok := strings.Cut(v, " "); ok {
 		return m.s.argChoices(name, arg)
 	}
-	return matchCommands(v)
+	return m.s.matchCommands(v)
 }
 
 // slashKey handles keys for the slash menu while it's open; ok is false
