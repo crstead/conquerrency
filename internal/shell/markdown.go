@@ -130,12 +130,10 @@ func (f *textFormat) md(s string, indent int) string {
 			prefix = pad + f.bar(name)
 			blank = false
 		case listItem.MatchString(line):
-			b := blank
 			flush()
-			blank = b
+			blank = true // each item a blank line apart, so it stands out
 			marker = listItem.FindString(line)
 			para = []string{strings.TrimSpace(line[len(marker):])}
-			// Items of one list stay together; blank only before the list.
 		default:
 			if len(para) > 0 {
 				para = append(para, strings.TrimSpace(line))

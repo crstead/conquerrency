@@ -86,3 +86,15 @@ func TestMarkdownKeepsCodeSpansOnOneLine(t *testing.T) {
 		t.Errorf("code span split:\n%s", got)
 	}
 }
+
+// List items are a blank line apart, so each stands out; a wrapped item
+// stays together.
+func TestMarkdownSpacesListItems(t *testing.T) {
+	var f textFormat
+	f.width.Store(40)
+	in := "Intro:\n- First item, long enough to wrap onto another line here.\n- Second.\n\n1. One.\n2. Two."
+	want := "Intro:\n\n- First item, long enough to wrap onto\n  another line here.\n\n- Second.\n\n1. One.\n\n2. Two."
+	if got := f.md(in, 0); got != want {
+		t.Errorf("md =\n%s\nwant\n%s", got, want)
+	}
+}

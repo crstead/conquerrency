@@ -492,7 +492,7 @@ func TestViewsOpenOverTheTranscript(t *testing.T) {
 	}
 	// Ctrl+E still opens the card, not the last view.
 	u.key(keyCtrlE)
-	if !strings.Contains(u.screen(), "HOW TO FINISH") {
+	if !u.m.overlay || !strings.Contains(ansi.Strip(u.m.ov.GetContent()), "HOW TO FINISH") {
 		t.Error("Ctrl+E didn't open the card after a view")
 	}
 }
