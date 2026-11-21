@@ -1,0 +1,6 @@
+id = "hotel-search"
+title = "A hotel search across booking suppliers"
+kind = "analysis"
+concept = "ctx-propagation"
+difficulty = 2
+output = "search: 0 results, context canceled\nqueries still running 50ms later: 3\nqueries that answered: 3\n"

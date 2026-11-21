@@ -8,8 +8,8 @@ import (
 var ErrStalled = errors.New("import stalled")
 
 type Record struct {
-	ID    int
-	Email string
+	ID   int
+	ISBN string
 }
 
 // Never cuts off a flowing import, but only looks on each tick, so it gives

@@ -3,6 +3,8 @@ package game
 import (
 	"errors"
 	"fmt"
+	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -40,6 +42,64 @@ func TestOppositeTrades(t *testing.T) {
 				alice.Count("shield"), alice.Count("gem"), bob.Count("sword"), bob.Count("ring"))
 		}
 	})
+}
+
+// Whatever the timing of the market lookups, trades in opposite directions
+// must not take the two players' locks in opposite orders. The test holds
+// one player's lock, lets a trade run until it waits for that lock, and
+// looks at whether the trade holds the other player's lock meanwhile; it
+// does this for both directions. If both trades wait for one lock while
+// holding the other, two of them started at once can deadlock.
+func TestLockOrderInBothDirections(t *testing.T) {
+	d := &Desk{Value: func(item string) int { return market[item] }}
+	alice := NewPlayer(1, "sword", "ring")
+	bob := NewPlayer(2, "shield", "gem")
+	bobFirst := holdsWhileWaiting(t, alice, bob, func() { d.Swap(bob, "gem", alice, "ring") })
+	aliceFirst := holdsWhileWaiting(t, bob, alice, func() { d.Swap(alice, "sword", bob, "shield") })
+	if bobFirst && aliceFirst {
+		t.Errorf("bob's trade with alice waits for alice while holding bob, and alice's trade with bob waits for bob while holding alice: started at once, they can wait for each other for ever")
+	}
+}
+
+// holdsWhileWaiting locks held, runs swap until it waits for a mutex, and
+// reports whether other's mutex is locked at that point. Then it lets swap
+// finish.
+func holdsWhileWaiting(t *testing.T, held, other *Player, swap func()) bool {
+	t.Helper()
+	held.mu.Lock()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		swap()
+	}()
+	locked := false
+	if waitForSwapOnMutex() {
+		if other.mu.TryLock() {
+			other.mu.Unlock()
+		} else {
+			locked = true
+		}
+	}
+	held.mu.Unlock()
+	<-done
+	return locked
+}
+
+// waitForSwapOnMutex waits until a goroutine running Swap is blocked locking
+// a mutex. It gives up after a second (a Swap that never blocks on a lock).
+func waitForSwapOnMutex() bool {
+	buf := make([]byte, 1<<20)
+	for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); {
+		n := runtime.Stack(buf, true)
+		for g := range strings.SplitSeq(string(buf[:n]), "\n\n") {
+			header, _, _ := strings.Cut(g, "\n")
+			if strings.Contains(header, "[sync.Mutex.Lock") && strings.Contains(g, ").Swap(") {
+				return true
+			}
+		}
+		time.Sleep(50 * time.Microsecond)
+	}
+	return false
 }
 
 // Three players trading in a ring, all at once: 1 with 2, 2 with 3, 3 with 1.

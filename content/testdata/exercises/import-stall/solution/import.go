@@ -9,10 +9,10 @@ import (
 // channel.
 var ErrStalled = errors.New("import stalled")
 
-// Record is one row of a customer import.
+// Record is one book in a library's catalogue upload.
 type Record struct {
-	ID    int
-	Email string
+	ID   int
+	ISBN string
 }
 
 // Import saves every record received on records until the channel is

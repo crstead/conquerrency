@@ -8,8 +8,8 @@ import (
 var ErrStalled = errors.New("import stalled")
 
 type Record struct {
-	ID    int
-	Email string
+	ID   int
+	ISBN string
 }
 
 // Restarts the timer as soon as a record arrives, so a save longer than

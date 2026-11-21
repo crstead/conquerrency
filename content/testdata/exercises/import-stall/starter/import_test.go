@@ -12,8 +12,8 @@ func TestImportStalls(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		records := make(chan Record)
 		go func() {
-			records <- Record{1, "ada@example.com"}
-			records <- Record{2, "alan@example.com"}
+			records <- Record{1, "978-0-14-118776-1"}
+			records <- Record{2, "978-0-261-10221-7"}
 			// The uploader's connection hangs: no more records, no close.
 		}()
 		start := time.Now()

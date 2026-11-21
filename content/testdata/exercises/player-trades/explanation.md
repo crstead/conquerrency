@@ -28,6 +28,8 @@ Two details:
 
 Tempting fixes that fail:
 
+- Moving the `Value` calls before the locks but still locking `p` then `q`. The freezes get rarer, since nothing slow sits between the two `Lock` calls any more, but two opposite trades can still each take their first lock before either takes its second, and then they wait for each other as before. The window is narrower, not gone.
+
 - Never holding both locks: check and update `p` under its lock, then `q` under its own. Nothing can deadlock, but the trade is no longer atomic. Two trades can both see alice's single sword before either takes it, and both give it away.
 - One mutex for the whole desk. It's safe, but every trade in the game waits for every other, including their market lookups.
 

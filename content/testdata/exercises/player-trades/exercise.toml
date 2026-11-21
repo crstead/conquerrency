@@ -6,4 +6,4 @@ difficulty = 1
 claims = ["deadlock"]
 
 [check]
-timeout = "5s"
+timeout = "3s"
