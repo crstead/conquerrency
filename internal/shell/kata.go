@@ -191,7 +191,7 @@ func (s *Session) kataHowToFinish() string {
 		edit = append(edit, "`"+name+"`")
 	}
 	return strings.Join([]string{
-		"1. Edit " + strings.Join(edit, ", ") + " in `" + r.dir + "/` to the spec. No tests are provided; `/run` builds your code and runs any tests you add yourself.",
+		"1. Edit " + strings.Join(edit, ", ") + " in `" + displayPath(r.dir) + "/` to the spec. No tests are provided; `/run` builds your code and runs any tests you add yourself.",
 		"2. `/check` runs " + s.checksDescription(s.kataSettings(r.k)) + ". A pass ends the Rep.",
 		"3. It's a Clean rep if your first `/check` passes and you don't ask the Tutor. `/skip` moves on without counting; `/giveup` shows the Canonical version.",
 	}, "\n")

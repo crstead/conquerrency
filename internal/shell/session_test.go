@@ -413,3 +413,32 @@ func TestSkipWithNothingNext(t *testing.T) {
 		t.Error("/skip started an exercise with nothing due")
 	}
 }
+
+func TestShortPath(t *testing.T) {
+	for _, c := range []struct{ dir, cwd, home, want string }{
+		{"/home/me/proj/workspace/x", "/home/me/proj", "/home/me", "workspace/x"},
+		{"/home/me/proj", "/home/me/proj", "/home/me", "."},
+		{"/home/me/other/x", "/home/me/proj", "/home/me", "~/other/x"},
+		{"/home/me", "/srv", "/home/me", "~"},
+		{"/srv/x", "/home/me/proj", "/home/me", "/srv/x"},
+		{"/home/meet/x", "/tmp", "/home/me", "/home/meet/x"},
+		{"/srv/x", "", "", "/srv/x"},
+	} {
+		if got := shortPath(c.dir, c.cwd, c.home); got != c.want {
+			t.Errorf("shortPath(%q, %q, %q) = %q, want %q", c.dir, c.cwd, c.home, got, c.want)
+		}
+	}
+}
+
+// The card shows the workspace relative to where conq runs.
+func TestCardShowsTheWorkspaceRelative(t *testing.T) {
+	e := newEnv(t)
+	t.Chdir(filepath.Dir(e.root))
+	e.do("/next")
+	e.mustCard("`workspace/")
+
+	k := kataEnv(t)
+	t.Chdir(filepath.Dir(k.root))
+	k.do("/warmup")
+	k.mustCard("`workspace/")
+}

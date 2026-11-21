@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -484,7 +486,7 @@ func difficulty(n int) string {
 // active exercise.
 func (s *Session) howToFinish() string {
 	ex := s.active.ex
-	dir := "`" + s.active.dir + "/`"
+	dir := "`" + displayPath(s.active.dir) + "/`"
 	var edit, tests []string
 	for _, name := range slices.Sorted(maps.Keys(ex.Workspace())) {
 		switch {
@@ -1098,6 +1100,42 @@ func (s *Session) overview() string {
 	}
 	t := strings.Join(parts, " · ")
 	return strings.ToUpper(t[:1]) + t[1:] + "."
+}
+
+// displayPath is dir as the card shows it: relative to the working
+// directory when it's under it, else with ~ for the home directory.
+func displayPath(dir string) string {
+	cwd, _ := os.Getwd()
+	home, _ := os.UserHomeDir()
+	return shortPath(dir, cwd, home)
+}
+
+// shortPath is dir relative to cwd when it's under it, else with ~ for
+// home when it's under that, else absolute.
+func shortPath(dir, cwd, home string) string {
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	under := func(base string) (string, bool) {
+		if base == "" {
+			return "", false
+		}
+		rel, err := filepath.Rel(base, dir)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return "", false
+		}
+		return rel, true
+	}
+	if rel, ok := under(cwd); ok {
+		return rel
+	}
+	if rel, ok := under(home); ok {
+		if rel == "." {
+			return "~"
+		}
+		return "~" + string(filepath.Separator) + rel
+	}
+	return dir
 }
 
 // numbered is a markdown numbered list.
