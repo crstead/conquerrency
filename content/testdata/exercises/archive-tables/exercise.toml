@@ -1,6 +1,0 @@
-id = "archive-tables"
-title = "Archive tables until the first failure"
-kind = "construction"
-concept = "ctx-propagation"
-difficulty = 3
-claims = ["leak"]

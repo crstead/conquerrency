@@ -1,0 +1,6 @@
+id = "transcode-clips"
+title = "Cancel a transcode run without losing finished clips"
+kind = "construction"
+concept = "pipeline-cancel"
+difficulty = 2
+claims = ["leak"]

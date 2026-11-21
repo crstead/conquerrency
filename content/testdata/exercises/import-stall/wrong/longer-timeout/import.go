@@ -8,8 +8,8 @@ import (
 var ErrStalled = errors.New("import stalled")
 
 type Record struct {
-	ID    int
-	Email string
+	ID   int
+	ISBN string
 }
 
 // Gives the whole import a much longer allowance: big imports still get

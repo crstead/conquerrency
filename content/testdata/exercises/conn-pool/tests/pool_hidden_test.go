@@ -2,10 +2,14 @@ package pool
 
 import (
 	"errors"
+	"reflect"
+	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
+	"unsafe"
 )
 
 // dialer counts dials and how many are in progress at once; each takes
@@ -201,4 +205,87 @@ func TestPutWithNoOneWaiting(t *testing.T) {
 			t.Errorf("Stats = %d open, %d idle; want 3, 3", open, idle)
 		}
 	})
+}
+
+// A Put that comes just as a Get finds the pool full and gets ready to wait
+// must still wake that Get. The test makes the scheduling deterministic:
+// with one P and the pool's mutex in starvation mode, each Unlock hands the
+// mutex straight to the next waiter and runs it at once, so the Put runs
+// in full between the Get's unlock and whatever the Get does next.
+func TestPutAsGetStartsWaiting(t *testing.T) {
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
+	p := New(1, func() (*Conn, error) { return &Conn{ID: 1}, nil })
+	a, err := p.Get()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mu := poolMutex(p)
+	if mu == nil {
+		return // no mutex in Pool: this interleaving doesn't apply
+	}
+	mu.Lock()
+	got := make(chan *Conn)
+	go func() {
+		c, _ := p.Get()
+		got <- c
+	}()
+	ok := waitForMutexWaiters(1)
+	go p.Put(a)
+	ok = ok && waitForMutexWaiters(2)
+	if ok {
+		// Release and retake the mutex once the Get has waited over 1ms
+		// for it: the Get fails to get it and switches the mutex to
+		// starvation mode, queued ahead of the Put.
+		time.Sleep(2 * time.Millisecond)
+		mu.Unlock()
+		mu.Lock()
+		time.Sleep(2 * time.Millisecond)
+	}
+	mu.Unlock()
+	select {
+	case c := <-got:
+		if c != a {
+			t.Errorf("waiting Get returned %v, want the connection put back", c)
+		}
+	case <-time.After(time.Second):
+		t.Error("a Get that was about to wait was still waiting 1s after a connection was put back")
+		p.Put(&Conn{ID: 2})
+		<-got
+	}
+}
+
+// poolMutex returns the sync.Mutex or sync.RWMutex field in p, or nil.
+func poolMutex(p *Pool) sync.Locker {
+	v := reflect.ValueOf(p).Elem()
+	for i := range v.NumField() {
+		f := v.Field(i)
+		switch f.Type() {
+		case reflect.TypeFor[sync.Mutex]():
+			return (*sync.Mutex)(unsafe.Pointer(f.UnsafeAddr()))
+		case reflect.TypeFor[sync.RWMutex]():
+			return (*sync.RWMutex)(unsafe.Pointer(f.UnsafeAddr()))
+		}
+	}
+	return nil
+}
+
+// waitForMutexWaiters waits until n goroutines are blocked locking a mutex.
+// It gives up after a second, reporting false.
+func waitForMutexWaiters(n int) bool {
+	buf := make([]byte, 1<<20)
+	for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); {
+		k := runtime.Stack(buf, true)
+		blocked := 0
+		for g := range strings.SplitSeq(string(buf[:k]), "\n\n") {
+			header, _, _ := strings.Cut(g, "\n")
+			if strings.Contains(header, "[sync.Mutex.Lock") || strings.Contains(header, "[sync.RWMutex.Lock") {
+				blocked++
+			}
+		}
+		if blocked >= n {
+			return true
+		}
+		time.Sleep(50 * time.Microsecond)
+	}
+	return false
 }

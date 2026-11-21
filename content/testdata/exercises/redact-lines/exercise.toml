@@ -1,6 +1,0 @@
-id = "redact-lines"
-title = "Redact emails from a live log"
-kind = "construction"
-concept = "pipeline-cancel"
-difficulty = 1
-claims = ["leak"]

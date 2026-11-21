@@ -1,0 +1,6 @@
+id = "chat-filter"
+title = "Filter a live game chat"
+kind = "construction"
+concept = "pipeline-cancel"
+difficulty = 1
+claims = ["leak"]

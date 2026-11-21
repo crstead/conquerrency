@@ -1,0 +1,7 @@
+id = "licence-wait"
+title = "Wait for a floating licence, with a deadline"
+kind = "analysis"
+concept = "ctx-propagation"
+difficulty = 3
+claims = ["deadlock"]
+output = "designer: got licence 1 after 1s\n"

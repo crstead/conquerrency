@@ -1,0 +1,6 @@
+id = "quick-dinners"
+title = "Quick dinners found against the clock"
+kind = "analysis"
+concept = "pipeline-cancel"
+difficulty = 1
+claims = ["deadlock"]
