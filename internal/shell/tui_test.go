@@ -530,16 +530,21 @@ func TestCommandsReplaceThePage(t *testing.T) {
 // above it, scrolled to the top, and the card's page is home.
 func TestStartingOpensOnTheCard(t *testing.T) {
 	for _, c := range []struct {
-		name string
-		env  func(*testing.T) *env
-		line string
+		name   string
+		env    func(*testing.T) *env
+		before []string
+		line   string
 	}{
-		{"next", newEnv, "/next"},
-		{"practice", newEnv, "/practice " + firstConcept(t)},
-		{"warmup", kataEnv, "/warmup"},
+		{"next", newEnv, nil, "/next"},
+		{"practice", newEnv, nil, "/practice " + firstConcept(t)},
+		{"warmup", kataEnv, nil, "/warmup"},
+		{"skip to the next Rep", kataEnv, []string{"/warmup"}, "/skip"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			u := newTUI(t, c.env(t))
+			for _, l := range c.before {
+				u.send(l)
+			}
 			u.send(c.line)
 			if u.m.card == "" {
 				t.Fatal("nothing started")
@@ -564,6 +569,14 @@ func TestStartingOpensOnTheCard(t *testing.T) {
 	u.send("/nosuch")
 	if !strings.Contains(u.transcript(), "> /nosuch") {
 		t.Error("an ordinary command's page lost its echo")
+	}
+	// Skipping the last Rep starts nothing: its page keeps the echo.
+	k := newTUI(t, kataEnv(t))
+	k.send("/warmup")
+	k.send("/skip")
+	k.send("/skip")
+	if k.m.card != "" || !strings.Contains(k.transcript(), "> /skip") {
+		t.Error("skipping the last Rep lost its echo")
 	}
 	// Esc brings the card back at its top too.
 	u.key(keyEsc)

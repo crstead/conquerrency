@@ -347,13 +347,18 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer) {
 	if !ok {
 		return
 	}
-	if o == attempts.Skip {
-		fmt.Fprintln(out, "Skipped; it doesn't count either way.")
-	} else {
+	// Skipping on to the next Rep opens on its card: its "Rep n of m"
+	// says you've moved on, and /skip never counts.
+	switch {
+	case o != attempts.Skip:
 		fmt.Fprintf(out, "\nRecorded. %s: %s.\n", r.k.Title, s.standing(kataState(before, r.k.ID), kataState(after, r.k.ID)))
+	case len(rs.Queue) == 0:
+		fmt.Fprintln(out, "Skipped; it doesn't count either way.")
 	}
 	if len(rs.Queue) > 0 {
-		fmt.Fprintln(out)
+		if o != attempts.Skip {
+			fmt.Fprintln(out)
+		}
 		s.startRep(rs.Queue[0], rs.Done+1, rs.Queue[1:], after, out)
 		return
 	}

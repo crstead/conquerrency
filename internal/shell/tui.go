@@ -380,8 +380,12 @@ func (m *model) newPage() {
 	m.follow, m.unseen, m.home = true, false, false
 }
 
-// startsCard are the commands that start an exercise or a Rep.
-var startsCard = map[string]bool{"/next": true, "/practice": true, "/warmup": true}
+// startsCard are the commands that can start an exercise or a Rep: /skip
+// moves a Warm-up on to its next Rep. They open on the card only if one
+// did start (see doneMsg). /giveup and /check can start the next Rep too,
+// but they show what you need to read first: the Canonical version, the
+// check results.
+var startsCard = map[string]bool{"/next": true, "/practice": true, "/warmup": true, "/skip": true}
 
 // openOnCard makes the page start at the card a command just started:
 // without the echo of the command, scrolled to the top.
