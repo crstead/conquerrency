@@ -38,6 +38,8 @@ type Session struct {
 	rep      *rep     // the Kata Rep in progress; never at the same time as active
 	lastKata string   // the Kata of the last Rep this session, for /reference
 	grading  *grading // non-nil while waiting for a self-graded Verdict
+	// resetting is the Concept /reset waits to confirm, "" if none.
+	resetting string
 
 	chatLog   *chatLog // the chat of the current or last Attempt or Rep
 	chatPopup bool     // replies are read in the chat popup
@@ -211,6 +213,8 @@ func (s *Session) Prompt() string {
 	switch {
 	case s.grading != nil:
 		return "grade> "
+	case s.resetting != "":
+		return resetPrompt
 	case s.rep != nil:
 		return "kata/" + s.rep.k.ID + "> "
 	case s.active != nil:
@@ -245,6 +249,10 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 		s.grade(line, out)
 		return false
 	}
+	if s.resetting != "" {
+		s.confirmReset(line, out)
+		return false
+	}
 	cmd, arg, _ := strings.Cut(line, " ")
 	arg = strings.TrimSpace(arg)
 	if s.rep != nil && s.handleRep(ctx, cmd, line, msg, out) {
@@ -277,6 +285,8 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 		block(out, rendered(s.roadmap))
 	case "/stats":
 		s.stats(out)
+	case "/reset":
+		s.reset(arg, out)
 	case "/tutor":
 		s.switchTutor(arg, out)
 	case "/help":
@@ -1008,7 +1018,7 @@ func (s *Session) stats(out io.Writer) {
 	// Weakest: most fails or give-ups in each Concept's last 5 graded Attempts.
 	recent := map[string][]attempts.Outcome{}
 	for _, a := range h {
-		if a.Outcome != attempts.Skip {
+		if a.Outcome.Graded() {
 			recent[a.Concept] = append(recent[a.Concept], a.Outcome)
 		}
 	}

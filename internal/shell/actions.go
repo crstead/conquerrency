@@ -42,6 +42,7 @@ var commands = []command{
 	{name: "/reference", desc: "the last Kata's Canonical version, once seen", group: groupWorking},
 	{name: "/map", desc: "the roadmap: where you are and what's left", group: groupProgress},
 	{name: "/stats", desc: "Mastery, upcoming Reviews, most missed, Katas", group: groupProgress},
+	{name: "/reset", arg: "<concept>", desc: "start a Concept over; your history is kept", group: groupProgress},
 	{name: "/edit", desc: "write a long message in $EDITOR", group: groupShell},
 	{name: "/tutor", arg: "[codex|claude|none]", desc: "show or switch the Tutor (saved)", group: groupShell},
 	{name: "/help", desc: "list the commands", group: groupShell},
@@ -148,6 +149,8 @@ type Action struct {
 // it while a command is running.
 func (s *Session) Actions() []Action {
 	switch {
+	case s.resetting != "":
+		return []Action{{Label: "Yes, reset", Line: "y"}, {Label: "No", Line: "n"}}
 	case s.grading != nil:
 		var a []Action
 		if s.grading.allowPass {

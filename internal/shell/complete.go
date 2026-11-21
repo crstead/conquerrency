@@ -19,6 +19,8 @@ func (s *Session) argChoices(name, query string) []command {
 				all = append(all, command{name: "/practice " + k.ID, show: "  " + k.ID, desc: k.Title, match: k.Title})
 			}
 		}
+	case "/reset":
+		all = s.resetChoices()
 	case "/tutor":
 		all = []command{
 			{name: "/tutor codex", show: "codex", desc: "Codex CLI"},

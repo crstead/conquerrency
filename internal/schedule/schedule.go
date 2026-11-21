@@ -32,11 +32,16 @@ func (s State) Due(loc *time.Location) time.Time {
 
 // Masteries replays the history into a State per started Concept. A Concept's
 // first graded Attempt places it at Mastery 1 before applying the outcome; a
-// Skip has no effect at all.
+// Skip has no effect at all. A Reset makes the Concept not started again, so
+// only the Attempts after its latest Reset count.
 func Masteries(history []attempts.Attempt) map[string]State {
 	out := map[string]State{}
 	for _, a := range history {
-		if a.Outcome == attempts.Skip {
+		if a.Outcome == attempts.Reset {
+			delete(out, a.Concept)
+			continue
+		}
+		if !a.Outcome.Graded() {
 			continue
 		}
 		s, ok := out[a.Concept]
@@ -148,12 +153,13 @@ func targetDifficulty(mastery int) int {
 // choose picks an exercise of c for a Concept at the given Mastery: it
 // leaves out the exercises used in the Concept's last ⌊n/2⌋ Attempts (Skips
 // included), then prefers the Difficulty closest to the Mastery's target, then the least
-// recently seen, then the lowest id.
+// recently seen, then the lowest id. It sees the whole history, Resets or
+// not, so a Concept started over gets exercises it hasn't seen recently.
 func choose(c ConceptExercises, mastery int, history []attempts.Attempt) string {
 	lastSeen := map[string]int{} // exercise → index in history; absent = never
 	var used []string            // this Concept's exercises, oldest first
 	for i, a := range history {
-		if a.Concept == c.ID {
+		if a.Concept == c.ID && a.Outcome != attempts.Reset {
 			lastSeen[a.Exercise] = i
 			used = append(used, a.Exercise)
 		}

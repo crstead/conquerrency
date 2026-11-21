@@ -211,10 +211,11 @@ type model struct {
 	pending   string     // your message while the Tutor replies
 
 	// Refreshed between commands, never while one runs.
-	actions []Action
-	card    string // the active exercise's card; "" when none
-	tutor   bool   // a Tutor is configured
-	grading bool   // at the grade prompt
+	actions   []Action
+	card      string // the active exercise's card; "" when none
+	tutor     bool   // a Tutor is configured
+	grading   bool   // at the grade prompt
+	resetting bool   // at the /reset confirmation
 
 	// openEditor opens $EDITOR on a message; a field for the tests.
 	openEditor func(text string) tea.Cmd
@@ -951,6 +952,7 @@ func (m *model) refresh() {
 	m.card = m.renderCard()
 	m.tutor = m.s.tutorName() != "none"
 	m.grading = m.s.Prompt() == "grade> "
+	m.resetting = m.s.Prompt() == resetPrompt
 	m.input.Placeholder = m.placeholder()
 	m.chatTitle, m.chatTurns, m.chatOK = m.s.Chat()
 	m.pending = ""
@@ -962,6 +964,8 @@ func (m *model) refresh() {
 // placeholder is the hint in the empty input, for where you are.
 func (m *model) placeholder() string {
 	switch {
+	case m.resetting:
+		return "type y to reset, anything else cancels"
 	case m.grading:
 		// The grades on offer are the one-letter actions.
 		var grades []string

@@ -215,3 +215,47 @@ func TestPracticeWithinSubset(t *testing.T) {
 		t.Fatalf("got %+v, want c2 as new", got)
 	}
 }
+
+// reset records a reset marker for concept c on the given day.
+func reset(day int, c string) attempts.Attempt {
+	return attempts.Attempt{Concept: c, Outcome: attempts.Reset, Started: on(day), Ended: on(day)}
+}
+
+func TestResetMakesTheConceptNotStarted(t *testing.T) {
+	history := []attempts.Attempt{
+		at(0, "c1", "c1-b", pass),
+		at(3, "c1", "c1-a", pass), // Mastery 3
+		at(3, "c2", "c2-a", pass),
+		reset(4, "c1"),
+	}
+	m := Masteries(history)
+	if _, started := m["c1"]; started {
+		t.Fatalf("c1 after a reset: %+v, want not started", m["c1"])
+	}
+	if m["c2"].Mastery != 2 {
+		t.Fatalf("c2 = %+v, want untouched at Mastery 2", m["c2"])
+	}
+	// It comes back as a new Concept, in curriculum order. Exercise
+	// choice still sees the full history: c1-b and c1-a were the last
+	// used, so of the rest c1-d is closest to Difficulty 1.
+	got, ok := Next(cur, history, on(4))
+	if !ok || got.Concept != "c1" || got.Reason != NewConcept || got.Exercise != "c1-d" {
+		t.Fatalf("got %+v, want c1-d as a new Concept", got)
+	}
+}
+
+func TestAttemptsAfterAResetCountFromScratch(t *testing.T) {
+	history := []attempts.Attempt{
+		at(0, "c1", "c1-b", pass),
+		at(3, "c1", "c1-a", pass),
+		reset(4, "c1"),
+	}
+	skipped := append(history[:3:3], at(5, "c1", "c1-d", skip))
+	if _, started := Masteries(skipped)["c1"]; started {
+		t.Fatal("a skip after a reset started the Concept")
+	}
+	passed := append(history[:3:3], at(5, "c1", "c1-d", pass))
+	if s := Masteries(passed)["c1"]; s.Mastery != 2 || !s.Last.Equal(on(5)) {
+		t.Fatalf("c1 = %+v, want Mastery 2 from day 5, as a first pass", s)
+	}
+}

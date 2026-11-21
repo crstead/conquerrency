@@ -132,3 +132,20 @@ func TestRepsAndAttemptsShareTheLog(t *testing.T) {
 		t.Errorf("rep record not marked:\n%s", data)
 	}
 }
+
+func TestResetMarkerIsAppendedInOrder(t *testing.T) {
+	log, _ := Open(filepath.Join(t.TempDir(), "attempts.jsonl"))
+	marker := ResetMarker("buffered-vs-unbuffered", t0.Add(time.Hour))
+	for _, a := range []Attempt{sample(), marker} {
+		if err := log.Append(a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := log.All()
+	if err != nil || len(got) != 2 || !reflect.DeepEqual(got[1], marker) {
+		t.Fatalf("got %+v, %v; want the sample then the marker", got, err)
+	}
+	if got[1].Outcome.Graded() || Skip.Graded() || !GiveUp.Graded() || !Partly.Graded() {
+		t.Error("Graded: want Verdicts and Give up only")
+	}
+}

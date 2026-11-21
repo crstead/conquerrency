@@ -62,6 +62,7 @@ See ADR 0001.
 - A Concept's first graded Attempt starts it at Mastery 1 and then applies the outcome, so a first-time pass lands at Mastery 2. Mastery 5 is the ceiling. Due dates are calendar days.
 - Rotation: the exercises used in the Concept's last ⌊n/2⌋ Attempts (Skips included) are left out; of the rest, the Difficulty closest to the Mastery's target wins (Mastery 1 → 1, 2–3 → 2, 4–5 → 3), then the least recently seen.
 - What comes next: due Reviews (most overdue first), then the next new Concept in a fixed curriculum order where prerequisites come first; there's no daily cap on new Concepts. When nothing is due and every Concept has been started, `/next` says so and shows the next due date. `/practice <topic|concept>` overrides this.
+- **Reset**: `/reset <concept>` starts a started Concept over, after a long break or when its Mastery feels inflated. It asks first (showing the Mastery that goes, `[y]es / [n]o`; anything but `y` cancels) and is refused while an exercise or Rep is active. It appends a reset marker to the log, which is never rewritten. From the latest marker on the Concept is not started: Attempts before it count for neither Mastery nor due dates, so `/next` brings it back as a new Concept in curriculum order, and its next graded Attempt starts it at Mastery 1 again. Exercise rotation still sees the whole history, so the restart gets exercises you haven't seen recently. Katas aren't affected. `/stats` and `/map` show Mastery as it is after the reset, but the history-based "most missed" still counts Attempts from before it.
 
 ## Katas
 
@@ -107,6 +108,7 @@ Composition (batchers, graceful shutdown, pipelines combining several of these p
 | `/reference` | the Canonical version of the active or last Kata, once you've passed it or given up |
 | `/map` | the roadmap by level, with each Concept's Mastery, due date and what it waits on (prerequisites, or Katas not yet fluent) |
 | `/stats` | Concepts by Mastery, upcoming Reviews, most missed Concepts |
+| `/reset <concept>` | start a Concept over, after confirming; your history is kept |
 | `/edit` | write a long message in `$EDITOR` |
 | `/quit` | leave; an active Attempt resumes next time |
 
@@ -127,7 +129,7 @@ Composition (batchers, graceful shutdown, pipelines combining several of these p
 
 ## Storage
 
-An append-only JSONL Attempt log in `~/.local/share/conquerrency/`. Kata Reps are logged alongside Attempts (Kata, date, clean or not, how it ended); Fluency is derived the same way. Each Attempt records the exercise, Concept, Verdict and justification, whether it was self-graded, the full Tutor chat transcript and, for Construction exercises, your final code. Mastery is derived by replaying the log.
+An append-only JSONL Attempt log in `~/.local/share/conquerrency/`. Kata Reps are logged alongside Attempts (Kata, date, clean or not, how it ended); Fluency is derived the same way. Each Attempt records the exercise, Concept, Verdict and justification, whether it was self-graded, the full Tutor chat transcript and, for Construction exercises, your final code. Mastery is derived by replaying the log. A Reset is a record among the Attempts with outcome `reset`, the Concept and the time, and no exercise; everything that reads Attempts skips it, except the Mastery replay.
 
 ## Implementation
 

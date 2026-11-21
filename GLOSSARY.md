@@ -104,6 +104,10 @@ _Avoid_: Box, level, stage, bucket, strength
 Practising a concept again when it falls due, using an exercise you haven't seen recently.
 _Avoid_: Repetition, revision
 
+**Reset**:
+Starting a Concept over: from a Reset on, the Concept counts as not started and its Mastery is rebuilt from scratch, while its earlier Attempts stay in the history.
+_Avoid_: Clear, wipe, forget
+
 **Skip**:
 Abandoning the active Exercise or Kata without penalty; recorded but not counted as a fail.
 _Avoid_: Abandon, pass (in the card-game sense)

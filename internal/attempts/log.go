@@ -26,7 +26,26 @@ const (
 	Fail   Outcome = "fail"
 	Skip   Outcome = "skip"
 	GiveUp Outcome = "give up"
+	// Reset marks a Reset rather than an Attempt: the record has only
+	// the Concept and the time (Started and Ended alike), no exercise.
+	// From it on, the Concept counts as not started.
+	Reset Outcome = "reset"
 )
+
+// Graded reports whether o is the outcome of a graded Attempt: a Verdict
+// or a Give up, not a Skip or a Reset.
+func (o Outcome) Graded() bool {
+	switch o {
+	case Pass, Partly, Fail, GiveUp:
+		return true
+	}
+	return false
+}
+
+// ResetMarker is the record of a Reset of concept at time at.
+func ResetMarker(concept string, at time.Time) Attempt {
+	return Attempt{Concept: concept, Outcome: Reset, Started: at, Ended: at}
+}
 
 // Message is one turn of the Tutor chat.
 type Message struct {
