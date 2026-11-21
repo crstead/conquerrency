@@ -10,10 +10,6 @@ import (
 	"testing"
 )
 
-// A sync.Mutex wait isn't something testing/synctest can see, so these
-// tests watch the goroutine's state in a stack dump instead, yielding with
-// runtime.Gosched (no wall-clock time) between looks.
-
 // locker is a goroutine that locks key, then holds it until released.
 type locker struct {
 	key     string
@@ -38,65 +34,95 @@ func start(m *KeyedMutex, key string) *locker {
 	return l
 }
 
-// waitGot reports whether l comes to hold its key.
+// waitGot reports whether l comes to hold its key, rather than staying
+// stuck in Lock.
 func (l *locker) waitGot() bool {
-	for range 1_000_000 {
-		if l.got.Load() {
-			return true
-		}
-		runtime.Gosched()
-	}
-	return false
+	return !parked(l.id, l.got.Load)
 }
 
 // waits reports whether l is stuck waiting in Lock, rather than getting
 // the key.
 func (l *locker) waits() bool {
-	for range 10_000 {
-		if l.got.Load() {
-			return false
-		}
-		if blocked(l.id) && !l.got.Load() {
-			return true
-		}
-		runtime.Gosched()
-	}
-	return !l.got.Load()
+	return parked(l.id, l.got.Load)
 }
 
 // unlock releases l's key and waits for its Unlock to return.
 func (l *locker) unlock(t *testing.T) {
 	t.Helper()
 	close(l.release)
-	for range 1_000_000 {
-		select {
-		case <-l.done:
-			return
-		default:
-			runtime.Gosched()
-		}
+	if parked(l.id, func() bool { return isClosed(l.done) }) {
+		t.Fatalf("Unlock(%q) never returned", l.key)
 	}
-	t.Fatalf("Unlock(%q) never returned", l.key)
 }
 
+// isClosed reports whether ch is closed.
+func isClosed(ch <-chan struct{}) bool {
+	select {
+	case <-ch:
+		return true
+	default:
+		return false
+	}
+}
+
+// A goroutine waiting on a sync.Mutex (sync.Once and sync.OnceValues wait
+// on one too) isn't durably blocked, so testing/synctest can't wait for it.
+// Instead, parked watches the goroutine's state in a stack dump until it
+// settles.
+
+// goid returns the calling goroutine's id.
 func goid() string {
 	buf := make([]byte, 64)
 	buf = buf[:runtime.Stack(buf, false)]
 	return strings.Fields(string(buf))[1]
 }
 
-// blocked reports whether goroutine id is parked, waiting on something.
-func blocked(id string) bool {
+// goState returns goroutine id's state in a stack dump, or false if it
+// has finished.
+func goState(id string) (string, bool) {
 	buf := make([]byte, 1<<20)
-	buf = buf[:runtime.Stack(buf, true)]
+	for {
+		n := runtime.Stack(buf, true)
+		if n < len(buf) {
+			buf = buf[:n]
+			break
+		}
+		buf = make([]byte, 2*len(buf))
+	}
 	prefix := []byte("goroutine " + id + " [")
 	for g := range bytes.SplitSeq(buf, []byte("\n\n")) {
 		if !bytes.HasPrefix(g, prefix) {
 			continue
 		}
 		state := string(g[len(prefix):])
-		state = state[:strings.IndexAny(state, ",]")]
-		return state != "running" && state != "runnable" && state != "syscall"
+		return state[:strings.IndexAny(state, ",]")], true
+	}
+	return "", false
+}
+
+// parked waits until happened reports true, or until goroutine id has
+// finished or is parked waiting on a lock or channel. It reports whether
+// happened was still false then.
+func parked(id string, happened func() bool) bool {
+	for {
+		if happened() {
+			return false
+		}
+		state, ok := goState(id)
+		if !ok || waiting(state) {
+			return !happened()
+		}
+		runtime.Gosched()
+	}
+}
+
+// waiting reports whether a goroutine state is a wait on a lock or
+// channel, as opposed to running, runnable or a brief stop for the runtime.
+func waiting(state string) bool {
+	for _, p := range []string{"sync.", "semacquire", "chan ", "select", "sleep"} {
+		if strings.HasPrefix(state, p) {
+			return true
+		}
 	}
 	return false
 }

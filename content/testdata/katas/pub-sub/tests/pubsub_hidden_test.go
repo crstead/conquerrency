@@ -1,7 +1,6 @@
 package pubsub
 
 import (
-	"runtime"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -118,37 +117,56 @@ func TestLateSubscriberMissesEarlierValues(t *testing.T) {
 }
 
 func TestConcurrentUse(t *testing.T) {
-	b := New[int]()
-	var wg sync.WaitGroup
+	// The publishers keep publishing until every subscriber has
+	// unsubscribed, so each unsubscribe happens while Publish is running.
+	// Each value is {publisher, sequence number}.
+	b := New[[2]int]()
+	var stop atomic.Bool
+	var publishers sync.WaitGroup
 	for p := range 4 {
-		wg.Go(func() {
-			for v := range 200 {
-				b.Publish(p*1000 + v)
+		publishers.Go(func() {
+			for n := 0; n < 100_000 && !stop.Load(); n++ {
+				b.Publish([2]int{p, n})
 			}
 		})
 	}
+	published := make(chan struct{})
+	go func() {
+		publishers.Wait()
+		close(published)
+	}()
+	var subscribers sync.WaitGroup
 	for range 20 {
-		wg.Go(func() {
+		subscribers.Go(func() {
 			ch, unsub := b.Subscribe(4)
 			if ch == nil {
 				return
 			}
+			received := make(chan struct{})
 			var reader sync.WaitGroup
 			reader.Go(func() {
 				last := map[int]int{}
 				for v := range ch {
-					p, n := v/1000, v%1000
+					p, n := v[0], v[1]
+					if len(last) == 0 {
+						close(received)
+					}
 					if prev, ok := last[p]; ok && n <= prev {
 						t.Errorf("a subscriber received %d after %d from the same publisher: values must arrive in the order published", n, prev)
 					}
 					last[p] = n
 				}
 			})
-			runtime.Gosched()
+			select {
+			case <-received: // publishing is under way
+			case <-published:
+			}
 			unsub()
 			unsub()
 			reader.Wait()
 		})
 	}
-	wg.Wait()
+	subscribers.Wait()
+	stop.Store(true)
+	<-published
 }

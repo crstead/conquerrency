@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -112,6 +113,56 @@ func TestCtxEndingLaterLeavesConnAlone(t *testing.T) {
 		cancel() // after Read has returned: must not touch conn
 		synctest.Wait()
 		usable(t, conn, peer, "ctx ended after Read had returned, so stop the AfterFunc once the read finishes")
+	})
+}
+
+// sameMomentConn is a conn whose Read ends ctx and then returns data at
+// once, as if both happened at the same moment, and whose non-zero read
+// deadlines take a second to set.
+type sameMomentConn struct {
+	net.Conn
+	cancel context.CancelFunc
+
+	mu       sync.Mutex
+	deadline time.Time
+}
+
+func (c *sameMomentConn) Read(b []byte) (int, error) {
+	c.cancel()
+	return copy(b, "hello"), nil
+}
+
+func (c *sameMomentConn) SetReadDeadline(d time.Time) error {
+	if !d.IsZero() {
+		time.Sleep(time.Second)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.deadline = d
+	return nil
+}
+
+func (c *sameMomentConn) readDeadline() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.deadline
+}
+
+func TestCtxEndsAsTheReadFinishes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		inner, _ := pipe(t)
+		ctx, cancel := context.WithCancel(context.Background())
+		conn := &sameMomentConn{Conn: inner, cancel: cancel}
+		buf := make([]byte, 64)
+		n, err := Read(ctx, conn, buf)
+		if got := string(buf[:n]); got != "hello" || !errors.Is(err, context.Canceled) {
+			t.Errorf("ctx ended just as the read returned \"hello\": Read = %q, %v; want \"hello\", %v", got, err, context.Canceled)
+		}
+		time.Sleep(time.Minute) // long enough for any AfterFunc to finish
+		if d := conn.readDeadline(); !d.IsZero() {
+			t.Error("ctx ended just as the read finished, and once everything had settled a read deadline was left on conn: " +
+				"when stop reports the AfterFunc has started, wait until it has finished before clearing the deadline")
+		}
 	})
 }
 

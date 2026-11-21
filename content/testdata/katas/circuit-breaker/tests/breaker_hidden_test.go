@@ -1,8 +1,10 @@
 package breaker
 
 import (
+	"bytes"
 	"errors"
 	"runtime"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -41,7 +43,7 @@ func expect(t *testing.T, b *Breaker, err error, wantRun bool, when string) {
 // hang rather than fail.
 func TestCallsRunAtTheSameTime(t *testing.T) {
 	// Not in a synctest bubble: a goroutine waiting on a sync.Mutex isn't
-	// durably blocked, so this yields with runtime.Gosched instead.
+	// durably blocked, so this watches the second caller's state instead.
 	b := New(3, 10*time.Second)
 	release := make(chan struct{})
 	entered := make(chan struct{})
@@ -53,25 +55,28 @@ func TestCallsRunAtTheSameTime(t *testing.T) {
 			return nil
 		})
 	}()
-	for i := 0; i < 100_000 && !isClosed(entered); i++ {
-		runtime.Gosched()
-	}
-	if !isClosed(entered) {
-		t.Fatal("Call on a new breaker didn't run f")
+	select {
+	case <-entered:
+	case err := <-first:
+		t.Fatalf("Call on a new breaker returned %v without running f", err)
 	}
 	var secondRan atomic.Bool
 	second := make(chan error, 1)
+	ids := make(chan string)
 	go func() {
+		ids <- goid()
 		second <- b.Call(func() error {
 			secondRan.Store(true)
 			return nil
 		})
 	}()
-	for i := 0; i < 100_000 && !secondRan.Load(); i++ {
-		runtime.Gosched()
-	}
-	if !secondRan.Load() {
-		t.Error("a second Call didn't run f while the first was still running: don't hold the mutex while f runs")
+	if parked(<-ids, secondRan.Load) {
+		select {
+		case err := <-second:
+			t.Fatalf("a second Call returned %v without running f while the first was still running: a closed breaker lets every call through", err)
+		default:
+			t.Error("a second Call waited while the first was still running, instead of running f: don't hold the mutex while f runs")
+		}
 	}
 	close(release)
 	if err := <-first; err != nil {
@@ -198,4 +203,66 @@ func isClosed(c <-chan struct{}) bool {
 	default:
 		return false
 	}
+}
+
+// A goroutine waiting on a sync.Mutex (sync.Once and sync.OnceValues wait
+// on one too) isn't durably blocked, so testing/synctest can't wait for it.
+// Instead, parked watches the goroutine's state in a stack dump until it
+// settles.
+
+// goid returns the calling goroutine's id.
+func goid() string {
+	buf := make([]byte, 64)
+	buf = buf[:runtime.Stack(buf, false)]
+	return strings.Fields(string(buf))[1]
+}
+
+// goState returns goroutine id's state in a stack dump, or false if it
+// has finished.
+func goState(id string) (string, bool) {
+	buf := make([]byte, 1<<20)
+	for {
+		n := runtime.Stack(buf, true)
+		if n < len(buf) {
+			buf = buf[:n]
+			break
+		}
+		buf = make([]byte, 2*len(buf))
+	}
+	prefix := []byte("goroutine " + id + " [")
+	for g := range bytes.SplitSeq(buf, []byte("\n\n")) {
+		if !bytes.HasPrefix(g, prefix) {
+			continue
+		}
+		state := string(g[len(prefix):])
+		return state[:strings.IndexAny(state, ",]")], true
+	}
+	return "", false
+}
+
+// parked waits until happened reports true, or until goroutine id has
+// finished or is parked waiting on a lock or channel. It reports whether
+// happened was still false then.
+func parked(id string, happened func() bool) bool {
+	for {
+		if happened() {
+			return false
+		}
+		state, ok := goState(id)
+		if !ok || waiting(state) {
+			return !happened()
+		}
+		runtime.Gosched()
+	}
+}
+
+// waiting reports whether a goroutine state is a wait on a lock or
+// channel, as opposed to running, runnable or a brief stop for the runtime.
+func waiting(state string) bool {
+	for _, p := range []string{"sync.", "semacquire", "chan ", "select", "sleep"} {
+		if strings.HasPrefix(state, p) {
+			return true
+		}
+	}
+	return false
 }
