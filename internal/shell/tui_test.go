@@ -102,13 +102,13 @@ func TestTranscriptGetsOutput(t *testing.T) {
 	}
 }
 
-func TestShowOpensTheCardWithoutAppending(t *testing.T) {
+func TestCtrlEOpensTheCardWithoutAppending(t *testing.T) {
 	u := newTUI(t, newEnv(t))
-	if u.send("/show"); u.m.overlay {
-		t.Fatal("/show opened a card with nothing active")
+	if u.key(keyCtrlE); u.m.overlay {
+		t.Fatal("Ctrl+E opened a card with nothing active")
 	}
 	if !strings.Contains(u.transcript(), "No active exercise") {
-		t.Error("/show with nothing active says nothing")
+		t.Error("Ctrl+E with nothing active says nothing")
 	}
 	u.send("/next")
 	for range 30 {
@@ -117,33 +117,36 @@ func TestShowOpensTheCardWithoutAppending(t *testing.T) {
 	u.key(keyPgUp)
 	lines, offset := len(u.m.lines), u.m.vp.YOffset()
 
-	if cmd := u.send("/show"); cmd != nil && u.m.busy {
-		t.Fatal("/show ran as a command")
-	}
+	u.key(keyCtrlE)
 	if !u.m.overlay {
-		t.Fatal("/show didn't open the card")
-	}
-	if len(u.m.lines) != lines {
-		t.Errorf("/show added %d lines to the transcript", len(u.m.lines)-lines)
+		t.Fatal("Ctrl+E didn't open the card")
 	}
 	if s := u.screen(); !strings.Contains(s, "Enqueue every job up front") || !strings.Contains(s, "esc back") {
-		t.Errorf("the overlay doesn't show the card:\n%s", s)
+		t.Error("the overlay doesn't show the card")
 	}
 	u.key(keyEsc)
 	if u.m.overlay {
 		t.Fatal("Esc didn't close the card")
 	}
+	if len(u.m.lines) != lines {
+		t.Errorf("Ctrl+E added %d lines to the transcript", len(u.m.lines)-lines)
+	}
 	if u.m.vp.YOffset() != offset {
 		t.Errorf("transcript moved from %d to %d", offset, u.m.vp.YOffset())
 	}
+}
 
-	u.key(keyCtrlE)
-	if !u.m.overlay {
-		t.Fatal("Ctrl+E didn't open the card")
+// /show is gone: the card is in the transcript, and Ctrl+E opens it.
+func TestShowIsGone(t *testing.T) {
+	e := newEnv(t)
+	e.do("/next")
+	if out := e.do("/show"); strings.Contains(out, "Enqueue every job up front") {
+		t.Error("/show still prints the card")
 	}
-	u.key(keyEsc)
-	if len(u.m.lines) != lines {
-		t.Error("Ctrl+E added to the transcript")
+	for _, a := range e.s.Actions() {
+		if a.Line == "/show" {
+			t.Errorf("menu still has %q", a.Label)
+		}
 	}
 }
 

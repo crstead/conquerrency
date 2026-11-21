@@ -31,7 +31,7 @@ mkdir -p ~/go-practice && cd ~/go-practice && conq
 
 Type `/next`, or press **Tab** for a menu of what makes sense now. The task appears as a card, and its files go in `./workspace/<id>/` for your editor. Plain text goes to the Tutor; **Enter** sends, **Shift+Enter** adds a line, and typing **/** lists commands. Paste code straight in (a long paste shows as `[pasted N lines]` and is sent in full), or press **Ctrl+G** to write the message in `$EDITOR`.
 
-`conq` takes over the terminal, as Neovim does, and on exit notes what's in progress and what's due. **Ctrl+E** (or `/show`) opens the task full-screen, **Ctrl+T** the Tutor chat (it opens by itself when you message the Tutor), and **Esc** closes them (`/map`, `/stats` and `/help` open full-screen too); **PgUp/PgDn** or the mouse wheel scroll. Hold **Shift** to select text, or set `mouse = false` in the config.
+`conq` takes over the terminal, as Neovim does, and on exit notes what's in progress and what's due. **Ctrl+E** opens the task full-screen, **Ctrl+T** the Tutor chat (it opens by itself when you message the Tutor), and **Esc** closes them (`/map`, `/stats` and `/help` open full-screen too); **PgUp/PgDn** or the mouse wheel scroll. Hold **Shift** to select text, or set `mouse = false` in the config.
 
 ## How it works
 
@@ -70,7 +70,7 @@ Each Concept has a **Mastery** from 1 to 5, which sets when its next **Review** 
 | | |
 |---|---|
 | Start | `/next`, `/practice <topic\|concept>`, `/warmup` |
-| During a task | `/check`, `/run`, `/verdict`, `/skip`, `/giveup`, `/show`, `/edit` (long message in `$EDITOR`) |
+| During a task | `/check`, `/run`, `/verdict`, `/skip`, `/giveup`, `/edit` (long message in `$EDITOR`) |
 | Any time | `/map`, `/stats`, `/reference`, `/tutor [codex\|claude\|none]`, `/help`, `/quit` (work resumes next time) |
 
 ## Tutor and configuration

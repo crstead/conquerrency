@@ -8,7 +8,7 @@ import (
 	"github.com/crstead/conquerrency/internal/schedule"
 )
 
-// ShowCard writes the active exercise's or Kata's card, as /show does;
+// ShowCard writes the active exercise's or Kata's card, for Ctrl+E;
 // it returns false, writing nothing, when nothing is active. Don't call it
 // while a command is running.
 func (s *Session) ShowCard(out io.Writer) bool {

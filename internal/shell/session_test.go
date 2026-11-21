@@ -114,6 +114,20 @@ func (e *env) must(line string, wants ...string) string {
 	return out
 }
 
+// mustCard checks the active card, as Ctrl+E shows it.
+func (e *env) mustCard(wants ...string) {
+	e.t.Helper()
+	var b strings.Builder
+	if !e.s.ShowCard(&b) {
+		e.t.Fatal("no active card")
+	}
+	for _, w := range wants {
+		if !strings.Contains(b.String(), w) {
+			e.t.Fatalf("card lacks %q", w)
+		}
+	}
+}
+
 func (e *env) attempts() []attempts.Attempt {
 	all, err := e.log.All()
 	if err != nil {
@@ -152,7 +166,7 @@ func TestAttemptResumesInNewSession(t *testing.T) {
 	if p := e.s.Prompt(); p != "enqueue-all> " {
 		t.Fatalf("prompt = %q, want the resumed exercise", p)
 	}
-	e.must("/show", "Enqueue every job up front")
+	e.mustCard("Enqueue every job up front")
 	if !e.s.hasReasoning() {
 		t.Error("chat transcript not resumed")
 	}
