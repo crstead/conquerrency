@@ -1030,7 +1030,7 @@ func (m *model) slashMatches() []command {
 	if name, arg, ok := strings.Cut(v, " "); ok {
 		return m.s.argChoices(name, arg)
 	}
-	return matchCommands(v)
+	return m.s.matchCommands(v)
 }
 
 // slashKey handles keys for the slash menu while it's open; ok is false
@@ -1213,6 +1213,10 @@ func (m *model) View() tea.View {
 	var content string
 	if m.overlay {
 		hint := " esc back · pgup/pgdn ↑/↓ scroll · home/end top/bottom"
+		if total, h := m.ov.TotalLineCount(), m.ov.Height(); total > h {
+			first := m.ov.YOffset() + 1
+			hint = fmt.Sprintf(" %d–%d of %d ·", first, min(first+h-1, total), total) + hint
+		}
 		if m.view != "" {
 			hint = " " + m.view + " ·" + hint
 		}

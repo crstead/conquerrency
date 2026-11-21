@@ -2,8 +2,6 @@ package shell
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"regexp"
 	"runtime"
 	"slices"
@@ -75,21 +73,6 @@ func capLines(lines []string, max int, cut bool, log string) []string {
 		lines = append(lines, "(full output in "+log+")")
 	}
 	return lines
-}
-
-// displayPath is path relative to the current directory when that's
-// shorter, else absolute.
-func displayPath(path string) string {
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		return path
-	}
-	if wd, err := os.Getwd(); err == nil {
-		if rel, err := filepath.Rel(wd, abs); err == nil && len(rel) < len(abs) {
-			return rel
-		}
-	}
-	return abs
 }
 
 // trimOutput keeps the useful part of go test output, at most max lines;

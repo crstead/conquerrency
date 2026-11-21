@@ -468,7 +468,7 @@ func TestViewsOpenOverTheTranscript(t *testing.T) {
 	u := newTUI(t, newEnv(t))
 	u.send("/next")
 	lines := len(u.m.lines)
-	for line, want := range map[string]string{"/map": "PRIMITIVES", "/stats": "Not started", "/help": "Ctrl+T"} {
+	for line, want := range map[string]string{"/map": "PRIMITIVES", "/stats": "No Concepts started", "/help": "Ctrl+T"} {
 		u.send(line)
 		if !u.m.overlay {
 			t.Fatalf("%s didn't open over the transcript", line)
@@ -593,4 +593,29 @@ func firstConcept(t *testing.T) string {
 		t.Fatal("no Concepts")
 	}
 	return e.s.curriculum[0].ID
+}
+
+// A full-screen view taller than the screen shows where you are in it on
+// the hint bar; one that fits doesn't.
+func TestOverlayScrollPosition(t *testing.T) {
+	u := newTUI(t, newEnv(t))
+	u.update(tea.WindowSizeMsg{Width: 80, Height: 10})
+	u.send("/help")
+	bar := func() string { l := u.screenLines(); return l[len(l)-1] }
+	total := u.m.ov.TotalLineCount()
+	if want := fmt.Sprintf("1–9 of %d", total); !strings.Contains(bar(), want) {
+		t.Errorf("at the top: bar %q lacks %q", bar(), want)
+	}
+	u.key(tea.KeyPressMsg{Code: tea.KeyPgDown})
+	if want := fmt.Sprintf("10–18 of %d", total); !strings.Contains(bar(), want) {
+		t.Errorf("a page down: bar %q lacks %q", bar(), want)
+	}
+	u.key(keyEnd)
+	if want := fmt.Sprintf("%d–%d of %d", total-8, total, total); !strings.Contains(bar(), want) {
+		t.Errorf("at the end: bar %q lacks %q", bar(), want)
+	}
+	u.update(tea.WindowSizeMsg{Width: 80, Height: 200})
+	if strings.Contains(bar(), " of ") {
+		t.Errorf("everything fits, yet bar %q has a position", bar())
+	}
 }

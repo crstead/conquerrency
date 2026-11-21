@@ -30,9 +30,9 @@ func (s *Session) Summary() string {
 	var lines []string
 	switch {
 	case s.rep != nil:
-		lines = append(lines, fmt.Sprintf("In progress: Kata %s (%s); it resumes next time you start conq.", s.rep.k.Title, s.rep.dir))
+		lines = append(lines, fmt.Sprintf("In progress: Kata %s (%s); it resumes next time you start conq.", s.rep.k.Title, displayPath(s.rep.dir)))
 	case s.active != nil:
-		lines = append(lines, fmt.Sprintf("In progress: %s (%s); it resumes next time you start conq.", s.active.ex.Title, s.active.dir))
+		lines = append(lines, fmt.Sprintf("In progress: %s (%s); it resumes next time you start conq.", s.active.ex.Title, displayPath(s.active.dir)))
 	default:
 		lines = append(lines, "Nothing in progress.")
 	}
@@ -57,7 +57,7 @@ func (s *Session) Summary() string {
 	}
 	if states, ok := s.kataStates(io.Discard); ok && len(s.katas) > 0 {
 		if n := len(schedule.WarmUp(states, s.now())); n > 0 {
-			lines = append(lines, "Warm-up: "+plural(n, "kata")+" ready.")
+			lines = append(lines, "Warm-up: "+plural(n, "Kata")+" ready.")
 		} else if due := nextMaintenance(states); !due.IsZero() {
 			lines = append(lines, "Next Warm-up: "+s.when(due)+".")
 		}

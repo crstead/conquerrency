@@ -191,7 +191,7 @@ func (s *Session) kataHowToFinish() string {
 		edit = append(edit, "`"+name+"`")
 	}
 	return strings.Join([]string{
-		"1. Edit " + strings.Join(edit, ", ") + " in `" + r.dir + "/` to the spec. No tests are provided; `/run` builds your code and runs any tests you add yourself.",
+		"1. Edit " + strings.Join(edit, ", ") + " in `" + displayPath(r.dir) + "/` to the spec. No tests are provided; `/run` builds your code and runs any tests you add yourself.",
 		"2. `/check` runs " + s.checksDescription(s.kataSettings(r.k)) + ". A pass ends the Rep.",
 		"3. It's a Clean rep if your first `/check` passes and you don't ask the Tutor. `/skip` moves on without counting; `/giveup` shows the Canonical version.",
 	}, "\n")
@@ -459,9 +459,9 @@ func (s *Session) warmupHint() string {
 	case 0:
 		return ""
 	case 1:
-		return "1 kata ready · /warmup"
+		return "1 Kata ready · /warmup"
 	default:
-		return fmt.Sprintf("%d katas ready · /warmup", n)
+		return fmt.Sprintf("%d Katas ready · /warmup", n)
 	}
 }
 
@@ -480,6 +480,9 @@ func (s *Session) kataSummary(states []schedule.KataState) string {
 		default:
 			notStarted++
 		}
+	}
+	if reps, err := s.log.Reps(); err == nil && len(reps) == 0 {
+		return fmt.Sprintf("Katas: none started yet (%d to make fluent). /warmup drills them.", len(states))
 	}
 	return fmt.Sprintf("Katas: %d fluent · %d learning · %d not started · %d due for maintenance", fluent, learning, notStarted, due)
 }

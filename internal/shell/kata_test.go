@@ -226,20 +226,20 @@ func TestWarmUpHintOnTheDaysFirstSession(t *testing.T) {
 	e := kataEnv(t) // this session was the day's first
 	var b strings.Builder
 	e.s.Resumed(&b)
-	if !strings.Contains(b.String(), "2 katas ready · /warmup") {
+	if !strings.Contains(b.String(), "2 Katas ready · /warmup") {
 		t.Errorf("first session:\n%s", b.String())
 	}
 	e.s = e.open()
 	b.Reset()
 	e.s.Resumed(&b)
-	if strings.Contains(b.String(), "katas ready") {
+	if strings.Contains(b.String(), "Katas ready") {
 		t.Errorf("second session of the day:\n%s", b.String())
 	}
 	e.now = now.Add(24 * time.Hour)
 	e.s = e.open()
 	b.Reset()
 	e.s.Resumed(&b)
-	if !strings.Contains(b.String(), "2 katas ready") {
+	if !strings.Contains(b.String(), "2 Katas ready") {
 		t.Errorf("next day:\n%s", b.String())
 	}
 }

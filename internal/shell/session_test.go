@@ -3,6 +3,7 @@ package shell
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -271,6 +272,27 @@ func TestPracticeAndStats(t *testing.T) {
 	e.must("/stats", "●○○○○ 1/5  Buffered vs unbuffered blocking", "Not started: 13 of 14", "Most missed Concepts")
 }
 
+// With little history, /stats says so in a line or two rather than
+// showing empty headings and zero counts.
+func TestStatsWhenSparse(t *testing.T) {
+	lacks := func(t *testing.T, out string, nots ...string) {
+		t.Helper()
+		for _, n := range nots {
+			if strings.Contains(out, n) {
+				t.Errorf("/stats has %q", n)
+			}
+		}
+	}
+	e := kataEnv(t)
+	out := e.must("/stats", fmt.Sprintf("No Concepts started yet (%d to go).", len(e.cat.Concepts)),
+		"/next starts your first exercise.", fmt.Sprintf("Katas: none started yet (%d to make fluent). /warmup drills them.", len(e.cat.Katas)))
+	lacks(t, out, "Concepts by Mastery", "Not started:", "0 fluent", "Upcoming Reviews", "Most missed")
+
+	e.do("/next")
+	out = e.must("/stats", "No Concepts started yet")
+	lacks(t, out, "/next starts")
+}
+
 // scripted is a Tutor backend with canned replies.
 type scripted struct {
 	replies []string
@@ -412,4 +434,33 @@ func TestSkipWithNothingNext(t *testing.T) {
 	if e.s.active != nil {
 		t.Error("/skip started an exercise with nothing due")
 	}
+}
+
+func TestShortPath(t *testing.T) {
+	for _, c := range []struct{ dir, cwd, home, want string }{
+		{"/home/me/proj/workspace/x", "/home/me/proj", "/home/me", "workspace/x"},
+		{"/home/me/proj", "/home/me/proj", "/home/me", "."},
+		{"/home/me/other/x", "/home/me/proj", "/home/me", "~/other/x"},
+		{"/home/me", "/srv", "/home/me", "~"},
+		{"/srv/x", "/home/me/proj", "/home/me", "/srv/x"},
+		{"/home/meet/x", "/tmp", "/home/me", "/home/meet/x"},
+		{"/srv/x", "", "", "/srv/x"},
+	} {
+		if got := shortPath(c.dir, c.cwd, c.home); got != c.want {
+			t.Errorf("shortPath(%q, %q, %q) = %q, want %q", c.dir, c.cwd, c.home, got, c.want)
+		}
+	}
+}
+
+// The card shows the workspace relative to where conq runs.
+func TestCardShowsTheWorkspaceRelative(t *testing.T) {
+	e := newEnv(t)
+	t.Chdir(filepath.Dir(e.root))
+	e.do("/next")
+	e.mustCard("`workspace/")
+
+	k := kataEnv(t)
+	t.Chdir(filepath.Dir(k.root))
+	k.do("/warmup")
+	k.mustCard("`workspace/")
 }
