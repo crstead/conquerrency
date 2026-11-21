@@ -32,8 +32,8 @@ func TestChatPopupOpensOnAMessage(t *testing.T) {
 			t.Errorf("chat popup lacks %q", want)
 		}
 	}
-	if tr := u.transcript(); strings.Contains(tr, "Which goroutine") || !strings.Contains(tr, "tutor replied · ctrl+t to read") {
-		t.Errorf("transcript should only note the reply")
+	if tr := u.transcript(); strings.Contains(tr, "Which goroutine") || strings.Contains(tr, "it deadlocks") || strings.Contains(tr, "tutor replied") {
+		t.Errorf("the page behind the chat should be left as it was")
 	}
 	if !strings.Contains(u.screenLines()[23], "esc close") {
 		t.Errorf("no close hint: %q", u.screenLines()[23])

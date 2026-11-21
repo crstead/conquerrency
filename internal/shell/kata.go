@@ -272,7 +272,7 @@ func (s *Session) repRun(ctx context.Context, out io.Writer) {
 func (s *Session) repChat(ctx context.Context, text string, out io.Writer) {
 	r := s.rep
 	if s.tutor == nil {
-		fmt.Fprintln(out, "(No Tutor, so nothing was sent. /tutor picks one.)")
+		s.chatNote(out, "(No Tutor, so nothing was sent. /tutor picks one.)")
 		return
 	}
 	in := s.repTutorInput()
@@ -282,12 +282,11 @@ func (s *Session) repChat(ctx context.Context, text string, out io.Writer) {
 	r.st.Rep.Tutored = true
 	s.saveRep(out)
 	if first {
-		fmt.Fprintln(out, s.text.muted("Asking the Tutor means this Rep won't be clean."))
+		s.chatNote(out, "Asking the Tutor means this Rep won't be clean.")
 	}
 	reply, err := s.tutor.Say(ctx, &r.st.Tutor, in, text)
 	if err != nil {
-		fmt.Fprintln(out, "The Tutor couldn't reply:", err)
-		s.chatTurn("mark", "The Tutor couldn't reply.")
+		s.tutorFailed(out, err, "")
 		return
 	}
 	r.st.Transcript = append(r.st.Transcript, attempts.Message{Role: "tutor", Text: reply, At: s.now()})

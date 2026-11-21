@@ -59,7 +59,7 @@ func helpText() string {
 	b.WriteString("A paste of more than 5 lines shows as a chip like [pasted 42 lines] and is sent in full, code fenced as Go.\n")
 	b.WriteString("Tab opens the action menu; typing / lists matching commands.\n")
 	b.WriteString("PgUp/PgDn or the mouse wheel scroll; Ctrl+Home/Ctrl+End jump to the top or bottom.\n")
-	b.WriteString("Ctrl+E opens the exercise or Kata; Ctrl+T the Tutor chat; /map, /stats and /help open full-screen too; Esc closes them. Hold Shift to select text with the mouse.\n")
+	b.WriteString("Each command replaces the screen; Esc brings the exercise or Kata back. Ctrl+E opens it full-screen; Ctrl+T the Tutor chat; /map, /stats and /help open full-screen too; Esc closes them. Hold Shift to select text with the mouse.\n")
 	return b.String()
 }
 

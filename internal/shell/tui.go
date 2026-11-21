@@ -67,6 +67,7 @@ func Run(ctx context.Context, s *Session, in io.Reader, out io.Writer, o RunOpti
 	start := &startWriter{m: m}
 	s.Resumed(start)
 	start.flush()
+	m.home = m.card != "" // the start shows the card, if there's one
 	p := tea.NewProgram(m, tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out))
 	m.prog.Store(p)
 	_, err := p.Run()
@@ -187,6 +188,7 @@ type model struct {
 	vp      viewport.Model
 	follow  bool // keep the newest output in view; false once scrolled up
 	unseen  bool // output arrived while scrolled up
+	home    bool // the page is the card (or the start), as Esc shows it
 
 	// The exercise card or a view (/map, /stats, /help), shown over the
 	// transcript.
@@ -362,6 +364,33 @@ func (m *model) layout() {
 	if m.follow {
 		m.vp.GotoBottom()
 	}
+}
+
+// newPage clears the screen for a command's output: each command
+// replaces what was there rather than adding to it.
+func (m *model) newPage() {
+	m.entries, m.lines, m.wrapped = nil, nil, nil
+	m.vp.SetContentLines(nil)
+	m.vp.GotoTop()
+	m.follow, m.unseen, m.home = true, false, false
+}
+
+// notice shows a short message on a page of its own.
+func (m *model) notice(text string) {
+	m.newPage()
+	m.appendOutput(text)
+}
+
+// goHome shows the card again, after a command's page; false when
+// there's no card or it's showing already.
+func (m *model) goHome() bool {
+	if m.card == "" || m.home {
+		return false
+	}
+	m.newPage()
+	m.addEntry(entry{text: m.card, render: m.renderCard})
+	m.home = true
+	return true
 }
 
 // appendOutput adds text to the transcript, keeping the newest output in
@@ -562,7 +591,7 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 
 	case editorMsg:
 		if msg.err != nil {
-			m.appendOutput(fmt.Sprint("/edit: ", msg.err))
+			m.notice(fmt.Sprint("/edit: ", msg.err))
 			return nil
 		}
 		m.pastes = nil
@@ -601,7 +630,7 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		}
 		if msg.String() == "ctrl+t" {
 			if !m.openChat() {
-				m.appendOutput("No chat yet. /next starts an exercise, /warmup a Kata.")
+				m.notice("No chat yet. /next starts an exercise, /warmup a Kata.")
 			}
 			return nil
 		}
@@ -619,7 +648,7 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		if msg.String() == "ctrl+e" {
 			m.closeChat()
 			if !m.openCard() {
-				m.appendOutput("No active exercise. /next starts one.")
+				m.notice("No active exercise. /next starts one.")
 			}
 			return nil
 		}
@@ -629,6 +658,10 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			}
 			if cmd, ok := m.slashKey(msg); ok {
 				return cmd
+			}
+			// Esc on a command's page goes back to the card.
+			if msg.String() == "esc" && m.input.Value() == "" && m.goHome() {
+				return nil
 			}
 		}
 		switch msg.String() {
@@ -807,21 +840,22 @@ func (m *model) submit() tea.Cmd {
 		m.input.Blur()
 		return m.startView(strings.TrimSpace(text))
 	}
-	// Your message sits between blank lines, so it stands apart from the
-	// output above and the reply below; sending brings the newest output
-	// back into view.
-	prompt := m.s.Prompt()
-	body := strings.ReplaceAll(text, "\n", "\n"+strings.Repeat(" ", len([]rune(prompt))))
-	m.follow, m.unseen = true, false
-	m.appendOutput("\n" + promptStyle.Render(prompt) + echoStyle.Render(body) + "\n")
 	if strings.TrimSpace(text) == "/edit" {
 		return m.openEditor("")
 	}
-	// A message to the Tutor opens the chat, to read the reply there.
-	if !strings.HasPrefix(strings.TrimSpace(line), "/") && m.tutor && !m.grading && m.card != "" {
+	// A message goes to the chat, which shows it and the reply: the page
+	// behind stays as it is.
+	if !strings.HasPrefix(strings.TrimSpace(line), "/") && !m.grading && m.card != "" {
 		m.pending = line
 		m.openChat()
+		m.input.Blur()
+		return m.start(line)
 	}
+	// Anything else gets a page of its own, headed by what you typed.
+	prompt := m.s.Prompt()
+	body := strings.ReplaceAll(text, "\n", "\n"+strings.Repeat(" ", len([]rune(prompt))))
+	m.newPage()
+	m.appendOutput(promptStyle.Render(prompt) + echoStyle.Render(body) + "\n")
 	m.input.Blur()
 	return m.start(line)
 }
@@ -1025,10 +1059,10 @@ func (m *model) menuBar() string {
 		hint = "←/→ choose · enter run · esc back"
 	case m.chat:
 		hint = "esc close · ctrl+e card · pgup/pgdn scroll"
-	case m.card != "" && m.tutor:
-		hint = "tab menu · ctrl+e card · ctrl+t chat"
+	case m.card != "" && !m.home:
+		hint = "tab menu · esc card · ctrl+t chat"
 	case m.card != "":
-		hint = "tab menu · ctrl+e card · pgup/pgdn scroll"
+		hint = "tab menu · ctrl+t chat · pgup/pgdn scroll"
 	}
 	room := max(m.width-1, 10) - ansi.StringWidth(hint) - 2
 	return m.withHint(fitItems(items, m.menuSel, room), hint)

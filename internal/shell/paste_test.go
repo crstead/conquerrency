@@ -82,8 +82,8 @@ func TestLongPasteCollapses(t *testing.T) {
 	if !strings.Contains(last, "```go\n"+strings.TrimRight(goSnippet, "\n")+"\n```\n why does it hang?") {
 		t.Errorf("the Tutor didn't get the paste in full")
 	}
-	if tr := u.transcript(); !strings.Contains(tr, chip+" why does it hang?") || strings.Contains(tr, "go handle(j)") {
-		t.Errorf("the transcript should echo the chip, not the paste")
+	if tr := u.transcript(); strings.Contains(tr, "why does it hang?") || strings.Contains(tr, "go handle(j)") {
+		t.Errorf("a message shouldn't be added to the page")
 	}
 	if sc := u.screen(); !strings.Contains(sc, "        go handle(j)") || strings.Contains(sc, "```") {
 		t.Errorf("the chat doesn't show the paste as code")

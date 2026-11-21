@@ -84,9 +84,9 @@ See design.md, "Katas".
 
 ### 9. Full-screen shell (done)
 See [ADR 0005](adr/0005-full-screen-shell.md). The Tutor chat popup (design.md, "Shell") is done too.
-- `conq` runs in the alternate screen: one scrolling transcript and the input, menus and key hints pinned at the bottom. On resize, cards, Verdicts, Tutor replies and the map are drawn again at the new width (after the running command, if any); other output is re-wrapped.
-- All output goes into the transcript, which follows new output unless you've scrolled up ("↓ new output"). PgUp/PgDn, the wheel, Ctrl+Home/Ctrl+End, and Home/End while the input is empty.
-- Ctrl+E opens the card as a full-screen overlay, and `/map`, `/stats` and `/help` open the same way; Esc closes it. The card appears in the transcript once, when the exercise or Rep starts or resumes.
+- `conq` runs in the alternate screen: one page at a time (ADR 0006: the card or the last command's output) and the input, menus and key hints pinned at the bottom. On resize, cards, Verdicts, Tutor replies and the map are drawn again at the new width (after the running command, if any); other output is re-wrapped.
+- Each command replaces the page, Esc goes back to the card, and messages go to the chat popup. A long page follows new output unless you've scrolled up ("↓ new output"). PgUp/PgDn, the wheel, Ctrl+Home/Ctrl+End, and Home/End while the input is empty.
+- Ctrl+E opens the card as a full-screen overlay, and `/map`, `/stats` and `/help` open the same way; Esc closes it. The card is the page when the exercise or Rep starts or resumes.
 - Pasting and long messages: a paste of more than 5 lines is a chip in the input, sent in full (code in a fenced Go block); Ctrl+G opens `$EDITOR`; the input grows to a third of the screen while the chat is open.
 - Mouse capture on by default, `[shell] mouse = false` turns it off. On quit, a 2–3 line summary on the normal screen. Non-terminal output stays plain.
 

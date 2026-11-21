@@ -526,24 +526,22 @@ func (s *Session) chat(ctx context.Context, text string, out io.Writer) {
 	a.st.Transcript = append(a.st.Transcript, attempts.Message{Role: "learner", Text: text, At: s.now()})
 	s.chatTurn("learner", text)
 	if err := workspace.Save(a.dir, a.st); err != nil {
-		fmt.Fprintln(out, "Can't save the chat:", err)
+		s.chatNote(out, fmt.Sprint("Can't save the chat: ", err))
 		return
 	}
 	if s.tutor == nil {
-		fmt.Fprintln(out, "(No Tutor: your message is kept with the Attempt and counts as stated reasoning. /verdict when ready.)")
+		s.chatNote(out, "(No Tutor: your message is kept with the Attempt and counts as stated reasoning. /verdict when ready.)")
 		return
 	}
 	reply, err := s.tutor.Say(ctx, &a.st.Tutor, in, text)
 	if err != nil {
-		fmt.Fprintln(out, "The Tutor couldn't reply:", err)
-		fmt.Fprintln(out, "Your message is kept and counts as stated reasoning.")
-		s.chatTurn("mark", "The Tutor couldn't reply.")
+		s.tutorFailed(out, err, "Your message is kept and counts as stated reasoning.")
 		return
 	}
 	a.st.Transcript = append(a.st.Transcript, attempts.Message{Role: "tutor", Text: reply, At: s.now()})
 	s.chatTurn("tutor", reply)
 	if err := workspace.Save(a.dir, a.st); err != nil {
-		fmt.Fprintln(out, "Can't save the chat:", err)
+		s.chatNote(out, fmt.Sprint("Can't save the chat: ", err))
 	}
 	s.tutorReply(reply, out)
 }

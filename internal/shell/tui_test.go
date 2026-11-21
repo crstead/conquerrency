@@ -309,8 +309,8 @@ func TestBottomBar(t *testing.T) {
 	}
 
 	u.send("/next")
-	if bar := u.screenLines()[23]; !strings.Contains(bar, "ctrl+e card") {
-		t.Errorf("no ctrl+e hint with an exercise active: %q", bar)
+	if bar := u.screenLines()[23]; !strings.Contains(bar, "esc card") {
+		t.Errorf("no esc hint on a command's page: %q", bar)
 	}
 	u.key(tea.KeyPressMsg{Code: tea.KeyTab})
 	if bar := u.screenLines()[23]; !strings.Contains(bar, "←/→ choose · enter run · esc back") {
@@ -321,7 +321,7 @@ func TestBottomBar(t *testing.T) {
 	u.key(keyEsc)
 	u.update(tea.WindowSizeMsg{Width: 60, Height: 20})
 	bar = u.screenLines()[19]
-	if !strings.Contains(bar, "pgup/pgdn scroll") || !strings.Contains(bar, "…") || ansi.StringWidth(bar) > 60 {
+	if !strings.Contains(bar, "esc card") || !strings.Contains(bar, "…") || ansi.StringWidth(bar) > 60 {
 		t.Errorf("narrow action bar = %q", bar)
 	}
 	// The selection stays in view.
@@ -493,5 +493,34 @@ func TestViewsOpenOverTheTranscript(t *testing.T) {
 	u.key(keyCtrlE)
 	if !strings.Contains(u.screen(), "HOW TO FINISH") {
 		t.Error("Ctrl+E didn't open the card after a view")
+	}
+}
+
+// Each command replaces the page rather than adding to it, and Esc goes
+// back to the card.
+func TestCommandsReplaceThePage(t *testing.T) {
+	u := newTUI(t, newEnv(t))
+	u.send("/next")
+	u.send("/nosuch")
+	tr := u.transcript()
+	if strings.Contains(tr, "/next") || strings.Contains(tr, "Enqueue every job up front") {
+		t.Error("the page still has the command before")
+	}
+	if !strings.Contains(tr, "/nosuch") {
+		t.Error("the page lacks the command just run")
+	}
+	u.key(keyEsc)
+	if tr := u.transcript(); !strings.Contains(tr, "Enqueue every job up front") || strings.Contains(tr, "/nosuch") {
+		t.Error("Esc didn't go back to the card")
+	}
+	if !u.m.home || strings.Contains(u.screenLines()[23], "esc card") {
+		t.Error("the card's page still offers esc card")
+	}
+	// A notice gets a page of its own too.
+	u.key(tea.KeyPressMsg{Code: 't', Mod: tea.ModCtrl})
+	u.key(keyEsc)
+	u.key(keyEsc)
+	if tr := u.transcript(); strings.Count(tr, "Enqueue every job up front") != 1 {
+		t.Error("the card is on the page more than once")
 	}
 }

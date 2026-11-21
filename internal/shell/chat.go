@@ -66,11 +66,34 @@ func checkMark(o *check.Outcome) string {
 	return "✗ " + o.Summary()
 }
 
-// tutorReply shows a Tutor reply: in full, or with the popup, as a note
-// that it's there.
+// chatNote tells you something about your message: in the chat as a
+// marker with the popup, so nothing is added to the screen behind it,
+// else printed.
+func (s *Session) chatNote(out io.Writer, text string) {
+	if s.chatPopup && s.chatLog != nil {
+		s.chatTurn("mark", text)
+		return
+	}
+	fmt.Fprintln(out, s.text.muted(text))
+}
+
+// tutorFailed says the Tutor couldn't reply, with what still holds.
+func (s *Session) tutorFailed(out io.Writer, err error, kept string) {
+	if s.chatPopup && s.chatLog != nil {
+		s.chatTurn("mark", strings.TrimSpace(fmt.Sprint("The Tutor couldn't reply: ", err, ". ", kept)))
+		return
+	}
+	fmt.Fprintln(out, "The Tutor couldn't reply:", err)
+	if kept != "" {
+		fmt.Fprintln(out, kept)
+	}
+	s.chatTurn("mark", "The Tutor couldn't reply.")
+}
+
+// tutorReply shows a Tutor reply: in full, or with the popup, nowhere
+// else, as the popup shows it.
 func (s *Session) tutorReply(reply string, out io.Writer) {
 	if s.chatPopup {
-		fmt.Fprintln(out, s.text.muted("tutor replied · ctrl+t to read"))
 		return
 	}
 	block(out, func() string { return s.text.label("tutor: ", reply, true) + "\n" })
