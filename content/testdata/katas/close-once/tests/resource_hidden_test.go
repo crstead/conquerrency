@@ -1,6 +1,7 @@
 package resource
 
 import (
+	"bytes"
 	"errors"
 	"go/ast"
 	"go/parser"
@@ -76,7 +77,7 @@ func TestLaterClosesReturnErrClosed(t *testing.T) {
 }
 
 // Not in a synctest bubble: goroutines waiting inside sync.Once block on a
-// mutex, which synctest doesn't count as durably blocked.
+// mutex, which synctest doesn't count as durably blocked; see parked.
 func TestConcurrentClosesWaitForTheFirst(t *testing.T) {
 	var calls atomic.Int32
 	entered, release := make(chan struct{}), make(chan struct{})
@@ -108,12 +109,14 @@ func TestConcurrentClosesWaitForTheFirst(t *testing.T) {
 	case <-first:
 		t.Fatal("the first Close returned without calling cleanup")
 	}
+	ids := make(chan string, len(errs))
 	for i := 1; i < len(errs); i++ {
-		wg.Go(func() { closeAt(i); returned.Add(1) })
+		wg.Go(func() { ids <- goid(); closeAt(i); returned.Add(1) })
 	}
-	// Give the other callers a chance to run while cleanup is still blocked.
-	for range 100 {
-		runtime.Gosched()
+	// Let each of the other callers either return or settle into waiting
+	// while cleanup is still blocked.
+	for range len(errs) - 1 {
+		parked(<-ids, func() bool { return false })
 	}
 	if n := returned.Load(); n != 0 {
 		t.Errorf("%d Close calls returned while the first was still cleaning up: they should wait for it", n)
@@ -186,4 +189,66 @@ func TestCloseUsesOnce(t *testing.T) {
 	if !once || !do {
 		t.Error("Close should use a sync.Once field and its Do method")
 	}
+}
+
+// A goroutine waiting on a sync.Mutex (sync.Once and sync.OnceValues wait
+// on one too) isn't durably blocked, so testing/synctest can't wait for it.
+// Instead, parked watches the goroutine's state in a stack dump until it
+// settles.
+
+// goid returns the calling goroutine's id.
+func goid() string {
+	buf := make([]byte, 64)
+	buf = buf[:runtime.Stack(buf, false)]
+	return strings.Fields(string(buf))[1]
+}
+
+// goState returns goroutine id's state in a stack dump, or false if it
+// has finished.
+func goState(id string) (string, bool) {
+	buf := make([]byte, 1<<20)
+	for {
+		n := runtime.Stack(buf, true)
+		if n < len(buf) {
+			buf = buf[:n]
+			break
+		}
+		buf = make([]byte, 2*len(buf))
+	}
+	prefix := []byte("goroutine " + id + " [")
+	for g := range bytes.SplitSeq(buf, []byte("\n\n")) {
+		if !bytes.HasPrefix(g, prefix) {
+			continue
+		}
+		state := string(g[len(prefix):])
+		return state[:strings.IndexAny(state, ",]")], true
+	}
+	return "", false
+}
+
+// parked waits until happened reports true, or until goroutine id has
+// finished or is parked waiting on a lock or channel. It reports whether
+// happened was still false then.
+func parked(id string, happened func() bool) bool {
+	for {
+		if happened() {
+			return false
+		}
+		state, ok := goState(id)
+		if !ok || waiting(state) {
+			return !happened()
+		}
+		runtime.Gosched()
+	}
+}
+
+// waiting reports whether a goroutine state is a wait on a lock or
+// channel, as opposed to running, runnable or a brief stop for the runtime.
+func waiting(state string) bool {
+	for _, p := range []string{"sync.", "semacquire", "chan ", "select", "sleep"} {
+		if strings.HasPrefix(state, p) {
+			return true
+		}
+	}
+	return false
 }

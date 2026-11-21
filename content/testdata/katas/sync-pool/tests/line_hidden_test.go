@@ -7,14 +7,12 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"testing"
+	"unsafe"
 )
-
-// The pool may drop items at any time (and under the race detector drops
-// a quarter of them on purpose), so the reuse checks below repeat until
-// reuse has had plenty of chances to happen.
 
 func TestLineFormats(t *testing.T) {
 	for _, tc := range []struct {
@@ -45,50 +43,79 @@ func TestPoolHasNew(t *testing.T) {
 	}
 }
 
-// drain empties bufPool, as far as this goroutine can see.
-func drain() {
+// freshPool swaps bufPool for a new, empty pool with the given New until
+// the test ends. Nothing is in it until Line puts something back, so every
+// Get before then calls New.
+func freshPool(t *testing.T, newFn func() any) {
+	t.Helper()
 	saved := bufPool.New
-	bufPool.New = nil
-	for bufPool.Get() != nil {
+	if saved == nil {
+		t.Fatal("bufPool has no New: give it one that returns a new *bytes.Buffer")
 	}
-	bufPool.New = saved
+	bufPool = sync.Pool{New: newFn}
+	t.Cleanup(func() { bufPool = sync.Pool{New: saved} })
 }
 
 func TestLineResetsTheBuffer(t *testing.T) {
-	for range 50 {
-		drain()
-		junk := new(bytes.Buffer)
-		junk.WriteString("LEFTOVER ")
-		bufPool.Put(junk)
-		if got := string(Line([]string{"a"})); got != "a\n" {
-			t.Fatalf("Line([a]) = %q after a buffer holding %q was put in the pool, want \"a\\n\": Reset a buffer from the pool before writing to it", got, "LEFTOVER ")
-		}
+	freshPool(t, func() any {
+		b := new(bytes.Buffer)
+		b.WriteString("LEFTOVER ")
+		return b
+	})
+	if got := string(Line([]string{"a"})); got != "a\n" {
+		t.Fatalf("Line([a]) = %q when the pool handed it a buffer holding %q, want \"a\\n\": Reset a buffer from the pool before writing to it", got, "LEFTOVER ")
 	}
 }
 
 func TestLineReusesBuffers(t *testing.T) {
-	saved := bufPool.New
-	if saved == nil {
-		t.Fatal("bufPool has no New")
-	}
-	defer func() { bufPool.New = saved }()
+	learnerNew := bufPool.New
 	news := 0
-	bufPool.New = func() any { news++; return saved() }
-	const calls = 100
+	freshPool(t, func() any { news++; return learnerNew() })
+	// No GC during the calls: it may empty the pool.
+	defer debug.SetGCPercent(debug.SetGCPercent(-1))
+	// The race detector drops a quarter of all Puts on purpose, so about a
+	// quarter of the calls make a new buffer even when every call puts its
+	// buffer back. More than half is far out of reach unless some don't.
+	const calls = 1000
 	for range calls {
 		Line([]string{"a", "b", "c"})
 	}
-	if news > calls*9/10 {
+	if news > calls/2 {
 		t.Errorf("%d calls of Line made %d new buffers: Put each buffer back when done, so later calls reuse it", calls, news)
 	}
 }
 
+// within reports whether p points into the memory backing b.
+func within(p *byte, b *bytes.Buffer) bool {
+	s := b.Bytes()
+	s = s[:cap(s)]
+	if len(s) == 0 {
+		return false
+	}
+	lo := uintptr(unsafe.Pointer(&s[0]))
+	hi := uintptr(unsafe.Pointer(&s[len(s)-1]))
+	at := uintptr(unsafe.Pointer(p))
+	return lo <= at && at <= hi
+}
+
 func TestResultBelongsToTheCaller(t *testing.T) {
-	for range 50 {
-		first := Line([]string{"first", "line"})
-		Line([]string{"second"})
-		if string(first) != "first, line\n" {
-			t.Fatalf("a result of Line changed to %q after a later call: copy the bytes out before putting the buffer back", first)
+	learnerNew := bufPool.New
+	var made []*bytes.Buffer
+	freshPool(t, func() any {
+		b, _ := learnerNew().(*bytes.Buffer)
+		made = append(made, b)
+		return b
+	})
+	for range 3 {
+		got := Line([]string{"first", "line"})
+		if len(got) == 0 {
+			t.Fatal("Line([first line]) returned nothing")
+		}
+		for _, b := range made {
+			if b != nil && within(&got[0], b) {
+				t.Fatal("the slice Line returned is the pooled buffer's own memory, which the next call to take that buffer overwrites: " +
+					"copy the bytes out before putting the buffer back")
+			}
 		}
 	}
 }
