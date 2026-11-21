@@ -123,7 +123,7 @@ func (f *textFormat) md(s string, indent int) string {
 		case heading.MatchString(line):
 			flush()
 			if len(out) > 0 {
-				out = append(out, "")
+				out = append(out, "", "") // sections two blank lines apart
 			}
 			name := heading.ReplaceAllString(line, "")
 			out = append(out, pad+f.sectionLabel(name, indent))

@@ -98,3 +98,14 @@ func TestMarkdownSpacesListItems(t *testing.T) {
 		t.Errorf("md =\n%s\nwant\n%s", got, want)
 	}
 }
+
+// Sections are two blank lines apart, so each stands out; the first
+// heading gets none above it.
+func TestMarkdownSpacesSections(t *testing.T) {
+	var f textFormat
+	got := f.md("## One\nBody.\n\n## Two\nMore.", 0)
+	want := "ONE\n  Body.\n\n\nTWO\n  More."
+	if got != want {
+		t.Errorf("md = %q, want %q", got, want)
+	}
+}
