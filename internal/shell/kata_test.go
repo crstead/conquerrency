@@ -154,7 +154,7 @@ func TestWarmUpAndExercisesExclude(t *testing.T) {
 	e := kataEnv(t)
 	e.do("/next")
 	e.must("/warmup", "enqueue-all is still active")
-	e.do("/skip")
+	e.abandon()
 	e.do("/warmup")
 	e.must("/next", "The Warm-up comes first")
 	e.must("/practice channels", "The Warm-up comes first")
@@ -212,7 +212,7 @@ func TestNextHoldsBackConceptsUntilTheirKatasAreFluent(t *testing.T) {
 		t.Fatal("started a held-back Concept")
 	}
 	e.must("/practice waitgroup-fan-in", "Ping every host") // /practice ignores holds
-	e.do("/skip")
+	e.abandon()
 	// Fluent Katas release the Concept.
 	e.do("/warmup")
 	e.solve()

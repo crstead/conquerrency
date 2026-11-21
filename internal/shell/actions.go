@@ -37,7 +37,7 @@ var commands = []command{
 	{name: "/check", desc: "Standard checks and hidden tests (Construction, Kata)", group: groupWorking},
 	{name: "/run", desc: "run the code to see its behaviour", group: groupWorking},
 	{name: "/verdict", desc: "end the Attempt and get the Verdict", group: groupWorking},
-	{name: "/skip", desc: "abandon without penalty (a Rep: doesn't count)", group: groupWorking},
+	{name: "/skip", desc: "abandon without penalty and move on to the next", group: groupWorking},
 	{name: "/giveup", desc: "the Reference solution or Canonical version (a fail)", group: groupWorking},
 	{name: "/reference", desc: "the last Kata's Canonical version, once seen", group: groupWorking},
 	{name: "/map", desc: "the roadmap: where you are and what's left", group: groupProgress},

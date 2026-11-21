@@ -3,6 +3,7 @@ package shell
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -149,12 +150,18 @@ func TestNextCreatesWorkspaceAndSkipRemovesIt(t *testing.T) {
 		t.Error("hidden tests leaked into the workspace")
 	}
 	e.must("/next", "still active")
-	e.must("/skip", "no effect")
+	out := e.do("/skip") // and straight on to the next exercise
 	if _, err := os.Stat(ws); !os.IsNotExist(err) {
 		t.Error("workspace not deleted")
 	}
 	if a := e.attempts(); len(a) != 1 || a[0].Outcome != attempts.Skip {
 		t.Fatalf("attempts = %+v", a)
+	}
+	if e.s.active == nil || e.s.active.ex.ID == "enqueue-all" {
+		t.Fatal("/skip didn't move on to another exercise")
+	}
+	if strings.Contains(out, "Skipped") || strings.Contains(out, "/next for") {
+		t.Error("/skip says more than the next card")
 	}
 }
 
@@ -181,8 +188,7 @@ func TestAttemptResumesInNewSession(t *testing.T) {
 func TestAnalysisSelfGradedPass(t *testing.T) {
 	e := newEnv(t)
 	e.do("/next")
-	e.do("/skip") // enqueue-all; the Concept stays new, so request-reply is next
-	e.must("/next", "Two requests, one reply channel")
+	e.must("/skip", "Two requests, one reply channel") // enqueue-all; the Concept stays new, so request-reply is next
 	e.must("/run", "Give your answer in the chat first")
 	e.must("/check", "for Construction exercises")
 	e.do("Deadlock: server blocked on reply send, main on second request send. Buffer reply by 1.")
@@ -298,8 +304,7 @@ func TestTutorChatAndVerdict(t *testing.T) {
 	}}
 	e := withTutor(t, b)
 	e.do("/next")
-	e.do("/skip")
-	e.do("/next") // request-reply, an Analysis exercise
+	e.do("/skip") // on to request-reply, an Analysis exercise
 	e.must("I think it deadlocks", "tutor: What does the server wait for")
 	if !strings.Contains(b.prompts[0], "package main") {
 		t.Error("the first message didn't carry the workspace code")
@@ -380,5 +385,31 @@ func TestMessageKeepsLeadingIndent(t *testing.T) {
 	}
 	if got, want := turns[len(turns)-1].text, "    indented first\n\tsecond"; got != want {
 		t.Errorf("message = %q, want %q", got, want)
+	}
+}
+
+// abandon skips the active exercise without moving on to the next.
+func (e *env) abandon() {
+	e.t.Helper()
+	e.s.end(attempts.Skip, ending{}, nil, io.Discard)
+	if e.s.active != nil {
+		e.t.Fatal("still active after abandoning")
+	}
+}
+
+// With nothing else to start, /skip says it skipped, then why there's
+// no next exercise.
+func TestSkipWithNothingNext(t *testing.T) {
+	e := newEnv(t)
+	e.do("/next")
+	e.s.curriculum = e.s.curriculum[:1] // its one Concept, now started
+	e.do("/giveup")
+	e.do("/practice " + e.s.curriculum[0].ID)
+	if e.s.active == nil {
+		t.Fatal("/practice started nothing")
+	}
+	e.must("/skip", "Skipped; no effect on your schedule.", "Nothing is due")
+	if e.s.active != nil {
+		t.Error("/skip started an exercise with nothing due")
 	}
 }

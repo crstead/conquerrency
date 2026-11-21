@@ -266,7 +266,7 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 	case "/verdict":
 		s.verdict(ctx, out)
 	case "/skip":
-		s.end(attempts.Skip, ending{}, nil, out)
+		s.skip(out)
 	case "/giveup":
 		s.giveUp(out)
 	case "/warmup":
@@ -924,13 +924,40 @@ func (s *Session) end(o attempts.Outcome, how ending, code check.Files, out io.W
 			k, _ := s.catalog.Concept(a.ex.Concept)
 			fmt.Fprintf(out, "\nRecorded: %s. %s: Mastery %s; next Review %s.\n", o, k.Title, mastery(st.Mastery), s.when(st.Due(s.now().Location())))
 		}
-	} else if o == attempts.Skip {
-		fmt.Fprintln(out, "Skipped; no effect on your schedule.")
+	}
+	if o == attempts.Skip {
+		return // skip says what comes next
 	}
 	if ov := s.overview(); ov != "" {
 		fmt.Fprintln(out, s.text.muted(ov))
 	}
 	fmt.Fprintln(out, "/next for the next exercise.")
+}
+
+// skip abandons the active exercise, without effect on the schedule, and
+// moves straight on to the next: its card, or why there's none.
+func (s *Session) skip(out io.Writer) {
+	if !s.requireActive(out) {
+		return
+	}
+	var ended strings.Builder
+	s.end(attempts.Skip, ending{}, nil, &ended)
+	if s.active != nil {
+		fmt.Fprint(out, ended.String()) // it couldn't be recorded
+		return
+	}
+	var next strings.Builder
+	s.next(&next)
+	if s.active == nil {
+		fmt.Fprint(out, ended.String())
+		fmt.Fprintln(out, "Skipped; no effect on your schedule.")
+		fmt.Fprint(out, next.String())
+		return
+	}
+	fmt.Fprint(out, next.String()) // the card comes first
+	if ended.Len() > 0 {
+		fmt.Fprint(out, "\n"+ended.String())
+	}
 }
 
 // notes is the explanation without its "## " sections.
