@@ -98,7 +98,7 @@ func TestStopClosesDone(t *testing.T) {
 	closes := 0
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
@@ -106,7 +106,7 @@ func TestStopClosesDone(t *testing.T) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		for _, imp := range f.Imports {
 			if p, _ := strconv.Unquote(imp.Path.Value); p == "sync/atomic" || p == "context" {
@@ -116,7 +116,7 @@ func TestStopClosesDone(t *testing.T) {
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch n := n.(type) {
 			case *ast.SendStmt:
-				t.Error("sends on a channel: one close reaches every goroutine; don't send")
+				t.Error("found a channel send: the spec allows no sends on done")
 			case *ast.CallExpr:
 				if id, ok := n.Fun.(*ast.Ident); ok && id.Name == "close" {
 					closes++

@@ -92,7 +92,7 @@ func TestRunWithNoFailures(t *testing.T) {
 func TestRunUsesNoMutexOrChannel(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
@@ -100,7 +100,7 @@ func TestRunUsesNoMutexOrChannel(t *testing.T) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch n := n.(type) {

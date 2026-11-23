@@ -72,7 +72,7 @@ func TestRunBufferBoundsTheProducer(t *testing.T) {
 			select {
 			case <-done:
 			case <-time.After(time.Minute):
-				t.Fatal("Run didn't return after the consumer was released")
+				t.Fatal("Run still hadn't returned a minute after the consumer was released")
 			}
 			if got := produced.Load(); got != n {
 				t.Errorf("produce was called %d times, want %d", got, n)

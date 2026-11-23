@@ -82,7 +82,8 @@ func TestConcurrentCallersShareOneLoad(t *testing.T) {
 		}
 	}
 	if m, _ := s.Settings(); reflect.ValueOf(m).Pointer() != reflect.ValueOf(maps[0]).Pointer() || reads.Load() != 1 {
-		t.Error("a later Settings call read again or returned a different map")
+		t.Errorf("a later Settings call returned a different map, or read was called again (%d calls in all); want the same map and read called once",
+			reads.Load())
 	}
 }
 
@@ -150,7 +151,7 @@ func TestStoreUsesOnceValues(t *testing.T) {
 	var onceValues bool
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
@@ -158,7 +159,7 @@ func TestStoreUsesOnceValues(t *testing.T) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			if sel, ok := n.(*ast.SelectorExpr); ok {

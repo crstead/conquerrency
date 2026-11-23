@@ -50,7 +50,7 @@ func TestWaitBlocksUntilOpen(t *testing.T) {
 		g.Open()
 		synctest.Wait()
 		if r := returned.Load(); r != n {
-			t.Errorf("after Open, %d of %d waiting goroutines were released, want all of them: one close reaches every receiver, one send only one", r, n)
+			t.Errorf("after Open, %d of %d waiting goroutines were released, want all of them", r, n)
 			unstick(g, n)
 		}
 	})
@@ -93,7 +93,7 @@ func TestGatesAreIndependent(t *testing.T) {
 		a.Open()
 		synctest.Wait()
 		if r := rb.Load(); r != 0 {
-			t.Errorf("opening one Gate released %d goroutines waiting on another: keep the channel per Gate", r)
+			t.Errorf("opening one Gate released %d goroutines waiting on another, want 0: two Gates should be independent", r)
 		}
 		if r := ra.Load(); r != 2 {
 			t.Errorf("after Open, %d of 2 waiters were released, want both", r)
@@ -111,7 +111,7 @@ func TestGateClosesAChannel(t *testing.T) {
 	var closes, chans int
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
@@ -119,7 +119,7 @@ func TestGateClosesAChannel(t *testing.T) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		for _, imp := range f.Imports {
 			if p, _ := strconv.Unquote(imp.Path.Value); p == "sync" || p == "sync/atomic" || p == "context" {
@@ -129,7 +129,7 @@ func TestGateClosesAChannel(t *testing.T) {
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch n := n.(type) {
 			case *ast.SendStmt:
-				t.Errorf("%s sends on a channel: a send wakes one waiter; close wakes them all", e.Name())
+				t.Errorf("%s sends on a channel: the spec allows no sends", e.Name())
 			case *ast.ChanType:
 				chans++
 			case *ast.CallExpr:
@@ -141,6 +141,6 @@ func TestGateClosesAChannel(t *testing.T) {
 		})
 	}
 	if chans == 0 || closes == 0 {
-		t.Error("Open should close a channel that Wait receives from")
+		t.Error("found no channel, or no close: the spec asks Open to close a channel that Wait receives from")
 	}
 }

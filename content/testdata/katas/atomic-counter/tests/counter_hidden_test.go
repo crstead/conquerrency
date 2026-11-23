@@ -71,7 +71,7 @@ func TestCounterUsesAtomicInt64(t *testing.T) {
 		}
 	})
 	if !typed {
-		t.Error("keep the count in an atomic.Int64 field")
+		t.Error("found no atomic.Int64: the spec asks for the count in an atomic.Int64 field")
 	}
 }
 
@@ -80,7 +80,7 @@ func inspect(t *testing.T, visit func(file string, n ast.Node)) {
 	t.Helper()
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
@@ -88,7 +88,7 @@ func inspect(t *testing.T, visit func(file string, n ast.Node)) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			if n != nil {

@@ -96,7 +96,8 @@ func TestConnDialsOnceForConcurrentCallers(t *testing.T) {
 		}
 	}
 	if conn := c.Conn(); conn != conns[0] || g.calls.Load() != 1 {
-		t.Error("a later Conn call dialled again or returned a different connection")
+		t.Errorf("a later Conn call returned %p (earlier calls: %p), with dial called %d times in all; want the same connection and dial called once",
+			conn, conns[0], g.calls.Load())
 	}
 }
 
@@ -137,7 +138,7 @@ func TestClientsAreIndependent(t *testing.T) {
 	b.Conn()
 	b.Config()
 	if d, l := dials.Load(), loads.Load(); d != 2 || l != 2 {
-		t.Errorf("two Clients dialled %d times and loaded %d times, want 2 each: keep the Once state per Client, not per package", d, l)
+		t.Errorf("two Clients dialled %d times and loaded %d times, want 2 each: each Client should dial and load for itself", d, l)
 	}
 }
 
@@ -163,10 +164,10 @@ func TestClientUsesOnceAndOnceValue(t *testing.T) {
 		}
 	})
 	if !once || !do {
-		t.Error("Conn should use a sync.Once field and its Do method")
+		t.Error("found no sync.Once, or no call to Do: the spec asks Conn to use a sync.Once field and its Do method")
 	}
 	if !onceValue {
-		t.Error("Config should use a function made by sync.OnceValue")
+		t.Error("found no sync.OnceValue: the spec asks Config to use a function made by it")
 	}
 }
 
@@ -175,7 +176,7 @@ func inspect(t *testing.T, visit func(file string, n ast.Node)) {
 	t.Helper()
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
@@ -183,7 +184,7 @@ func inspect(t *testing.T, visit func(file string, n ast.Node)) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			if n != nil {

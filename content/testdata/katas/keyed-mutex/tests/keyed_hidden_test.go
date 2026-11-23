@@ -182,8 +182,7 @@ func TestWaiterKeepsTheEntry(t *testing.T) {
 	}
 	c := start(m, "a")
 	if !c.waits() {
-		t.Fatal(`a goroutine waited for "a" and got it after Unlock("a"), but then a new Lock("a") returned too, so two held "a" at once: ` +
-			`don't delete the entry while another goroutine is still waiting on it`)
+		t.Fatal(`a goroutine waited for "a" and got it after Unlock("a"), but then a new Lock("a") returned too, so two held "a" at once`)
 	}
 	b.unlock(t)
 	if !c.waitGot() {

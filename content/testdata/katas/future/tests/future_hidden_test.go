@@ -30,7 +30,7 @@ func recv[T any](t *testing.T, ch <-chan Result[T]) Result[T] {
 	case r := <-ch:
 		return r
 	case <-time.After(time.Minute):
-		t.Fatal("no Result arrived on the channel after f returned: send f's result on it")
+		t.Fatal("no Result arrived on Start's channel within a minute, though f had returned")
 		return Result[T]{}
 	}
 }

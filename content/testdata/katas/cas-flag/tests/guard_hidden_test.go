@@ -76,7 +76,7 @@ func TestPanicClearsTheFlag(t *testing.T) {
 		g.TryRun(func() { panic("boom") })
 	}()
 	if ok := g.TryRun(func() {}); !ok {
-		t.Error("after f panicked, the next TryRun returned false: clear the flag even when f panics (defer)")
+		t.Error("after f panicked, the next TryRun returned false, want true")
 	}
 }
 
@@ -102,7 +102,7 @@ func TestGuardUsesCompareAndSwap(t *testing.T) {
 		}
 	})
 	if !atomicBool || !cas {
-		t.Error("keep the flag in an atomic.Bool and claim it with CompareAndSwap(false, true)")
+		t.Error("found no atomic.Bool, or no call to CompareAndSwap: the spec asks for both")
 	}
 }
 
@@ -111,7 +111,7 @@ func inspect(t *testing.T, visit func(file string, n ast.Node)) {
 	t.Helper()
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
@@ -119,7 +119,7 @@ func inspect(t *testing.T, visit func(file string, n ast.Node)) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			if n != nil {

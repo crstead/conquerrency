@@ -67,15 +67,15 @@ func TestRunAllWithNoWork(t *testing.T) {
 func TestRunAllUsesGoAddDoneWait(t *testing.T) {
 	src := sourceUse(t)
 	if !src.goStmt {
-		t.Error("start the goroutines with a go statement")
+		t.Error("found no go statement: start each goroutine with one")
 	}
 	for _, m := range []string{"Add", "Done", "Wait"} {
 		if !src.calls[m] {
-			t.Errorf("no call to %s: wait with a sync.WaitGroup's Add, Done and Wait", m)
+			t.Errorf("found no call to %s: the spec asks for a sync.WaitGroup's Add, Done and Wait", m)
 		}
 	}
 	if src.calls["Go"] {
-		t.Error("this Kata is the classic form: use go with Add and Done rather than WaitGroup.Go")
+		t.Error("found a call to WaitGroup.Go: this Kata uses go with Add and Done instead")
 	}
 }
 
@@ -90,7 +90,7 @@ func sourceUse(t *testing.T) use {
 	u := use{calls: map[string]bool{}}
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
@@ -98,7 +98,7 @@ func sourceUse(t *testing.T) use {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch n := n.(type) {

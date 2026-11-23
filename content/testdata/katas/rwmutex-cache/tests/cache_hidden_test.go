@@ -121,10 +121,10 @@ func TestCacheUsesRWMutex(t *testing.T) {
 		}
 	})
 	if !calls["RLock"] || !calls["RUnlock"] {
-		t.Error("take the read lock (RLock and RUnlock of a sync.RWMutex) for cache hits")
+		t.Error("found no call to RLock, or none to RUnlock: the spec asks for the read lock on cache hits")
 	}
 	if !calls["Lock"] {
-		t.Error("take the write lock (Lock) to load and store a missing key")
+		t.Error("found no call to Lock: the spec asks for the write lock to load and store a missing key")
 	}
 }
 
@@ -133,7 +133,7 @@ func inspect(t *testing.T, visit func(file string, n ast.Node)) {
 	t.Helper()
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
@@ -141,7 +141,7 @@ func inspect(t *testing.T, visit func(file string, n ast.Node)) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			if n != nil {

@@ -44,7 +44,7 @@ func TestConcurrentGetAndSet(t *testing.T) {
 				key := fmt.Sprintf("w%d-k%d", w, k)
 				m.Set(key, k)
 				if v, ok := m.Get(key); !ok || v != k {
-					t.Errorf("Get(%q) right after Set(%q, %d) = %d, %v", key, key, k, v, ok)
+					t.Errorf("Get(%q) right after Set(%q, %d) = %d, %v; want %d, true", key, key, k, v, ok, k)
 				}
 				m.Get("shared")
 				m.Set("shared", k)
@@ -83,7 +83,7 @@ func TestMapUsesAMutex(t *testing.T) {
 		}
 	})
 	if !mutex || !lock {
-		t.Error("guard the map with a sync.Mutex field, locked in both Get and Set")
+		t.Error("found no sync.Mutex, or no call to Lock: the spec asks for a sync.Mutex that every method takes")
 	}
 }
 
@@ -92,7 +92,7 @@ func inspect(t *testing.T, visit func(file string, n ast.Node)) {
 	t.Helper()
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
@@ -100,7 +100,7 @@ func inspect(t *testing.T, visit func(file string, n ast.Node)) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			if n != nil {
