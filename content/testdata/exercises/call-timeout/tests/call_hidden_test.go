@@ -42,7 +42,7 @@ func TestCallGivesUpOnTime(t *testing.T) {
 			return 1
 		}
 		if _, err := Call(f, time.Second); !errors.Is(err, ErrTimeout) {
-			t.Fatalf("err = %v, want ErrTimeout", err)
+			t.Fatalf("Call with f taking 1h and a 1s deadline returned err %v, want ErrTimeout", err)
 		}
 		if elapsed := time.Since(start); elapsed != time.Second {
 			t.Errorf("Call gave up after %v, want 1s", elapsed)
@@ -64,7 +64,7 @@ func TestManyTimeoutsLeaveNothingRunning(t *testing.T) {
 				return i
 			}
 			if _, err := Call(f, time.Second); !errors.Is(err, ErrTimeout) {
-				t.Fatalf("call %d: err = %v, want ErrTimeout", i, err)
+				t.Fatalf("call %d (f takes %v, deadline 1s): err = %v, want ErrTimeout", i, time.Duration(i+2)*time.Second, err)
 			}
 		}
 		for range 10 {

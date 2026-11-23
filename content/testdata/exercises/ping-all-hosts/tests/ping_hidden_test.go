@@ -57,7 +57,7 @@ func TestPingAllManyHosts(t *testing.T) {
 			n++
 		}
 		if n != len(hosts) {
-			t.Errorf("got %d results, want %d", n, len(hosts))
+			t.Errorf("got %d results for %d hosts, want one per host", n, len(hosts))
 		}
 	})
 }

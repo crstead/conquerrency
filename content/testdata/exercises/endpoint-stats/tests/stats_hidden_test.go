@@ -90,7 +90,7 @@ func TestSnapshotWhileRecording(t *testing.T) {
 		last = s.Count
 		if s.Total != time.Duration(s.Count)*time.Millisecond || s.Slowest != time.Millisecond {
 			if bad++; bad <= 3 {
-				t.Errorf("snapshot %+v: not every request is counted in every field", s)
+				t.Errorf("snapshot %+v is not from one moment: every request took 1ms, so want Total = Count ms and Slowest = 1ms", s)
 			}
 		}
 	}

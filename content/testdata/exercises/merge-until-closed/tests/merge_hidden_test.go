@@ -43,7 +43,7 @@ func TestMergeWaitsForTheSecondInput(t *testing.T) {
 		got := collect(Merge(every(time.Second, 10, 20, 30), closedWith(1)))
 		slices.Sort(got)
 		if want := []int{1, 10, 20, 30}; !slices.Equal(got, want) {
-			t.Errorf("got %v, want %v", got, want)
+			t.Errorf("merged values (sorted) = %v, want %v", got, want)
 		}
 	})
 }
@@ -84,11 +84,11 @@ func TestMergeBlocksWhileWaiting(t *testing.T) {
 		synctest.Wait()
 		b <- 7
 		if v := <-out; v != 7 {
-			t.Fatalf("got %d, want 7", v)
+			t.Fatalf("first value out = %d, want 7", v)
 		}
 		close(b)
 		if v, ok := <-out; ok {
-			t.Fatalf("got %d after both inputs closed; out should be closed", v)
+			t.Fatalf("received %d after both inputs were closed, want the output closed", v)
 		}
 	})
 }

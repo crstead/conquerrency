@@ -68,7 +68,7 @@ func TestScanManyShards(t *testing.T) {
 			n++
 		}
 		if n != 40 {
-			t.Errorf("got %d rows, want 40", n)
+			t.Errorf("got %d matching rows from 40 shards, want 40", n)
 		}
 	})
 }

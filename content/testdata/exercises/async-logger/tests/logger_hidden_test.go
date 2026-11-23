@@ -118,7 +118,7 @@ func TestLogWhileClosing(t *testing.T) {
 		for _, line := range w.lines() {
 			var g, i int
 			if _, err := fmt.Sscanf(line, "%d-%d", &g, &i); err != nil || g < 0 || g >= loggers {
-				t.Fatalf("round %d: unexpected line %q", round, line)
+				t.Fatalf("round %d: wrote line %q, which no logger logged", round, line)
 			}
 			got[g] = append(got[g], line)
 		}

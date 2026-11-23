@@ -40,7 +40,7 @@ func TestFreeStopsEarly(t *testing.T) {
 		used := map[int]bool{1: true, 3: true}
 		got := Free(used, 0, math.MaxInt, 4)
 		if want := []int{0, 2, 4, 5}; !slices.Equal(got, want) {
-			t.Errorf("Free = %v, want %v", got, want)
+			t.Errorf("Free with 1 and 3 used, range [0, MaxInt), n 4 = %v, want %v", got, want)
 		}
 	})
 }
@@ -50,7 +50,7 @@ func TestFreeRunsOut(t *testing.T) {
 		used := map[int]bool{1: true}
 		got := Free(used, 0, 3, 5)
 		if want := []int{0, 2}; !slices.Equal(got, want) {
-			t.Errorf("Free = %v, want %v", got, want)
+			t.Errorf("Free with 1 used, range [0, 3), n 5 = %v, want %v", got, want)
 		}
 	})
 }

@@ -14,7 +14,7 @@ func TestWordsClosesAfterLastWord(t *testing.T) {
 			got = append(got, w)
 		}
 		if want := []string{"to", "be", "or", "not"}; !slices.Equal(got, want) {
-			t.Fatalf("got %q, want %q", got, want)
+			t.Fatalf("words received = %q, want %q", got, want)
 		}
 		if w, ok := <-ch; ok {
 			t.Fatalf("received %q after the last word; the channel should be closed", w)

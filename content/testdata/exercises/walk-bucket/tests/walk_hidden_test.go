@@ -162,11 +162,11 @@ func TestWalkRespectsLimit(t *testing.T) {
 			t.Errorf("got files %q, want %q", got, files)
 		}
 		if l.most != 2 {
-			t.Errorf("at most %d listings ran at once, want exactly 2", l.most)
+			t.Errorf("up to %d listings ran at once, want 2 (limit 2, with more folders waiting)", l.most)
 		}
 		// 1 root listing, then 8 more, 2 at a time.
 		if d := time.Since(start); d != 5*time.Second {
-			t.Errorf("channel closed after %v, want 5s", d)
+			t.Errorf("channel closed after %v, want 5s (1 root listing, then 8 more, 2 at a time)", d)
 		}
 	})
 }
@@ -182,7 +182,7 @@ func TestWalkLimitOneDeepChain(t *testing.T) {
 			t.Errorf("got files %q, want %q", got, want)
 		}
 		if l.most != 1 {
-			t.Errorf("at most %d listings ran at once, want 1", l.most)
+			t.Errorf("up to %d listings ran at once, want 1 (limit 1)", l.most)
 		}
 	})
 }

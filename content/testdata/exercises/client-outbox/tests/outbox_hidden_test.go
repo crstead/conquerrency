@@ -69,7 +69,7 @@ func TestBlocksWhileIdle(t *testing.T) {
 		in <- "b"
 		synctest.Wait() // two queued, client not reading
 		if m := <-out; m != "a" {
-			t.Fatalf("got %q, want a", m)
+			t.Fatalf("first message received = %q, want \"a\"", m)
 		}
 		close(in)
 		synctest.Wait() // in closed, one still queued, client not reading
@@ -116,7 +116,7 @@ func TestSlowClient(t *testing.T) {
 		}
 		check(t, got, want)
 		if d := <-hubTook; d != 300*time.Millisecond {
-			t.Fatalf("the hub took %v to send 300 messages 1ms apart; it was held up by the client", d)
+			t.Fatalf("the hub took %v to send 300 messages 1ms apart, want 300ms; it was held up by the slow client", d)
 		}
 	})
 }

@@ -28,7 +28,7 @@ func TestEnqueuePartialReadLeavesNothingRunning(t *testing.T) {
 func TestEnqueueNoJobs(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		if _, ok := <-Enqueue(nil); ok {
-			t.Fatal("channel for no jobs should be closed and empty")
+			t.Fatal("Enqueue(nil): a receive from its channel gave a job, want the channel empty and closed")
 		}
 	})
 }

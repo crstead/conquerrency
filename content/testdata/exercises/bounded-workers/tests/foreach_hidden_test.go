@@ -33,7 +33,7 @@ func measure(t *testing.T, n, limit int) (maxInFlight int, elapsed time.Duration
 func TestForEachNeverExceedsLimit(t *testing.T) {
 	for _, limit := range []int{1, 2, 3} {
 		if got, _ := measure(t, 10, limit); got > limit {
-			t.Errorf("limit %d: %d calls ran at once", limit, got)
+			t.Errorf("limit %d: %d calls ran at once, want at most %d", limit, got, limit)
 		}
 	}
 }
