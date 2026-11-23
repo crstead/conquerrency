@@ -61,7 +61,8 @@ func TestTeeKeepsOrderWithUnevenReaders(t *testing.T) {
 		})
 		wg.Wait()
 		if !slices.Equal(stored, want) || !slices.Equal(monitored, want) {
-			t.Errorf("store got %d events, monitor %d; want all %d in order on each", len(stored), len(monitored), len(want))
+			t.Errorf("store got %d events (all in order: %t), monitor %d (all in order: %t); want all %d, in order, on each",
+				len(stored), slices.Equal(stored, want), len(monitored), slices.Equal(monitored, want), len(want))
 		}
 	})
 }
@@ -145,7 +146,7 @@ func TestTeeCancelledFromTheStart(t *testing.T) {
 		cancel()
 		store, monitor := Tee(ctx, in)
 		if !closedWithin(store, time.Hour) || !closedWithin(monitor, time.Hour) {
-			t.Fatal("outputs of a cancelled Tee not closed")
+			t.Fatal("with ctx already cancelled, outputs still open after an hour")
 		}
 	})
 }

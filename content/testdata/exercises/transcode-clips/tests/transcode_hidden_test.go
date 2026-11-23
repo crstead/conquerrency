@@ -178,7 +178,7 @@ func TestManyCancelledRunsLeaveNothing(t *testing.T) {
 			}
 			for _, u := range got {
 				if !strings.HasPrefix(u, "cdn/") {
-					t.Errorf("run %d: bad URL %q", i, u)
+					t.Errorf("run %d: returned %q, want only URLs of transcoded files (cdn/<file>)", i, u)
 				}
 			}
 		}

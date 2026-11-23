@@ -41,7 +41,7 @@ func TestNoUnitSoldTwice(t *testing.T) {
 				case errors.Is(err, ErrOutOfStock):
 					out++
 				default:
-					t.Errorf("Reserve = %v", err)
+					t.Errorf("Reserve(lamp, 1) = %v, want nil or ErrOutOfStock", err)
 				}
 			})
 		}

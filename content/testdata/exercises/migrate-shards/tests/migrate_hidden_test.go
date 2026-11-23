@@ -85,7 +85,7 @@ func TestFirstFailureIsReported(t *testing.T) {
 		}
 		if took := time.Since(start); took != 3*time.Second {
 			// s5 ignores ctx and fails at 3s; everything else stops at 1s.
-			t.Errorf("MigrateAll took %v, want 3s", took)
+			t.Errorf("MigrateAll took %v, want 3s (s3 failed at 1s; s5, which ignores being called off, fails at 3s)", took)
 		}
 	})
 }
