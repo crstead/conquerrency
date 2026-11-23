@@ -32,15 +32,15 @@ var (
 )
 
 // roadmapFixed is the width of a roadmap row without its title and note:
-// the indent, glyph, meter and the gaps between them.
-const roadmapFixed = 3 + 1 + 1 + 2 + schedule.MaxMastery + 2
+// the indent, glyph and the gaps between them.
+const roadmapFixed = 3 + 1 + 1 + 2
 
 // roadmapRow is one Concept on the roadmap.
 type roadmapRow struct {
 	glyph     string // styled
 	title     string
-	meter     string // styled Mastery meter, "" if not started
-	note      string // when it's due, or what it waits on
+	started   bool
+	note      string // its Mastery and when it's due, or what it waits on
 	tail      string // kept when note is cut short: " +2" more it waits on
 	noteStyle lipgloss.Style
 	locked    bool
@@ -85,15 +85,16 @@ func (s *Session) roadmap(out io.Writer) {
 	for _, k := range s.catalog.Concepts {
 		r := roadmapRow{title: k.Title}
 		if m, started := masteries[k.ID]; started {
-			r.meter = f.meter(strings.Repeat("●", m.Mastery) + strings.Repeat("○", schedule.MaxMastery-m.Mastery))
+			r.started = true
+			mastery := fmt.Sprintf("Mastery %d/%d · ", m.Mastery, schedule.MaxMastery)
 			r.glyph = st(goodStyle, glyphActive)
 			if m.Mastery == schedule.MaxMastery {
 				r.glyph = st(goodStyle, glyphTop)
 			}
 			if due := s.when(m.Due(now.Location())); due == "due now" {
-				r.note, r.noteStyle = "review due now", dueStyle
+				r.note, r.noteStyle = mastery+"review due now", dueStyle
 			} else {
-				r.note, r.noteStyle = "review "+strings.TrimSuffix(strings.Replace(due, " (in ", " · in ", 1), ")"), mutedStyle
+				r.note, r.noteStyle = mastery+"review "+strings.TrimSuffix(strings.Replace(due, " (in ", " · in ", 1), ")"), mutedStyle
 			}
 		} else {
 			var waits []string
@@ -106,14 +107,15 @@ func (s *Session) roadmap(out io.Writer) {
 			case len(waits) > 0:
 				r.locked = true
 				r.glyph = st(faintStyle, glyphLocked)
-				// Waiting only on the Concept just above goes without
-				// saying: the list is in order.
-				if len(waits) > 1 || waits[0] != title(prev) {
-					more := ""
-					if len(waits) > 1 {
-						more = fmt.Sprintf(" +%d", len(waits)-1)
-					}
-					r.note, r.tail, r.noteStyle = "after "+waits[0], more, faintStyle
+				// Waiting only on the Concept just above needn't repeat
+				// its title.
+				more := ""
+				if len(waits) > 1 {
+					more = fmt.Sprintf(" +%d", len(waits)-1)
+				}
+				r.note, r.tail, r.noteStyle = "after "+waits[0], more, faintStyle
+				if len(waits) == 1 && waits[0] == title(prev) {
+					r.note = "after the one above"
 				}
 			case len(held[k.ID]) > 0:
 				r.locked = true
@@ -137,7 +139,7 @@ func (s *Session) roadmap(out io.Writer) {
 		rs := rows[level]
 		started, locked := 0, 0
 		for _, r := range rs {
-			if r.meter != "" {
+			if r.started {
 				started++
 			}
 			if r.locked {
@@ -163,7 +165,7 @@ func (s *Session) roadmap(out io.Writer) {
 			continue
 		}
 		fmt.Fprintln(out, " "+st(levelStyle, label)+" "+st(ruleStyle, strings.Repeat("─", max(fill, 2)))+" "+st(mutedStyle, summary))
-		// The titles and notes share what the glyph and meter leave; when
+		// The titles and notes share what the glyph leaves; when
 		// both don't fit, the notes keep a readable column.
 		titleW, noteW := 0, 0
 		for _, r := range rs {
@@ -186,11 +188,7 @@ func (s *Session) roadmap(out io.Writer) {
 			if r.locked {
 				t = st(faintStyle, t)
 			}
-			meter := r.meter
-			if meter == "" {
-				meter = strings.Repeat(" ", schedule.MaxMastery)
-			}
-			line := "   " + r.glyph + " " + t + "  " + meter + "  " + note
+			line := "   " + r.glyph + " " + t + "  " + note
 			fmt.Fprintln(out, ansi.Truncate(line, width, "…"))
 		}
 	}
