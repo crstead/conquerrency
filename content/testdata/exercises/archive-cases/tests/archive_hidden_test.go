@@ -103,7 +103,7 @@ func TestFirstFailureCancelsTheRest(t *testing.T) {
 			t.Fatalf("Archive = %v, want the disk-full failure", err)
 		}
 		if elapsed := time.Since(start); elapsed != time.Second {
-			t.Errorf("Archive returned after %v, want 1s: the copy in flight should be cancelled", elapsed)
+			t.Errorf("Archive returned after %v, want 1s (when the copy of t01 failed)", elapsed)
 		}
 		if len(s.started) != 2 {
 			t.Errorf("copies started: %q, want only the first two", s.started)

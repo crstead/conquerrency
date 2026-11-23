@@ -64,7 +64,7 @@ func TestHandlersRunningDuringShutdown(t *testing.T) {
 						return
 					}
 					if err != nil {
-						t.Errorf("%s: %v", id, err)
+						t.Errorf("CheckIn/Lookup of %s while Close was running = %v, want nil or ErrClosed", id, err)
 						return
 					}
 				}

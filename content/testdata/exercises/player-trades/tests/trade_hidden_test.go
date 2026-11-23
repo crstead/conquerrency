@@ -50,14 +50,14 @@ func TestOppositeTrades(t *testing.T) {
 // looks at whether the trade holds the other player's lock meanwhile; it
 // does this for both directions. If both trades wait for one lock while
 // holding the other, two of them started at once can deadlock.
-func TestLockOrderInBothDirections(t *testing.T) {
+func TestOppositeTradesCannotWaitOnEachOther(t *testing.T) {
 	d := &Desk{Value: func(item string) int { return market[item] }}
 	alice := NewPlayer(1, "sword", "ring")
 	bob := NewPlayer(2, "shield", "gem")
 	bobFirst := holdsWhileWaiting(t, alice, bob, func() { d.Swap(bob, "gem", alice, "ring") })
 	aliceFirst := holdsWhileWaiting(t, bob, alice, func() { d.Swap(alice, "sword", bob, "shield") })
 	if bobFirst && aliceFirst {
-		t.Errorf("bob's trade with alice waits for alice while holding bob, and alice's trade with bob waits for bob while holding alice: started at once, they can wait for each other for ever")
+		t.Errorf("a trade from bob to alice and one from alice to bob, started at the same moment, can each wait for the other for ever, so both hang")
 	}
 }
 
@@ -140,7 +140,7 @@ func TestNoDoubleSpend(t *testing.T) {
 			case err == nil:
 				ok++
 			case !errors.Is(err, ErrMissing):
-				t.Errorf("unexpected error %v", err)
+				t.Errorf("a trade of alice's only sword returned %v, want nil or ErrMissing", err)
 			}
 		}
 		swords := alice.Count("sword") + bob.Count("sword") + carol.Count("sword")
@@ -187,7 +187,8 @@ func TestErrors(t *testing.T) {
 		t.Errorf("alice with herself: got %v, want ErrSelfTrade", err)
 	}
 	if alice.Count("sword") != 1 || alice.Count("potion") != 1 || bob.Count("potion") != 1 {
-		t.Errorf("a refused trade changed the bags")
+		t.Errorf("after refused trades alice has %d sword, %d potion; bob has %d potion; want 1 each, unchanged",
+			alice.Count("sword"), alice.Count("potion"), bob.Count("potion"))
 	}
 }
 

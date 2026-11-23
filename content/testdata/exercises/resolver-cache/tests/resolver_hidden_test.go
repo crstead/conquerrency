@@ -14,7 +14,7 @@ func addrOf(host string) string { return "10.0.0." + fmt.Sprint(len(host)) }
 func TestFirstLookup(t *testing.T) {
 	r := NewResolver(func(host string) (string, error) { return addrOf(host), nil })
 	if addr, err := r.Resolve("golang.org"); err != nil || addr != addrOf("golang.org") {
-		t.Fatalf("Resolve = %q, %v", addr, err)
+		t.Fatalf("Resolve(golang.org) = %q, %v; want %q, nil", addr, err, addrOf("golang.org"))
 	}
 }
 
@@ -31,7 +31,7 @@ func TestCachedHostsDuringSlowLookup(t *testing.T) {
 		return addrOf(host), nil
 	})
 	if _, err := r.Resolve("fast.example"); err != nil {
-		t.Fatal(err)
+		t.Fatalf("first Resolve(fast.example) = %v, want nil", err)
 	}
 
 	slowDone := make(chan struct{})
@@ -49,7 +49,7 @@ func TestCachedHostsDuringSlowLookup(t *testing.T) {
 	select {
 	case addr := <-fastDone:
 		if addr != addrOf("fast.example") {
-			t.Errorf("cached host: got %q", addr)
+			t.Errorf("Resolve(fast.example) from the cache = %q, want %q", addr, addrOf("fast.example"))
 		}
 		close(release)
 	case <-time.After(time.Second):
@@ -93,7 +93,7 @@ func TestManyGoroutines(t *testing.T) {
 			for i := range 20 {
 				h := hosts[(g+i)%len(hosts)]
 				if addr, err := r.Resolve(h); err != nil || addr != addrOf(h) {
-					t.Errorf("Resolve(%s) = %q, %v", h, addr, err)
+					t.Errorf("Resolve(%s) = %q, %v; want %q, nil", h, addr, err, addrOf(h))
 					return
 				}
 			}
@@ -105,6 +105,6 @@ func TestManyGoroutines(t *testing.T) {
 		r.Resolve(h)
 	}
 	if asked.Load() != before {
-		t.Errorf("hosts resolved before were sent upstream again")
+		t.Errorf("resolving %d hosts already resolved asked upstream %d more times, want 0", len(hosts), asked.Load()-before)
 	}
 }

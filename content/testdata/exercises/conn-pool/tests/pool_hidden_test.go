@@ -45,7 +45,7 @@ func TestGetWaitsForPut(t *testing.T) {
 		p := New(1, d.dial)
 		a, err := p.Get()
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("first Get = %v, want a connection", err)
 		}
 		start := time.Now()
 		got := make(chan *Conn)
@@ -81,7 +81,7 @@ func TestNeverMoreThanMax(t *testing.T) {
 				for range 5 {
 					c, err := p.Get()
 					if err != nil {
-						t.Error(err)
+						t.Errorf("Get = %v, want a connection", err)
 						return
 					}
 					mu.Lock()
@@ -126,7 +126,7 @@ func TestSlowDialHoldsNothingUp(t *testing.T) {
 	})
 	a, err := p.Get()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("first Get = %v, want a connection", err)
 	}
 	dialled := make(chan struct{})
 	go func() {
@@ -217,7 +217,7 @@ func TestPutAsGetStartsWaiting(t *testing.T) {
 	p := New(1, func() (*Conn, error) { return &Conn{ID: 1}, nil })
 	a, err := p.Get()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("first Get = %v, want a connection", err)
 	}
 	mu := poolMutex(p)
 	if mu == nil {
