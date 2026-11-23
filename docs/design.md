@@ -106,7 +106,7 @@ Composition (batchers, graceful shutdown, pipelines combining several of these p
 | `/skip` | abandon without penalty (a Rep doesn't count either way) |
 | `/giveup` | show the Reference solution, which counts as a fail; for a Kata, the Canonical version |
 | `/reference` | the Canonical version of the active or last Kata, once you've passed it or given up |
-| `/map` | the roadmap by level, each Concept with one note: its Mastery and due date (`Mastery 1/5 · review tomorrow`), or what it waits on (prerequisites, "after the one above" when it's only the Concept just above, or Katas not yet fluent); the current Concept (the next to start) marked ▶; the notes in a column, cut short with `…` only when the width runs out |
+| `/map` | the roadmap by level, to choose from: ↑/↓ (or j/k) move a `▸` highlight that starts on the current Concept (marked ▶), and Enter practises the highlighted Concept (as `/practice`) unless it's locked. A started Concept's note is its Mastery and due date (`Mastery 1/5 · review tomorrow`). A locked one shows 🔒 alone; highlighted, it says below its title what unlocks it, in full (the prerequisites not started, the Katas not yet fluent). A wholly locked level is just its heading until the highlight enters it |
 | `/stats` | Concepts by Mastery, upcoming Reviews, most missed Concepts; a section with nothing to show is left out, and before any Attempt a line says so and points to `/next` |
 | `/reset <concept>` | start a Concept over, after confirming; your history is kept |
 | `/edit` | write a long message in `$EDITOR` |

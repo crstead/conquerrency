@@ -553,6 +553,9 @@ func (m *model) openView(line, text string) {
 // startView runs a view in the background, as start does a command, for
 // openView when it's done.
 func (m *model) startView(line string) tea.Cmd {
+	if line == "/map" {
+		m.s.MapReset()
+	}
 	m.label = "working"
 	m.busy, m.started, m.spin = true, m.now(), 0
 	m.gen++
@@ -646,8 +649,7 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 
 	case tea.KeyPressMsg:
 		if m.overlay {
-			m.overlayKey(msg)
-			return nil
+			return m.overlayKey(msg)
 		}
 		if m.chat && m.chatKey(msg) {
 			return nil
@@ -742,8 +744,27 @@ func (m *model) scrollKey(msg tea.KeyPressMsg) bool {
 }
 
 // overlayKey handles a key while a view is open: Esc (or q) closes it,
-// leaving the transcript where it was; the rest scroll it.
-func (m *model) overlayKey(msg tea.KeyPressMsg) {
+// leaving the transcript where it was; the rest scroll it. On the map,
+// ↑/↓ move the highlight and Enter practises the highlighted Concept.
+func (m *model) overlayKey(msg tea.KeyPressMsg) tea.Cmd {
+	if m.view == "/map" {
+		switch msg.String() {
+		case "up", "k":
+			m.moveMap(-1)
+			return nil
+		case "down", "j":
+			m.moveMap(1)
+			return nil
+		case "enter":
+			id, locked := m.s.MapChoice()
+			if locked || id == "" {
+				return nil
+			}
+			m.overlay = false
+			m.input.SetValue("/practice " + id)
+			return m.submit()
+		}
+	}
 	switch k := msg.String(); k {
 	case "esc", "q", "ctrl+c":
 		m.overlay = false
@@ -753,6 +774,38 @@ func (m *model) overlayKey(msg tea.KeyPressMsg) {
 		m.ov.GotoBottom()
 	default:
 		m.ov, _ = m.ov.Update(msg)
+	}
+	return nil
+}
+
+// moveMap moves the map's highlight and draws the map again, scrolling it
+// so the highlighted line is in view.
+func (m *model) moveMap(delta int) {
+	m.s.MapMove(delta)
+	y := m.ov.YOffset()
+	m.ov.SetContentLines(wrapText(m.renderView(m.view), m.width))
+	m.ov.SetYOffset(y)
+	for i, l := range strings.Split(ansi.Strip(m.ov.GetContent()), "\n") {
+		if !strings.HasPrefix(l, " ▸ ") {
+			continue
+		}
+		// The highlighted Concept's lines: its own and any wrapped
+		// unlock notes below.
+		last := i
+		for _, next := range strings.Split(ansi.Strip(m.ov.GetContent()), "\n")[i+1:] {
+			if !strings.HasPrefix(next, "      ") {
+				break
+			}
+			last++
+		}
+		h := m.ov.Height()
+		switch {
+		case i < m.ov.YOffset():
+			m.ov.SetYOffset(i)
+		case last >= m.ov.YOffset()+h:
+			m.ov.SetYOffset(min(last-h+1, i))
+		}
+		break
 	}
 }
 
@@ -1189,6 +1242,12 @@ func (m *model) View() tea.View {
 	var content string
 	if m.overlay {
 		hint := " esc back · pgup/pgdn ↑/↓ scroll · home/end top/bottom"
+		if m.view == "/map" {
+			hint = " ↑/↓ choose · enter practise · esc back · pgup/pgdn scroll"
+			if _, locked := m.s.MapChoice(); locked {
+				hint = " ↑/↓ choose · locked · esc back · pgup/pgdn scroll"
+			}
+		}
 		if total, h := m.ov.TotalLineCount(), m.ov.Height(); total > h {
 			first := m.ov.YOffset() + 1
 			hint = fmt.Sprintf(" %d–%d of %d ·", first, min(first+h-1, total), total) + hint

@@ -3,6 +3,7 @@ package shell
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -13,41 +14,74 @@ import (
 )
 
 // The roadmap's glyphs: a Concept at the top Mastery, started, the
-// current one (the next to start), ready to start, and waiting on
-// something.
+// current one (the next to start), ready to start, and locked. The lock is
+// two cells wide, so the glyph column is padded to that.
 const (
 	glyphTop    = "✔"
 	glyphActive = "●"
 	glyphNext   = "▶"
 	glyphReady  = "○"
-	glyphLocked = "·"
+	glyphLocked = "🔒"
 )
 
 var (
-	goodStyle  = lipgloss.NewStyle().Foreground(good)
-	dueStyle   = lipgloss.NewStyle().Foreground(callout)
-	levelStyle = lipgloss.NewStyle().Foreground(headingColor).Bold(true)
-	ruleStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("239"))
-	faintStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
+	goodStyle     = lipgloss.NewStyle().Foreground(good)
+	dueStyle      = lipgloss.NewStyle().Foreground(callout)
+	levelStyle    = lipgloss.NewStyle().Foreground(headingColor).Bold(true)
+	ruleStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("239"))
+	faintStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
+	selectedStyle = lipgloss.NewStyle().Bold(true).Reverse(true)
 )
 
 // roadmapFixed is the width of a roadmap row without its title and note:
-// the indent, glyph and the gaps between them.
-const roadmapFixed = 3 + 1 + 1 + 2
+// the indent or highlight marker, glyph and the gaps between them.
+const roadmapFixed = 3 + 2 + 1 + 2
+
+// roadmapIndent is where a roadmap row's title starts; the highlighted
+// Concept's unlock notes line up under it.
+const roadmapIndent = 3 + 2 + 1
 
 // roadmapRow is one Concept on the roadmap.
 type roadmapRow struct {
-	glyph     string // styled
+	id        string
+	glyph     string // styled, one or two cells
 	title     string
 	started   bool
-	note      string // its Mastery and when it's due, or what it waits on
-	tail      string // kept when note is cut short: " +2" more it waits on
+	note      string // its Mastery and when it's due, or what it is
+	tail      string // kept when note is cut short: " +2" more
 	noteStyle lipgloss.Style
 	locked    bool
+	unlock    []string // what unlocks it, shown when it's highlighted
+}
+
+// mapState is the roadmap's highlight: the Concepts in order, which of
+// them are locked, and the one highlighted.
+type mapState struct {
+	order    []string
+	locked   map[string]bool
+	selected string // "" starts on the current Concept
+}
+
+// MapReset puts the highlight back on the current Concept, for a newly
+// opened map.
+func (s *Session) MapReset() { s.mapState.selected = "" }
+
+// MapMove moves the highlight by delta Concepts, stopping at either end.
+func (s *Session) MapMove(delta int) {
+	ms := &s.mapState
+	i := max(slices.Index(ms.order, ms.selected), 0)
+	if len(ms.order) > 0 {
+		ms.selected = ms.order[min(max(i+delta, 0), len(ms.order)-1)]
+	}
+}
+
+// MapChoice is the highlighted Concept and whether it's locked.
+func (s *Session) MapChoice() (id string, locked bool) {
+	return s.mapState.selected, s.mapState.locked[s.mapState.selected]
 }
 
 // roadmap shows where you are: Katas on top, then each level of Concepts
-// with its Mastery, when it's due and what a Concept still waits on.
+// with its Mastery, when it's due, and what unlocks the highlighted one.
 func (s *Session) roadmap(out io.Writer) {
 	h, ok := s.history(out)
 	if !ok {
@@ -79,11 +113,12 @@ func (s *Session) roadmap(out io.Writer) {
 	}
 
 	title := func(id string) string { k, _ := s.catalog.Concept(id); return k.Title }
-	nextFound := false
+	ms := &s.mapState
+	ms.order, ms.locked = nil, map[string]bool{}
+	current := ""
 	rows := map[int][]roadmapRow{}
-	prev := ""
 	for _, k := range s.catalog.Concepts {
-		r := roadmapRow{title: k.Title}
+		r := roadmapRow{id: k.ID, title: k.Title}
 		if m, started := masteries[k.ID]; started {
 			r.started = true
 			mastery := fmt.Sprintf("Mastery %d/%d · ", m.Mastery, schedule.MaxMastery)
@@ -103,26 +138,19 @@ func (s *Session) roadmap(out io.Writer) {
 					waits = append(waits, title(req))
 				}
 			}
+			if len(waits) > 0 {
+				r.unlock = append(r.unlock, "unlocks after "+strings.Join(waits, ", "))
+			}
+			if katas := held[k.ID]; len(katas) > 0 {
+				r.unlock = append(r.unlock, "unlocks when these Katas are fluent: "+strings.Join(katas, ", "))
+			}
 			switch {
-			case len(waits) > 0:
+			case len(r.unlock) > 0:
 				r.locked = true
 				r.glyph = st(faintStyle, glyphLocked)
-				// Waiting only on the Concept just above needn't repeat
-				// its title.
-				more := ""
-				if len(waits) > 1 {
-					more = fmt.Sprintf(" +%d", len(waits)-1)
-				}
-				r.note, r.tail, r.noteStyle = "after "+waits[0], more, faintStyle
-				if len(waits) == 1 && waits[0] == title(prev) {
-					r.note = "after the one above"
-				}
-			case len(held[k.ID]) > 0:
-				r.locked = true
-				r.glyph = st(faintStyle, glyphLocked)
-				r.note, r.noteStyle = plural(len(held[k.ID]), "Kata")+" to make fluent first", faintStyle
-			case !nextFound:
-				nextFound = true
+				r.noteStyle = faintStyle
+			case current == "":
+				current = k.ID
 				r.glyph = st(dueStyle, glyphNext)
 				r.note, r.noteStyle = "current Concept", dueStyle
 			default:
@@ -130,8 +158,18 @@ func (s *Session) roadmap(out io.Writer) {
 				r.note, r.noteStyle = "ready", mutedStyle
 			}
 		}
+		if ansi.StringWidth(ansi.Strip(r.glyph)) == 1 {
+			r.glyph += " "
+		}
+		ms.order = append(ms.order, k.ID)
+		ms.locked[k.ID] = r.locked
 		rows[k.Level] = append(rows[k.Level], r)
-		prev = k.ID
+	}
+	if !slices.Contains(ms.order, ms.selected) {
+		ms.selected = current
+		if ms.selected == "" && len(ms.order) > 0 {
+			ms.selected = ms.order[0]
+		}
 	}
 
 	for i, name := range exercise.Levels {
@@ -160,13 +198,18 @@ func (s *Session) roadmap(out io.Writer) {
 		if level > 1 {
 			fmt.Fprintln(out)
 		}
+		headStyle, sumStyle := levelStyle, mutedStyle
 		if len(rs) == 0 || locked == len(rs) {
-			fmt.Fprintln(out, " "+st(faintStyle, label)+" "+st(ruleStyle, strings.Repeat("─", max(fill, 2)))+" "+st(faintStyle, summary))
+			headStyle, sumStyle = faintStyle, faintStyle
+		}
+		fmt.Fprintln(out, " "+st(headStyle, label)+" "+st(ruleStyle, strings.Repeat("─", max(fill, 2)))+" "+st(sumStyle, summary))
+		// A wholly locked level lists its Concepts only when the
+		// highlight is in it.
+		if len(rs) == 0 || locked == len(rs) && !slices.ContainsFunc(rs, func(r roadmapRow) bool { return r.id == ms.selected }) {
 			continue
 		}
-		fmt.Fprintln(out, " "+st(levelStyle, label)+" "+st(ruleStyle, strings.Repeat("─", max(fill, 2)))+" "+st(mutedStyle, summary))
-		// The titles and notes share what the glyph leaves; when
-		// both don't fit, the notes keep a readable column.
+		// The titles and notes share what the glyph leaves; when both
+		// don't fit, the notes keep a readable column.
 		titleW, noteW := 0, 0
 		for _, r := range rs {
 			titleW = max(titleW, ansi.StringWidth(r.title))
@@ -178,22 +221,53 @@ func (s *Session) roadmap(out io.Writer) {
 		}
 		noteRoom := max(avail-titleW, 1)
 		for _, r := range rs {
+			selected := r.id == ms.selected
 			note := r.note + r.tail
 			if ansi.StringWidth(note) > noteRoom {
 				note = ansi.Truncate(r.note, max(noteRoom-ansi.StringWidth(r.tail), 1), "…") + r.tail
 			}
-			note = st(r.noteStyle, note)
 			t := ansi.Truncate(r.title, titleW, "…")
 			t += strings.Repeat(" ", titleW-ansi.StringWidth(t))
-			if r.locked {
+			lead := "   "
+			switch {
+			case selected:
+				lead, t = " "+st(dueStyle, "▸")+" ", st(selectedStyle, t)
+			case r.locked:
 				t = st(faintStyle, t)
 			}
-			line := "   " + r.glyph + " " + t + "  " + note
-			fmt.Fprintln(out, ansi.Truncate(line, width, "…"))
+			line := lead + r.glyph + " " + t + "  " + st(r.noteStyle, note)
+			fmt.Fprintln(out, strings.TrimRight(ansi.Truncate(line, width, "…"), " "))
+			// What unlocks the highlighted Concept goes below it, under
+			// its title, with the width to say it in full.
+			if selected {
+				for _, u := range r.unlock {
+					for _, l := range wrapWords(u, max(width-roadmapIndent, 10)) {
+						fmt.Fprintln(out, strings.Repeat(" ", roadmapIndent)+st(dueStyle, l))
+					}
+				}
+			}
 		}
 	}
 	fmt.Fprintln(out)
-	fmt.Fprintln(out, st(faintStyle, fmt.Sprintf("   %s top Mastery  %s started  %s current  %s ready  %s waiting", glyphTop, glyphActive, glyphNext, glyphReady, glyphLocked)))
+	fmt.Fprintln(out, st(faintStyle, fmt.Sprintf("   %s top Mastery  %s started  %s current  %s ready  %s locked", glyphTop, glyphActive, glyphNext, glyphReady, glyphLocked)))
+}
+
+// wrapWords breaks text into lines of at most width cells, at spaces.
+func wrapWords(text string, width int) []string {
+	var lines []string
+	line := ""
+	for _, w := range strings.Fields(text) {
+		switch {
+		case line == "":
+			line = w
+		case ansi.StringWidth(line)+1+ansi.StringWidth(w) <= width:
+			line += " " + w
+		default:
+			lines = append(lines, line)
+			line = w
+		}
+	}
+	return append(lines, ansi.Truncate(line, width, "…"))
 }
 
 // kataBar summarises the Katas as a progress bar of Fluent ones.

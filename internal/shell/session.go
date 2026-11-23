@@ -45,6 +45,8 @@ type Session struct {
 
 	chatLog   *chatLog // the chat of the current or last Attempt or Rep
 	chatPopup bool     // replies are read in the chat popup
+
+	mapState mapState // the roadmap's highlight
 }
 
 type active struct {
