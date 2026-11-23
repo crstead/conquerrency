@@ -6,6 +6,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/crstead/conquerrency/internal/schedule"
 )
 
 func TestMap(t *testing.T) {
@@ -94,13 +96,20 @@ func TestMapKataLock(t *testing.T) {
 	u.send("/map")
 	for range len(e.s.catalog.Concepts) {
 		if l := u.mapLine(" ▸ "); strings.Contains(l, "🔒") {
-			if !strings.Contains(l, "unlocks when these Katas are fluent: ") || strings.Contains(l, "unlocks after") {
+			if !strings.Contains(l, "unlocks when these Katas are fluent") || strings.Contains(l, "unlocks after") || !strings.Contains(l, "/warmup") {
 				t.Errorf("highlighted locked Concept: %q", l)
+			}
+			// The Katas go by the titles their Warm-up cards show.
+			id, _ := e.s.MapChoice()
+			for _, kid := range schedule.HeldConcepts(e.s.katas, e.kataStates())[id] {
+				k, _ := e.s.catalog.Kata(kid)
+				if !strings.Contains(l, k.Title) || strings.Contains(l, kid+",") || strings.HasSuffix(l, kid) {
+					t.Errorf("doesn't name Kata %s by its title %q: %q", kid, k.Title, l)
+				}
 			}
 			if !strings.Contains(u.screen(), "enter practise anyway") {
 				t.Errorf("hint bar on a locked Concept:\n%s", u.screen())
 			}
-			id, _ := e.s.MapChoice()
 			u.key(tea.KeyPressMsg{Code: tea.KeyEnter})
 			if u.m.overlay || !strings.Contains(u.transcript(), "/practice "+id) {
 				t.Fatalf("Enter didn't practise the locked Concept:\n%s", u.transcript())
@@ -178,4 +187,15 @@ func TestPlural(t *testing.T) {
 	if got := plural(2, "Kata"); got != "2 Katas" {
 		t.Errorf("plural(2) = %q", got)
 	}
+}
+
+// kataStates is where each of the session's Katas stands.
+func (e *env) kataStates() []schedule.KataState {
+	e.t.Helper()
+	var b strings.Builder
+	states, ok := e.s.kataStates(&b)
+	if !ok {
+		e.t.Fatal(b.String())
+	}
+	return states
 }

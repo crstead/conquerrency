@@ -52,7 +52,7 @@ type roadmapRow struct {
 	tail      string // kept when note is cut short: " +2" more
 	noteStyle lipgloss.Style
 	locked    bool
-	unlock    string // what unlocks it, shown when it's highlighted
+	unlock    []string // what unlocks it, shown when it's highlighted
 }
 
 // mapState is the roadmap's highlight: the Concepts in order, which of
@@ -103,12 +103,16 @@ func (s *Session) roadmap(out io.Writer) {
 
 	masteries := schedule.Masteries(h)
 	var held map[string][]string
+	kataStatus := map[string]schedule.KataStatus{}
 	if len(s.katas) > 0 {
 		states, ok := s.kataStates(out)
 		if !ok {
 			return
 		}
 		held = schedule.HeldConcepts(s.katas, states)
+		for i, k := range s.katas {
+			kataStatus[k.ID] = states[i].Status
+		}
 		fmt.Fprintln(out, s.kataBar(states, width))
 		fmt.Fprintln(out)
 	}
@@ -134,11 +138,23 @@ func (s *Session) roadmap(out io.Writer) {
 		} else {
 			// Only Katas lock a Concept, as only they hold back /next;
 			// prerequisites are kept by the curriculum order.
+			// The Katas go by the titles their Warm-up cards show.
 			if katas := held[k.ID]; len(katas) > 0 {
-				r.unlock = "unlocks when these Katas are fluent: " + strings.Join(katas, ", ")
+				r.unlock = []string{"unlocks when these Katas are fluent (/warmup drills them):"}
+				for _, id := range katas {
+					t := id
+					if kt, ok := s.catalog.Kata(id); ok {
+						t = kt.Title
+					}
+					status := "not started"
+					if kataStatus[id] == schedule.KataLearning {
+						status = "learning"
+					}
+					r.unlock = append(r.unlock, "  • "+t+" · "+status)
+				}
 			}
 			switch {
-			case r.unlock != "":
+			case len(r.unlock) > 0:
 				r.locked = true
 				r.glyph = st(faintStyle, glyphLocked)
 				r.noteStyle = faintStyle
@@ -235,9 +251,16 @@ func (s *Session) roadmap(out io.Writer) {
 			fmt.Fprintln(out, strings.TrimRight(ansi.Truncate(line, width, "…"), " "))
 			// What unlocks the highlighted Concept goes below it, under
 			// its title, with the width to say it in full.
-			if selected && r.unlock != "" {
-				for _, l := range wrapWords(r.unlock, max(width-roadmapIndent, 10)) {
-					fmt.Fprintln(out, strings.Repeat(" ", roadmapIndent)+st(dueStyle, l))
+			if selected {
+				for _, u := range r.unlock {
+					indent := roadmapIndent + len(u) - len(strings.TrimLeft(u, " "))
+					for j, l := range wrapWords(u, max(width-indent, 10)) {
+						pad := indent
+						if j > 0 && strings.HasPrefix(strings.TrimLeft(u, " "), "• ") {
+							pad += 2 // under the text, past the bullet
+						}
+						fmt.Fprintln(out, strings.Repeat(" ", pad)+st(dueStyle, l))
+					}
 				}
 			}
 		}
