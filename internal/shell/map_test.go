@@ -99,12 +99,13 @@ func TestMapKataLock(t *testing.T) {
 			if !strings.Contains(l, "unlocks when these Katas are fluent") || strings.Contains(l, "unlocks after") || !strings.Contains(l, "/warmup") {
 				t.Errorf("highlighted locked Concept: %q", l)
 			}
-			// The Katas go by the titles their Warm-up cards show.
+			// The Katas go by id, one to a line with where it stands; the
+			// Warm-up card shows the id after the title to match it.
 			id, _ := e.s.MapChoice()
 			for _, kid := range schedule.HeldConcepts(e.s.katas, e.kataStates())[id] {
 				k, _ := e.s.catalog.Kata(kid)
-				if !strings.Contains(l, k.Title) || strings.Contains(l, kid+",") || strings.HasSuffix(l, kid) {
-					t.Errorf("doesn't name Kata %s by its title %q: %q", kid, k.Title, l)
+				if !strings.Contains(l, "• "+kid+" · not started") || strings.Contains(l, k.Title) {
+					t.Errorf("doesn't name Kata %s by its id: %q", kid, l)
 				}
 			}
 			if !strings.Contains(u.screen(), "enter practise anyway") {

@@ -79,7 +79,7 @@ Exercises combine primitives and patterns into increasingly complex problems, ev
 
 ### Kata format
 
-One directory per Kata under `content/testdata/katas/`, listed in order in `katas.toml`: `kata.toml` (id, title, Concept tags, check overrides), `spec.md` (what to write), `starter/` (stubs only), `tests/` (hidden), `canonical/` (the Canonical version) and `notes.md`. `conq selftest` verifies each: the Canonical version passes and the starter fails.
+One directory per Kata under `content/testdata/katas/`, listed in order in `katas.toml`: `kata.toml` (id, title, Concept tags, check overrides), `spec.md` (what to write), `starter/` (stubs only), `tests/` (hidden), `canonical/` (the Canonical version) and `notes.md`. `conq selftest` verifies each: the Canonical version passes and the starter fails. Wherever the app shows a Kata's title (its card, the Tutor popup, Rep results, `/reference`, `/next`'s note on what holds a Concept back, the exit summary), its id follows in brackets, as in `Start N goroutines and wait for them (wait-for-all)`, so the ids `/map` lists can be matched to it.
 
 ### First batch
 
@@ -106,7 +106,7 @@ Composition (batchers, graceful shutdown, pipelines combining several of these p
 | `/skip` | abandon without penalty (a Rep doesn't count either way) |
 | `/giveup` | show the Reference solution, which counts as a fail; for a Kata, the Canonical version |
 | `/reference` | the Canonical version of the active or last Kata, once you've passed it or given up |
-| `/map` | the roadmap by level, to choose from: ↑/↓ (or j/k) move a `▸` highlight that starts on the current Concept (marked ▶), and Enter practises the highlighted Concept (as `/practice`, so a locked one too). A started Concept's note is its Mastery and due date (`Mastery 1/5 · review tomorrow`); one not started is the current Concept, ○ in line after it, or 🔒 locked: held back by its tagged Katas not yet fluent, the only thing that holds back `/next`. Highlighted, a locked Concept lists those Katas below its title, by the titles their Warm-up cards show, each with where it stands (not started, learning). Prerequisites lock nothing, since `/next` goes in curriculum order. A level not reached yet is just its heading until the highlight enters it |
+| `/map` | the roadmap by level, to choose from: ↑/↓ (or j/k) move a `▸` highlight that starts on the current Concept (marked ▶), and Enter practises the highlighted Concept (as `/practice`, so a locked one too). A started Concept's note is its Mastery and due date (`Mastery 1/5 · review tomorrow`); one not started is the current Concept, ○ in line after it, or 🔒 locked: held back by its tagged Katas not yet fluent, the only thing that holds back `/next`. Highlighted, a locked Concept lists those Katas below its title, by id (`wait-for-all`; cards show it after the title), each with where it stands (not started, learning). Prerequisites lock nothing, since `/next` goes in curriculum order. A level not reached yet is just its heading until the highlight enters it |
 | `/stats` | Concepts by Mastery, upcoming Reviews, most missed Concepts; a section with nothing to show is left out, and before any Attempt a line says so and points to `/next` |
 | `/reset <concept>` | start a Concept over, after confirming; your history is kept |
 | `/edit` | write a long message in `$EDITOR` |

@@ -138,19 +138,16 @@ func (s *Session) roadmap(out io.Writer) {
 		} else {
 			// Only Katas lock a Concept, as only they hold back /next;
 			// prerequisites are kept by the curriculum order.
-			// The Katas go by the titles their Warm-up cards show.
+			// The Katas go by id, which their Warm-up cards show after
+			// the title.
 			if katas := held[k.ID]; len(katas) > 0 {
 				r.unlock = []string{"unlocks when these Katas are fluent (/warmup drills them):"}
 				for _, id := range katas {
-					t := id
-					if kt, ok := s.catalog.Kata(id); ok {
-						t = kt.Title
-					}
 					status := "not started"
 					if kataStatus[id] == schedule.KataLearning {
 						status = "learning"
 					}
-					r.unlock = append(r.unlock, "  • "+t+" · "+status)
+					r.unlock = append(r.unlock, "  • "+id+" · "+status)
 				}
 			}
 			switch {
