@@ -48,7 +48,7 @@ func TestSendWaitsForAReceiver(t *testing.T) {
 				t.Errorf("received %q, want %q", v, "hello")
 			}
 		case <-time.After(time.Minute):
-			t.Fatal("nothing was sent on the channel")
+			t.Fatal("nothing arrived on ch within a minute, though a receiver was waiting and the context was live")
 		}
 		synctest.Wait()
 		if err, ok := returned(res); !ok || err != nil {
@@ -118,9 +118,9 @@ func TestSendResultTellsTheTruth(t *testing.T) {
 		err := Send(ctx, ch, 7)
 		switch {
 		case err == nil && len(ch) != 1:
-			t.Fatal("Send returned nil but didn't send")
+			t.Fatal("with ctx already cancelled and room in the buffer, Send returned nil but didn't send")
 		case err != nil && len(ch) != 0:
-			t.Fatalf("Send returned %v but sent the value anyway", err)
+			t.Fatalf("with ctx already cancelled and room in the buffer, Send returned %v but sent the value anyway", err)
 		case err != nil && !errors.Is(err, context.Canceled):
 			t.Fatalf("Send = %v, want nil or ctx.Err()", err)
 		}
@@ -201,7 +201,7 @@ func TestProduceStopsWhenCancelled(t *testing.T) {
 				t.Errorf("received %d after Produce returned; want out closed", v)
 			}
 		default:
-			t.Error("out wasn't closed after Produce was cancelled: close it on every way out")
+			t.Error("out was still open after Produce returned on cancellation")
 		}
 	})
 }
@@ -210,7 +210,7 @@ func TestSendSelectsWithoutPolling(t *testing.T) {
 	selects := 0
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
@@ -218,7 +218,7 @@ func TestSendSelectsWithoutPolling(t *testing.T) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		for _, imp := range f.Imports {
 			if p, _ := strconv.Unquote(imp.Path.Value); p == "time" {

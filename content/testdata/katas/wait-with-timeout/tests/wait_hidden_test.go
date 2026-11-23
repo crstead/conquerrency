@@ -34,8 +34,8 @@ func TestAbandonedWaiterExits(t *testing.T) {
 		time.Sleep(time.Minute)
 		synctest.Wait()
 		if stuck() {
-			t.Error("after WaitTimeout gave up and wg later finished, the goroutine that waited on wg is stuck for ever " +
-				"signalling a WaitTimeout that has already returned: close a channel instead of sending on it")
+			t.Error("after WaitTimeout gave up and wg later finished, the goroutine that waited on wg was still blocked " +
+				"for ever, sending to a WaitTimeout that had already returned")
 		}
 	})
 }

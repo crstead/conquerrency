@@ -134,7 +134,7 @@ func parseOwnFiles(t *testing.T) []*ast.File {
 	t.Helper()
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	var files []*ast.File
 	for _, e := range entries {
@@ -143,7 +143,7 @@ func parseOwnFiles(t *testing.T) []*ast.File {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		files = append(files, f)
 	}

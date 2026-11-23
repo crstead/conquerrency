@@ -69,7 +69,7 @@ func TestCounterValueWhileIncrementing(t *testing.T) {
 func TestCounterUsesMutex(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	mutex := false
 	for _, e := range entries {
@@ -78,7 +78,7 @@ func TestCounterUsesMutex(t *testing.T) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		for _, imp := range f.Imports {
 			if p, _ := strconv.Unquote(imp.Path.Value); p == "sync/atomic" {

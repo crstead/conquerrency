@@ -17,7 +17,7 @@ import (
 func TestServeBlocksInOneSelect(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	selects := 0
 	for _, e := range entries {
@@ -26,7 +26,7 @@ func TestServeBlocksInOneSelect(t *testing.T) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch n := n.(type) {

@@ -67,10 +67,10 @@ func TestRunAllWithNoWork(t *testing.T) {
 func TestRunAllUsesWaitGroupGo(t *testing.T) {
 	src := sourceUse(t)
 	if !src.calls["Go"] || !src.calls["Wait"] {
-		t.Error("start the goroutines with a sync.WaitGroup's Go method and wait with Wait")
+		t.Error("found no call to WaitGroup.Go, or none to Wait: the spec asks for both")
 	}
 	if src.goStmt || src.calls["Add"] || src.calls["Done"] {
-		t.Error("WaitGroup.Go replaces the go statement, Add and Done: use none of them")
+		t.Error("found a go statement, or a call to Add or Done: the spec asks for none of them")
 	}
 }
 
@@ -85,7 +85,7 @@ func sourceUse(t *testing.T) use {
 	u := use{calls: map[string]bool{}}
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
@@ -93,7 +93,7 @@ func sourceUse(t *testing.T) use {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch n := n.(type) {

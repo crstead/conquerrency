@@ -28,7 +28,7 @@ func TestLoadAndStore(t *testing.T) {
 		t.Fatalf("Load = %+v, want the config given to New", *old)
 	}
 	if load(t, h) != old {
-		t.Error("two Loads with no change in between returned different pointers: Load should return the stored pointer, not a new copy")
+		t.Error("two Loads with no change in between returned different pointers, want the same one")
 	}
 	h.Store(Config{Name: "b", Limit: 2})
 	if c := load(t, h); *c != (Config{Name: "b", Limit: 2}) {
@@ -153,7 +153,7 @@ func inspect(t *testing.T, visit func(file string, n ast.Node)) {
 	t.Helper()
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
@@ -161,7 +161,7 @@ func inspect(t *testing.T, visit func(file string, n ast.Node)) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			if n != nil {

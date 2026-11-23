@@ -63,7 +63,7 @@ func TestLaterClosesReturnErrClosed(t *testing.T) {
 		func() {
 			defer func() {
 				if p := recover(); p != nil {
-					t.Fatalf("Close call %d panicked: %v; only the first Close should close the channel", i+2, p)
+					t.Fatalf("Close call %d panicked: %v; want it to return ErrClosed", i+2, p)
 				}
 			}()
 			if err := r.Close(); err != ErrClosed {
@@ -127,7 +127,7 @@ func TestConcurrentClosesWaitForTheFirst(t *testing.T) {
 	close(release)
 	wg.Wait()
 	if p := panics.Load(); p != 0 {
-		t.Fatalf("%d concurrent Close calls panicked: close the channel exactly once", p)
+		t.Fatalf("%d of %d concurrent Close calls panicked, want none", p, len(errs))
 	}
 	if c := calls.Load(); c != 1 {
 		t.Errorf("%d concurrent Close calls called cleanup %d times, want once", len(errs), c)
@@ -149,7 +149,7 @@ func TestCloseUsesOnce(t *testing.T) {
 	var once, do bool
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
@@ -157,7 +157,7 @@ func TestCloseUsesOnce(t *testing.T) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		for _, imp := range f.Imports {
 			if p, _ := strconv.Unquote(imp.Path.Value); p == "sync/atomic" {
@@ -180,14 +180,14 @@ func TestCloseUsesOnce(t *testing.T) {
 				}
 			case *ast.CallExpr:
 				if id, ok := n.Fun.(*ast.Ident); ok && id.Name == "recover" {
-					t.Errorf("%s calls recover: prevent the second close instead of swallowing its panic", e.Name())
+					t.Errorf("%s calls recover: the spec allows none", e.Name())
 				}
 			}
 			return true
 		})
 	}
 	if !once || !do {
-		t.Error("Close should use a sync.Once field and its Do method")
+		t.Error("found no sync.Once, or no call to Do: the spec asks Close to use them")
 	}
 }
 

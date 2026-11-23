@@ -111,7 +111,7 @@ func TestCollectReceivesUntilClosed(t *testing.T) {
 func TestCollectUsesRange(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	found, ranges := false, false
 	for _, e := range entries {
@@ -120,7 +120,7 @@ func TestCollectUsesRange(t *testing.T) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		for _, d := range f.Decls {
 			fn, ok := d.(*ast.FuncDecl)
