@@ -11,13 +11,15 @@ import (
 func TestMap(t *testing.T) {
 	e := newEnv(t)
 	out := e.must("/map", "1 · PRIMITIVES", "0 of 6 started", "▶  Buffered vs unbuffered blocking", "current Concept",
-		"🔒 Closing and ranging over channels", "2 · PATTERNS", "coming later", "▶ current", "🔒 locked")
+		"○  Closing and ranging over channels", "in line", "2 · PATTERNS", "coming later", "▶ current", "○ in line")
 	if strings.Contains(out, "next new") || strings.Contains(out, "▶ next") {
 		t.Error("still says next for the current Concept")
 	}
-	// A locked Concept that isn't highlighted shows only the lock.
-	if strings.Contains(out, "after") {
-		t.Errorf("says what a Concept waits on before it's highlighted:\n%s", out)
+	// Prerequisites don't lock anything: /next goes in curriculum order.
+	for _, l := range strings.Split(out, "\n") {
+		if !strings.Contains(l, "top Mastery") && (strings.Contains(l, "🔒") || strings.Contains(l, "after")) {
+			t.Errorf("locks a Concept on its prerequisites: %q", l)
+		}
 	}
 	e.do("/practice channels")
 	e.do("/giveup")
@@ -50,8 +52,7 @@ func (u *tui) mapLine(title string) string {
 }
 
 // The map is a list to choose from: ↑/↓ move the highlight, which starts on
-// the current Concept; a highlighted locked Concept says what unlocks it;
-// Enter practises an unlocked one.
+// the current Concept, and Enter practises the highlighted one.
 func TestMapChoose(t *testing.T) {
 	e := newEnv(t)
 	u := newTUI(t, e)
@@ -64,33 +65,17 @@ func TestMapChoose(t *testing.T) {
 	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
 	u.key(tea.KeyPressMsg{Code: 'j', Text: "j"})
 	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
-	l := u.mapLine("WaitGroup fan-in with close")
-	if !strings.HasPrefix(l, " ▸ 🔒") || !strings.Contains(l, "unlocks after Closing and ranging over channels") {
-		t.Errorf("highlighted locked Concept: %q", l)
+	if l := u.mapLine("WaitGroup fan-in with close"); !strings.HasPrefix(l, " ▸ ○") || !strings.Contains(l, "in line") {
+		t.Errorf("highlighted Concept in line: %q", l)
 	}
-	if l := u.mapLine("Closing and ranging over channels"); strings.Contains(l, "▸") || strings.Contains(l, "after") {
-		t.Errorf("a locked Concept no longer highlighted: %q", l)
-	}
-	if !strings.Contains(u.screen(), "locked") || strings.Contains(u.screen(), "enter practise") {
-		t.Errorf("hint bar on a locked Concept:\n%s", u.screen())
-	}
-	u.key(tea.KeyPressMsg{Code: tea.KeyEnter})
-	if !u.m.overlay || e.s.active != nil {
-		t.Fatal("Enter on a locked Concept did something")
-	}
-	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
-	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
-	if l := u.mapLine("Data race on a shared map or counter"); !strings.HasPrefix(l, " ▸ ○") {
-		t.Errorf("not on the ready Concept: %q", l)
-	}
-	if !strings.Contains(u.screen(), "enter practise") {
-		t.Errorf("no Enter hint on a ready Concept:\n%s", u.screen())
+	if !strings.Contains(u.screen(), "enter practise") || strings.Contains(u.screen(), "anyway") {
+		t.Errorf("hint bar on a Concept in line:\n%s", u.screen())
 	}
 	u.key(tea.KeyPressMsg{Code: tea.KeyEnter})
 	if u.m.overlay {
 		t.Fatal("Enter didn't close the map")
 	}
-	if !strings.Contains(u.transcript(), "/practice race-shared-state") {
+	if !strings.Contains(u.transcript(), "/practice waitgroup-fan-in") {
 		t.Fatalf("Enter didn't practise the highlighted Concept:\n%s", u.transcript())
 	}
 	// Opening the map again starts on the current Concept.
@@ -100,18 +85,31 @@ func TestMapChoose(t *testing.T) {
 	}
 }
 
-// A highlighted Concept held back by Katas says which.
-func TestMapKataCriteria(t *testing.T) {
-	u := newTUI(t, kataEnv(t))
+// A Concept held back by Katas is locked: highlighted, it says which, and
+// Enter still practises it, as /practice overrides the hold.
+func TestMapKataLock(t *testing.T) {
+	e := kataEnv(t)
+	u := newTUI(t, e)
 	u.update(tea.WindowSizeMsg{Width: 120, Height: 60})
 	u.send("/map")
-	for range len(u.m.s.catalog.Concepts) {
-		if strings.Contains(u.mapLine(" ▸ "), "unlocks when these Katas are fluent: ") {
+	for range len(e.s.catalog.Concepts) {
+		if l := u.mapLine(" ▸ "); strings.Contains(l, "🔒") {
+			if !strings.Contains(l, "unlocks when these Katas are fluent: ") || strings.Contains(l, "unlocks after") {
+				t.Errorf("highlighted locked Concept: %q", l)
+			}
+			if !strings.Contains(u.screen(), "enter practise anyway") {
+				t.Errorf("hint bar on a locked Concept:\n%s", u.screen())
+			}
+			id, _ := e.s.MapChoice()
+			u.key(tea.KeyPressMsg{Code: tea.KeyEnter})
+			if u.m.overlay || !strings.Contains(u.transcript(), "/practice "+id) {
+				t.Fatalf("Enter didn't practise the locked Concept:\n%s", u.transcript())
+			}
 			return
 		}
 		u.key(tea.KeyPressMsg{Code: tea.KeyDown})
 	}
-	t.Errorf("no highlighted Concept names the Katas it waits on:\n%s", ansi.Strip(u.m.ov.GetContent()))
+	t.Errorf("no Concept locked by its Katas:\n%s", ansi.Strip(u.m.ov.GetContent()))
 }
 
 // On a short screen the highlight stays in view.
@@ -130,7 +128,7 @@ func TestMapFollowsHighlight(t *testing.T) {
 // The notes line up in a column with room to read, and no row is wider
 // than the screen.
 func TestMapNotesColumn(t *testing.T) {
-	notes := []string{"unlocks ", "current Concept", "ready", "Mastery ", " Kata to make", " Katas to make"}
+	notes := []string{"in line", "current Concept", "Mastery ", " Kata to make", " Katas to make"}
 	for _, env := range []*env{newEnv(t), kataEnv(t)} {
 		for _, width := range []int{50, 64, 100} {
 			u := newTUI(t, env)

@@ -756,8 +756,9 @@ func (m *model) overlayKey(msg tea.KeyPressMsg) tea.Cmd {
 			m.moveMap(1)
 			return nil
 		case "enter":
-			id, locked := m.s.MapChoice()
-			if locked || id == "" {
+			// A locked Concept too: /practice overrides the Kata hold.
+			id, _ := m.s.MapChoice()
+			if id == "" {
 				return nil
 			}
 			m.overlay = false
@@ -1245,7 +1246,7 @@ func (m *model) View() tea.View {
 		if m.view == "/map" {
 			hint = " ↑/↓ choose · enter practise · esc back · pgup/pgdn scroll"
 			if _, locked := m.s.MapChoice(); locked {
-				hint = " ↑/↓ choose · locked · esc back · pgup/pgdn scroll"
+				hint = " ↑/↓ choose · enter practise anyway · esc back · pgup/pgdn scroll"
 			}
 		}
 		if total, h := m.ov.TotalLineCount(), m.ov.Height(); total > h {
