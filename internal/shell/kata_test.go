@@ -46,9 +46,25 @@ func TestWarmUpWithoutKatas(t *testing.T) {
 	e.must("/warmup", "no Katas yet")
 }
 
+// Wherever a Kata's title shows, its id follows in brackets, so the ids
+// /map lists can be matched to it.
+func TestKataCardShowsTitleAndID(t *testing.T) {
+	e := kataEnv(t)
+	e.do("/warmup")
+	e.mustCard("Start N goroutines and wait for them (wait-for-all)")
+	if title, _, _ := e.s.Chat(); title != "Start N goroutines and wait for them (wait-for-all)" {
+		t.Errorf("chat title = %q", title)
+	}
+	if s := e.s.Summary(); !strings.Contains(s, "Kata Start N goroutines and wait for them (wait-for-all) (") {
+		t.Errorf("summary = %q", s)
+	}
+	e.solve()
+	e.must("/check", "Recorded. Start N goroutines and wait for them (wait-for-all):")
+}
+
 func TestWarmUpEndToEnd(t *testing.T) {
 	e := kataEnv(t)
-	out := e.must("/warmup", "Kata · Start N goroutines and wait for them", "Rep 1 of 2",
+	out := e.must("/warmup", "Kata · Start N goroutines and wait for them (wait-for-all)", "Rep 1 of 2",
 		"first Rep: a clean one makes it fluent at once", "Drills: WaitGroup fan-in with close", "YOUR TASK", "HOW TO FINISH", "No tests are provided")
 	if strings.Contains(out, "one after the other") {
 		t.Error("/warmup says more than the card, before it")
@@ -78,10 +94,10 @@ func TestWarmUpEndToEnd(t *testing.T) {
 	out = e.must("/check", "✓ all checks passed", "Passed, not clean: 1 /check(s) failed first",
 		"Your first pass", "CANONICAL VERSION", "NOTES", "learning, clean on 0 of 3 days",
 		"Next: Rep 2 of 2. Esc opens it.")
-	if strings.Contains(out, "Kata · Start N goroutines and wait, with WaitGroup.Go") {
+	if strings.Contains(out, "Kata · Start N goroutines and wait, with WaitGroup.Go (wait-for-all-go)") {
 		t.Error("the next Rep's card follows the results")
 	}
-	e.mustCard("Kata · Start N goroutines and wait, with WaitGroup.Go", "Rep 2 of 2")
+	e.mustCard("Kata · Start N goroutines and wait, with WaitGroup.Go (wait-for-all-go)", "Rep 2 of 2")
 	if _, err := os.Stat(ws); !os.IsNotExist(err) {
 		t.Error("first Rep's workspace not deleted")
 	}
@@ -116,7 +132,7 @@ func TestCleanFirstRepIsFluentAndMaintenanceComesBack(t *testing.T) {
 	}
 	// A week later it's due: one in-play Kata, then the maintenance Rep.
 	e.now = now.AddDate(0, 0, 7)
-	e.must("/warmup", "Start N goroutines and wait, with WaitGroup.Go", "Rep 1 of 2")
+	e.must("/warmup", "Start N goroutines and wait, with WaitGroup.Go (wait-for-all-go)", "Rep 1 of 2")
 	e.do("/skip")
 	if !strings.Contains(e.s.Prompt(), "wait-for-all>") {
 		t.Fatalf("second Rep = %q, want the due Kata", e.s.Prompt())
@@ -135,9 +151,9 @@ func TestReference(t *testing.T) {
 	e.do("/warmup")
 	e.must("/reference", "shows once you've passed it or given up")
 	e.do("/giveup")
-	e.must("/reference", "WaitGroup.Go shows once you've passed it or given up") // the second Rep's Kata
+	e.must("/reference", "WaitGroup.Go (wait-for-all-go) shows once you've passed it or given up") // the second Rep's Kata
 	e.do("/giveup")
-	e.must("/reference", "Start N goroutines and wait, with WaitGroup.Go", "CANONICAL VERSION")
+	e.must("/reference", "Start N goroutines and wait, with WaitGroup.Go (wait-for-all-go)", "CANONICAL VERSION")
 }
 
 func TestReferenceDuringARepMakesItNotClean(t *testing.T) {
@@ -212,7 +228,7 @@ func TestNextHoldsBackConceptsUntilTheirKatasAreFluent(t *testing.T) {
 	e.do("/next") // enqueue-all: its Concept isn't tagged
 	e.do("/giveup")
 	e.must("/next", "WaitGroup fan-in with close waits until its Katas are fluent",
-		"Start N goroutines and wait for them; Start N goroutines and wait, with WaitGroup.Go", "/warmup")
+		"Start N goroutines and wait for them (wait-for-all); Start N goroutines and wait, with WaitGroup.Go (wait-for-all-go)", "/warmup")
 	if e.s.active != nil {
 		t.Fatal("started a held-back Concept")
 	}

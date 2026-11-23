@@ -111,7 +111,7 @@ func NewSession(o Options) (*Session, error) {
 			return nil, fmt.Errorf("%s holds a Rep of unknown Kata %q; delete it to continue", dir, st.Kata)
 		}
 		s.rep = &rep{k: k, dir: dir, st: st}
-		s.beginChat(k.Title, st.Transcript)
+		s.beginChat(kataName(k), st.Transcript)
 	} else if ok {
 		ex, found := s.catalog.Exercise(st.Exercise)
 		if !found {
@@ -354,7 +354,7 @@ func (s *Session) next(out io.Writer) {
 		var titles []string
 		for _, id := range schedule.HeldConcepts(s.katas, states)[held] {
 			kt, _ := s.catalog.Kata(id)
-			titles = append(titles, kt.Title)
+			titles = append(titles, kataName(kt))
 		}
 		note = s.text.muted(fmt.Sprintf("%s waits until its Katas are fluent: %s. /warmup drills them.",
 			k.Title, strings.Join(titles, "; ")))

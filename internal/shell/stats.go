@@ -284,7 +284,7 @@ func (s *Session) outcomes(out io.Writer, h []attempts.Attempt, now time.Time, s
 func (s *Session) kataProgress(out io.Writer, states []schedule.KataState, now time.Time, section func(string)) {
 	name := func(id string) string {
 		if k, ok := s.catalog.Kata(id); ok {
-			return k.Title
+			return kataName(k)
 		}
 		return id
 	}

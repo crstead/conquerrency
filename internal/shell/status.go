@@ -31,7 +31,7 @@ func (s *Session) Summary() string {
 	var lines []string
 	switch {
 	case s.rep != nil:
-		lines = append(lines, fmt.Sprintf("In progress: Kata %s (%s); it resumes next time you start conq.", s.rep.k.Title, displayPath(s.rep.dir)))
+		lines = append(lines, fmt.Sprintf("In progress: Kata %s (%s); it resumes next time you start conq.", kataName(s.rep.k), displayPath(s.rep.dir)))
 	case s.active != nil:
 		lines = append(lines, fmt.Sprintf("In progress: %s (%s); it resumes next time you start conq.", s.active.ex.Title, displayPath(s.active.dir)))
 	default:

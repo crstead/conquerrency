@@ -34,7 +34,7 @@ func TestStatsSections(t *testing.T) {
 		"last 30 days",
 		"give up",
 		"Katas learning",
-		"0 of 3 clean days",
+		"Start N goroutines and wait for them (wait-for-all)", "0 of 3 clean days",
 		"Most missed Concepts",
 		"last: give up",
 	)

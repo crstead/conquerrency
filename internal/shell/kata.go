@@ -136,7 +136,7 @@ func (s *Session) startRep(id string, done int, queue []string, states []schedul
 		return
 	}
 	s.rep = &rep{k: k, dir: dir, st: st}
-	s.beginChat(k.Title, nil)
+	s.beginChat(kataName(k), nil)
 	s.describeKata("", out)
 }
 
@@ -156,10 +156,16 @@ func (s *Session) describeKata(note string, out io.Writer) {
 	if len(r.k.Concepts) > 0 {
 		lines = append(lines, "Drills: "+s.conceptTitles(r.k.Concepts))
 	}
-	title, body := r.k.Title, "## Your task\n"+strings.TrimSpace(r.k.Spec)+"\n\n## How to finish\n"+s.kataHowToFinish()
+	title, body := kataName(r.k), "## Your task\n"+strings.TrimSpace(r.k.Spec)+"\n\n## How to finish\n"+s.kataHowToFinish()
 	block(out, func() string {
 		return s.text.card(title, lines, kataBadge) + "\n\n" + s.text.md(body, 0) + "\n"
 	})
+}
+
+// kataName is how a Kata shows: its title, then its id in brackets, so
+// the ids /map lists can be matched to it.
+func kataName(k *exercise.Kata) string {
+	return k.Title + " (" + k.ID + ")"
 }
 
 // repStanding describes where the Kata stands, for its card.
@@ -351,7 +357,7 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer) {
 	// says you've moved on, and /skip never counts.
 	switch {
 	case o != attempts.Skip:
-		fmt.Fprintf(out, "\nRecorded. %s: %s.\n", r.k.Title, s.standing(kataState(before, r.k.ID), kataState(after, r.k.ID)))
+		fmt.Fprintf(out, "\nRecorded. %s: %s.\n", kataName(r.k), s.standing(kataState(before, r.k.ID), kataState(after, r.k.ID)))
 	case len(rs.Queue) == 0:
 		fmt.Fprintln(out, "Skipped; it doesn't count either way.")
 	}
@@ -433,7 +439,7 @@ func (s *Session) reference(out io.Writer) {
 		return
 	}
 	if !kataState(states, id).Seen {
-		fmt.Fprintf(out, "The Canonical version of %s shows once you've passed it or given up.\n", k.Title)
+		fmt.Fprintf(out, "The Canonical version of %s shows once you've passed it or given up.\n", kataName(k))
 		return
 	}
 	if s.rep != nil && !s.rep.st.Rep.Reference {
@@ -441,7 +447,7 @@ func (s *Session) reference(out io.Writer) {
 		s.saveRep(out)
 		fmt.Fprintln(out, s.text.muted("Looking at the Canonical version means this Rep won't be clean."))
 	}
-	fmt.Fprintln(out, k.Title)
+	fmt.Fprintln(out, kataName(k))
 	s.mdBlock(out, canonical(k))
 }
 
