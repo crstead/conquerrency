@@ -61,8 +61,7 @@ func TestTimeoutGivesUpWithoutWaiting(t *testing.T) {
 		time.Sleep(5 * time.Second)
 		synctest.Wait()
 		if finished.Load() && stuckSending() {
-			t.Error("after Call gave up, the goroutine running slow is stuck for ever sending its result: " +
-				"nobody will receive it, so give the result channel a buffer of 1")
+			t.Error("after Call gave up and slow then returned, the goroutine running slow stayed blocked for good sending a result nobody receives, so it never exits")
 		}
 	})
 }
@@ -77,10 +76,10 @@ func TestCallerCancelEndsTheCall(t *testing.T) {
 			return 42, nil
 		})
 		if d := time.Since(start); d != time.Second {
-			t.Errorf("the caller cancelled ctx after 1s, but Call returned after %v", d)
+			t.Errorf("the caller cancelled ctx after 1s, but Call returned after %v, want 1s", d)
 		}
 		if v != 0 || !errors.Is(err, context.Canceled) {
-			t.Errorf("Call after the caller cancelled = %d, %v; want 0, context.Canceled: derive the timeout from the caller's ctx", v, err)
+			t.Errorf("Call after the caller cancelled = %d, %v; want 0, context.Canceled (the caller's ctx ended the call before the 1m timeout)", v, err)
 		}
 		time.Sleep(5 * time.Second)
 	})
@@ -103,7 +102,7 @@ func TestCallUsesWithTimeout(t *testing.T) {
 	var withTimeout, deferStmt, timer bool
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
@@ -111,7 +110,7 @@ func TestCallUsesWithTimeout(t *testing.T) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch n := n.(type) {

@@ -60,7 +60,7 @@ func TestStopsWhileWaitingWhenCancelled(t *testing.T) {
 				t.Errorf("after cancel, Consume returned %v, want ctx.Err() (context.Canceled)", err)
 			}
 		default:
-			t.Fatal("Consume kept waiting on in after ctx was cancelled: select on ctx.Done() too")
+			t.Fatal("Consume kept waiting on in after ctx was cancelled, want it to return ctx.Err() at once")
 		}
 		if want := []int{1, 2}; !slices.Equal(got, want) {
 			t.Errorf("handle was called with %v, want %v", got, want)
@@ -83,7 +83,7 @@ func TestStopsAtTheDeadline(t *testing.T) {
 				t.Errorf("at the deadline, Consume returned %v, want ctx.Err() (context.DeadlineExceeded)", err)
 			}
 		default:
-			t.Fatal("Consume kept waiting on in after ctx's deadline passed")
+			t.Fatal("Consume kept waiting on in after ctx's deadline passed, want it to return ctx.Err() at once")
 		}
 	})
 }
@@ -92,7 +92,7 @@ func TestConsumeSelectsOnDone(t *testing.T) {
 	var sel, done, rangeIn, goStmt bool
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
@@ -100,7 +100,7 @@ func TestConsumeSelectsOnDone(t *testing.T) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch n := n.(type) {

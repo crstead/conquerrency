@@ -17,7 +17,7 @@ func recv(t *testing.T, ch <-chan int, stage, what string) (int, bool) {
 	case v, ok := <-ch:
 		return v, ok
 	case <-time.After(time.Minute):
-		t.Fatalf("nothing on %s's output while waiting for %s", stage, what)
+		t.Fatalf("nothing on %s's output for a minute while waiting for %s", stage, what)
 		return 0, false
 	}
 }
@@ -78,7 +78,7 @@ func expectClosed(t *testing.T, ch <-chan int, stage string) {
 			t.Errorf("%s sent %d after ctx was cancelled: stop sending once ctx is done", stage, v)
 		}
 	default:
-		t.Errorf("%s's output wasn't closed after ctx was cancelled while it waited to send: select on ctx.Done() too, and close the output on the way out", stage)
+		t.Errorf("%s's output wasn't closed after ctx was cancelled while it waited to send, want it closed", stage)
 	}
 }
 
@@ -146,7 +146,7 @@ func TestSquareStopsWhenCancelled(t *testing.T) {
 		select {
 		case in <- 3:
 		case <-time.After(time.Minute):
-			t.Fatal("Square didn't receive from its input")
+			t.Fatal("Square didn't receive from its input within a minute")
 		}
 		synctest.Wait() // Square is now waiting to send 9, and nobody reads
 		cancel()
@@ -188,7 +188,7 @@ func TestSumStopsWhenCancelled(t *testing.T) {
 			t.Errorf("Sum on a channel that's never closed, with ctx timing out, returned %d, %v; want 0, context.DeadlineExceeded", n, err)
 		}
 		if d := time.Since(start); d != 5*time.Second {
-			t.Errorf("ctx timed out at 5s, but Sum returned at %v", d)
+			t.Errorf("ctx timed out at 5s, but Sum returned at %v, want 5s", d)
 		}
 	})
 }

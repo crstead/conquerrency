@@ -140,7 +140,7 @@ func TestMergeOfNothingIsClosed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		got, closedAt := drain(t, Merge[int]())
 		if len(got) != 0 || closedAt != 0 {
-			t.Errorf("Merge() should return a channel that is already closed")
+			t.Errorf("Merge() gave %d values and was closed after %v (-1: not within a minute); want no values and a channel already closed", len(got), closedAt)
 		}
 	})
 }
@@ -169,7 +169,7 @@ func TestMergeReturnsAtOnce(t *testing.T) {
 func TestMergeClosesAfterAWaitGroup(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	calls := map[string]bool{}
 	for _, e := range entries {
@@ -178,7 +178,7 @@ func TestMergeClosesAfterAWaitGroup(t *testing.T) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			if c, ok := n.(*ast.CallExpr); ok {

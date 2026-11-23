@@ -122,7 +122,7 @@ func TestCancellingTheCallerStopsEverything(t *testing.T) {
 			t.Errorf("ForEach returned %v after the caller's context was cancelled, want context.Canceled", err)
 		}
 		if d := time.Since(start); d != time.Second {
-			t.Errorf("the caller's context was cancelled at 1s but ForEach returned after %v", d)
+			t.Errorf("the caller's context was cancelled at 1s but ForEach returned after %v, want 1s", d)
 		}
 	})
 }
@@ -140,7 +140,7 @@ func TestForEachOfNothing(t *testing.T) {
 func TestUsesSetLimit(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	imported, setLimit, withContext := false, false, false
 	for _, e := range entries {
@@ -149,7 +149,7 @@ func TestUsesSetLimit(t *testing.T) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		for _, imp := range f.Imports {
 			if p, _ := strconv.Unquote(imp.Path.Value); p == "golang.org/x/sync/errgroup" {

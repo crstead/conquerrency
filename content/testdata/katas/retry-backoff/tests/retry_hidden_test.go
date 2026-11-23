@@ -34,7 +34,7 @@ func TestRetryBacksOffUntilSuccess(t *testing.T) {
 			t.Errorf("with base 1s, op was called at %v, want %v (waits of 1s, 2s, 4s)", calls, want)
 		}
 		if d := time.Since(start); d != 7*time.Second {
-			t.Errorf("op succeeded at 7s, but Retry returned at %v", d)
+			t.Errorf("op succeeded at 7s, but Retry returned at %v, want 7s", d)
 		}
 	})
 }
@@ -47,7 +47,7 @@ func TestRetrySucceedingAtOnce(t *testing.T) {
 			t.Errorf("Retry returned %v, want nil", err)
 		}
 		if len(calls) != 1 || time.Since(start) != 0 {
-			t.Errorf("op succeeded on the first call, but was called %d times and Retry returned at %v", len(calls), time.Since(start))
+			t.Errorf("op succeeded on the first call, but was called %d times and Retry returned at %v; want 1 call and a return at 0s", len(calls), time.Since(start))
 		}
 	})
 }
@@ -64,7 +64,7 @@ func TestRetryGivesUpWithTheLastError(t *testing.T) {
 			t.Errorf("with 3 attempts and base 1s, op was called at %v, want %v", calls, want)
 		}
 		if d := time.Since(start); d != 3*time.Second {
-			t.Errorf("the last attempt failed at 3s, but Retry returned at %v: don't wait after the last attempt", d)
+			t.Errorf("the last attempt failed at 3s, but Retry returned at %v, want 3s: no wait after the last attempt", d)
 		}
 	})
 }
@@ -80,7 +80,7 @@ func TestRetryStopsWhenCancelledWhileWaiting(t *testing.T) {
 			t.Errorf("Retry returned %v after ctx was cancelled, want context.Canceled", err)
 		}
 		if d := time.Since(start); d != 2*time.Second {
-			t.Errorf("ctx was cancelled at 2s, during the wait before the third attempt, but Retry returned at %v", d)
+			t.Errorf("ctx was cancelled at 2s, during the wait before the third attempt, but Retry returned at %v, want 2s", d)
 		}
 		if want := []time.Duration{0, 1e9}; !slices.Equal(calls, want) {
 			t.Errorf("op was called at %v, want %v: no attempt after ctx is done", calls, want)
@@ -99,7 +99,7 @@ func TestRetryStopsAtTheDeadline(t *testing.T) {
 			t.Errorf("Retry returned %v when ctx timed out, want context.DeadlineExceeded", err)
 		}
 		if d := time.Since(start); d != 5*time.Second {
-			t.Errorf("ctx timed out at 5s, but Retry returned at %v", d)
+			t.Errorf("ctx timed out at 5s, but Retry returned at %v, want 5s", d)
 		}
 	})
 }

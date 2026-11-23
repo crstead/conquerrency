@@ -102,7 +102,7 @@ func TestStopWaitsForEveryWorker(t *testing.T) {
 			t.Errorf("stop returned with %d of %d workers returned: cancel, then wait for them", ended, n)
 		}
 		if d := time.Since(begin); d != time.Second {
-			t.Errorf("workers take 1s to wind down, but stop returned after %v", d)
+			t.Errorf("workers take 1s to wind down, but stop returned after %v, want 1s", d)
 		}
 	})
 }
@@ -144,7 +144,7 @@ func TestStartUsesWithCancel(t *testing.T) {
 	var withCancel bool
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
@@ -152,7 +152,7 @@ func TestStartUsesWithCancel(t *testing.T) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			if sel, ok := n.(*ast.SelectorExpr); ok {
