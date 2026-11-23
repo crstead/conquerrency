@@ -21,8 +21,11 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -36,9 +39,9 @@ const (
 	DefaultTimeout = 10 * time.Second
 )
 
-// leakFile is injected into every check so goleak verifies that no
+// LeakFile is injected into every check so goleak verifies that no
 // goroutines outlive the tests.
-const leakFile = "zz_conq_leak_test.go"
+const LeakFile = "zz_conq_leak_test.go"
 
 // Settings controls how often and how long the tests run.
 type Settings struct {
@@ -78,6 +81,13 @@ type Outcome struct {
 	Races        int      // number of race reports
 	Leaked       bool     // goroutines outlived the tests
 	Deadlocked   bool     // timed out, or the runtime detected a deadlock
+	TimedOut     string   // the -timeout that ran out ("5s"), if it did
+	Running      []string // the tests still running when it ran out
+	BubbleTest   string   // the test whose synctest bubble deadlocked
+	AllAsleep    bool     // the runtime found every goroutine blocked
+	PanicTest    string   // the test that panicked (not by timeout or deadlock)
+	Panic        string   // its panic message
+	LeakCount    int      // goroutines goleak reported, if it counted them
 	Output       string   // all test output, for display
 	Duration     time.Duration
 }
@@ -104,22 +114,54 @@ func (o *Outcome) Summary() string {
 		return fmt.Sprintf("all checks passed (%s)", o.Duration.Round(100*time.Millisecond))
 	}
 	var parts []string
-	if o.Races > 0 {
-		parts = append(parts, fmt.Sprintf("%d data race report(s)", o.Races))
+	if o.Panic != "" {
+		parts = append(parts, o.PanicTest+" panicked: "+o.Panic)
 	}
-	if o.Deadlocked {
-		parts = append(parts, "deadlock or timeout")
+	switch {
+	case o.TimedOut != "":
+		who := "the tests"
+		if len(o.Running) > 0 {
+			who = strings.Join(o.Running, ", ")
+		}
+		parts = append(parts, who+" timed out after "+o.TimedOut+": blocked, or too slow")
+	case o.BubbleTest != "":
+		parts = append(parts, "deadlock in "+o.BubbleTest+": every goroutine in the synctest bubble is blocked")
+	case o.AllAsleep:
+		parts = append(parts, "deadlock: all goroutines are asleep")
+	case o.Deadlocked:
+		parts = append(parts, "deadlock")
+	}
+	if o.Races > 0 {
+		parts = append(parts, plural(o.Races, "data race"))
 	}
 	if o.Leaked {
-		parts = append(parts, "leaked goroutines")
+		if o.LeakCount > 0 {
+			parts = append(parts, plural(o.LeakCount, "goroutine")+" still running after the tests")
+		} else {
+			parts = append(parts, "goroutines still running after the tests")
+		}
 	}
-	if len(o.FailedTests) > 0 {
-		parts = append(parts, "failed: "+strings.Join(o.FailedTests, ", "))
+	var failed []string
+	for _, t := range o.FailedTests {
+		if t != o.PanicTest && t != o.BubbleTest && !slices.Contains(o.Running, t) {
+			failed = append(failed, t)
+		}
+	}
+	if len(failed) > 0 {
+		parts = append(parts, "failed: "+strings.Join(failed, ", "))
 	}
 	if len(parts) == 0 {
 		parts = append(parts, "tests failed")
 	}
 	return strings.Join(parts, "; ")
+}
+
+// plural is n and the noun, with an s unless n is 1.
+func plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }
 
 // Files maps slash-separated relative paths to file contents.
@@ -149,7 +191,7 @@ func Run(ctx context.Context, files Files, s Settings) (*Outcome, error) {
 	}
 	defer os.RemoveAll(dir)
 
-	withLeak := Merge(files, Files{leakFile: []byte(leakTestSource(pkg))})
+	withLeak := Merge(files, Files{LeakFile: []byte(leakTestSource(pkg))})
 	if err := writeModule(dir, withLeak); err != nil {
 		return nil, err
 	}
@@ -181,6 +223,13 @@ func Run(ctx context.Context, files Files, s Settings) (*Outcome, error) {
 	return o, nil
 }
 
+// Errors from RunProgram: the code didn't build, or the program was
+// stopped at its timeout.
+var (
+	ErrBuild        = errors.New("build failed")
+	ErrStillRunning = errors.New("still running")
+)
+
 // RunProgram builds the main package in files and runs it, streaming its
 // combined output to w. With race set, it's built with the race detector
 // (which disables the runtime's "all goroutines are asleep" detection, so a
@@ -205,7 +254,7 @@ func RunProgram(ctx context.Context, files Files, race bool, timeout time.Durati
 	build.Env = goEnv()
 	if out, err := build.CombinedOutput(); err != nil {
 		w.Write(out)
-		return fmt.Errorf("build failed: %w", err)
+		return fmt.Errorf("%w: %w", ErrBuild, err)
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -213,10 +262,20 @@ func RunProgram(ctx context.Context, files Files, race bool, timeout time.Durati
 	cmd := exec.CommandContext(ctx, bin)
 	cmd.Dir = dir
 	cmd.Stdout, cmd.Stderr = w, w
-	cmd.WaitDelay = time.Second
+	// Out of time, SIGQUIT has the runtime print where every goroutine
+	// is before it exits; a cancel just stops it.
+	cmd.Cancel = func() error {
+		if ctx.Err() == context.DeadlineExceeded {
+			if err := cmd.Process.Signal(syscall.SIGQUIT); err == nil {
+				return nil
+			}
+		}
+		return cmd.Process.Kill()
+	}
+	cmd.WaitDelay = 2 * time.Second
 	err = cmd.Run()
 	if ctx.Err() == context.DeadlineExceeded {
-		return fmt.Errorf("stopped after %s (still running: blocked or slow)", timeout)
+		return fmt.Errorf("%w after %s", ErrStillRunning, timeout)
 	}
 	return err
 }
@@ -396,6 +455,41 @@ type testEvent struct {
 	Output string
 }
 
+var (
+	timedOut   = regexp.MustCompile(`^panic: test timed out after (\S+)`)
+	runningAt  = regexp.MustCompile(`^\t\t(\S+) \(`)
+	panicNote  = regexp.MustCompile(`\s*\[recovered(?:, repanicked)?\]$`)
+	leakedHead = regexp.MustCompile(`(?m)^(?:\[?\s*Goroutine \d+ in state |goroutine \d+ \[)`)
+)
+
+// noteOutput picks out of one line of test output how a test failed:
+// a timeout and the tests it caught, a deadlock, or a panic.
+func (o *Outcome) noteOutput(test, line string) {
+	line = strings.TrimRight(line, "\n")
+	switch m := timedOut.FindStringSubmatch(line); {
+	case m != nil:
+		o.TimedOut = m[1]
+	case o.TimedOut != "" && runningAt.MatchString(line):
+		o.Running = append(o.Running, runningAt.FindStringSubmatch(line)[1])
+	case strings.Contains(line, "all goroutines in bubble are blocked"):
+		if o.BubbleTest == "" {
+			o.BubbleTest = test
+		}
+	case strings.Contains(line, "all goroutines are asleep - deadlock"):
+		o.AllAsleep = true
+	case strings.HasPrefix(line, "panic: ") && o.Panic == "" && test != "" &&
+		!strings.HasPrefix(line, "panic: deadlock:"):
+		o.PanicTest, o.Panic = test, panicNote.ReplaceAllString(strings.TrimPrefix(line, "panic: "), "")
+	}
+}
+
+// noteLeaks counts the goroutines goleak lists, if it does.
+func (o *Outcome) noteLeaks(text string) {
+	if _, after, ok := strings.Cut(text, "found unexpected goroutines"); ok {
+		o.LeakCount = len(leakedHead.FindAllString(after, -1))
+	}
+}
+
 // parse turns go test -json output into an Outcome.
 func parse(stdout []byte, stderr string) *Outcome {
 	o := &Outcome{}
@@ -415,6 +509,7 @@ func parse(stdout []byte, stderr string) *Outcome {
 		switch ev.Action {
 		case "output", "build-output":
 			out.WriteString(ev.Output)
+			o.noteOutput(ev.Test, ev.Output)
 		case "build-fail":
 			buildFailed = true
 		case "fail":
@@ -432,6 +527,7 @@ func parse(stdout []byte, stderr string) *Outcome {
 		o.CompileError = text
 		return o
 	}
+	o.noteLeaks(text)
 	o.Races = strings.Count(text, "WARNING: DATA RACE")
 	o.Leaked = strings.Contains(text, "found unexpected goroutines") ||
 		strings.Contains(text, "blocked goroutines remain")

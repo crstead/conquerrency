@@ -699,14 +699,11 @@ func (s *Session) run(ctx context.Context, out io.Writer) {
 		// Without -race first: the race detector stops the runtime from
 		// reporting deadlocks. Then with -race, to show any data races.
 		fmt.Fprintln(out, "── go run . (stops after 10s)")
-		if err := check.RunProgram(ctx, code, false, 10*time.Second, out); err != nil {
-			fmt.Fprintln(out, "→", err)
+		if !runProgram(ctx, code, false, out) {
 			return
 		}
 		fmt.Fprintln(out, "── go run -race .")
-		if err := check.RunProgram(ctx, code, true, 10*time.Second, out); err != nil {
-			fmt.Fprintln(out, "→", err)
-		}
+		runProgram(ctx, code, true, out)
 		return
 	}
 	// Construction code is a library: run its visible tests once, verbosely.
@@ -717,6 +714,20 @@ func (s *Session) run(ctx context.Context, out io.Writer) {
 		return
 	}
 	report(o, "", out)
+}
+
+// runProgram runs the code as a program for up to 10s and shows how it
+// went; false if it didn't run to the end cleanly, or was cancelled.
+func runProgram(ctx context.Context, code check.Files, race bool, out io.Writer) bool {
+	var b strings.Builder
+	err := check.RunProgram(ctx, code, race, 10*time.Second, &b)
+	if ctx.Err() != nil {
+		fmt.Fprintln(out, "Stopped.")
+		return false
+	}
+	text := programText(b.String(), err)
+	fmt.Fprintln(out, text)
+	return err == nil
 }
 
 func (s *Session) hasReasoning() bool {

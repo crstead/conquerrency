@@ -3,6 +3,7 @@ package check
 import (
 	"bytes"
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -72,6 +73,9 @@ func TestCount(t *testing.T) { Count() }`), fast)
 	if o.Passed || !o.Has(Race) {
 		t.Fatalf("want race, got %s\n%s", o.Summary(), o.Output)
 	}
+	if got := o.Summary(); !strings.Contains(got, "data race") || strings.Contains(got, "report(s)") {
+		t.Errorf("summary = %q", got)
+	}
 }
 
 func TestLeak(t *testing.T) {
@@ -88,6 +92,10 @@ func TestFirst(t *testing.T) { First() }`), fast)
 	if o.Passed || !o.Has(Leak) {
 		t.Fatalf("want leak, got %s\n%s", o.Summary(), o.Output)
 	}
+	// Each of the 4 runs (2 CPUs × count 2) leaves one behind.
+	if got := o.Summary(); got != "4 goroutines still running after the tests" {
+		t.Errorf("summary = %q", got)
+	}
 }
 
 func TestDeadlockTimeout(t *testing.T) {
@@ -97,6 +105,9 @@ import "testing"
 func TestBlock(t *testing.T) { Block() }`), Settings{CPU: "1", Count: 1, Timeout: time.Second})
 	if o.Passed || !o.Has(Deadlock) {
 		t.Fatalf("want deadlock, got %s\n%s", o.Summary(), o.Output)
+	}
+	if got := o.Summary(); got != "TestBlock timed out after 1s: blocked, or too slow" {
+		t.Errorf("summary = %q", got)
 	}
 }
 
@@ -111,6 +122,9 @@ func TestBlock(t *testing.T) { synctest.Test(t, func(t *testing.T) { Block() }) 
 	}
 	if time.Since(start) > 4*time.Second {
 		t.Errorf("synctest deadlock should be detected without waiting for the timeout")
+	}
+	if got := o.Summary(); !strings.HasPrefix(got, "deadlock in TestBlock: every goroutine in the synctest bubble is blocked") {
+		t.Errorf("summary = %q", got)
 	}
 }
 
@@ -138,5 +152,39 @@ func TestRunProgram(t *testing.T) {
 	}, true, time.Minute, &buf)
 	if err != nil || strings.TrimSpace(buf.String()) != "hi" {
 		t.Fatalf("err=%v output=%q", err, buf.String())
+	}
+}
+
+func TestPanicIsNamed(t *testing.T) {
+	t.Parallel()
+	o := run(t, pkg(`func Set() { var m map[string]int; m["a"] = 1 }`, `
+import "testing"
+func TestSet(t *testing.T) { Set() }`), fast)
+	if got := o.Summary(); got != "TestSet panicked: assignment to entry in nil map" {
+		t.Errorf("summary = %q", got)
+	}
+}
+
+func program(src string) Files {
+	return Files{"main.go": []byte("package main\n\n" + src)}
+}
+
+func TestRunProgramStoppedShowsWhereItWas(t *testing.T) {
+	t.Parallel()
+	var b strings.Builder
+	err := RunProgram(context.Background(), program(`func main() { c := make(chan int); go func() { <-c }(); select {} }`), true, 2*time.Second, &b)
+	if !errors.Is(err, ErrStillRunning) {
+		t.Fatalf("err = %v", err)
+	}
+	if out := b.String(); !strings.Contains(out, "[chan receive]") || !strings.Contains(out, "main.go:") {
+		t.Errorf("no goroutine dump:\n%s", out)
+	}
+}
+
+func TestRunProgramBuildError(t *testing.T) {
+	t.Parallel()
+	var b strings.Builder
+	if err := RunProgram(context.Background(), program(`func main() { x := 1 }`), false, 5*time.Second, &b); !errors.Is(err, ErrBuild) {
+		t.Fatalf("err = %v", err)
 	}
 }

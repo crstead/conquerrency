@@ -26,7 +26,7 @@ var (
 	testMessage  = regexp.MustCompile(`^( {4,})(\S+\.go:\d+): (.*)$`)
 	digitRun     = regexp.MustCompile(`\d+`)
 	hexArgs      = regexp.MustCompile(`\((?:\s*(?:0x[0-9a-fA-F]+\??|\{[^{}]*\}|\.\.\.)\s*,?)+\)`)
-	pcOffset     = regexp.MustCompile(`\s\+0x[0-9a-fA-F]+$`)
+	pcOffset     = regexp.MustCompile(`\s\+0x[0-9a-fA-F]+(?: fp=0x\S+ sp=0x\S+ pc=0x\S+)?$`)
 	recovered    = regexp.MustCompile(`\s*\[recovered(?:, repanicked)?\]`)
 	raceAddr     = regexp.MustCompile(` at 0x[0-9a-fA-F]+ by `)
 	gHeader      = regexp.MustCompile(`^goroutine (\d+)(?: gp=\S+ m=\S+(?: mp=\S+)?)? \[(.*)\]:$`)
@@ -290,7 +290,7 @@ func condenseOther(in []string) (lines []string, cut bool) {
 			}
 			frames := stackFrames(in[i+1 : j])
 			i = j
-			if len(frames) == 0 {
+			if len(frames) == 0 || harnessOnly(frames) {
 				continue
 			}
 			key := state + "\n" + goroutineRef.ReplaceAllString(strings.Join(frames, "\n"), "goroutine #")
@@ -348,6 +348,17 @@ func goroutineHeader(line string) (id, state string, ok bool) {
 func isGoroutineHeader(line string) bool {
 	_, _, ok := goroutineHeader(line)
 	return ok
+}
+
+// harnessOnly reports whether a goroutine's frames (function and location
+// pairs) are all in conq's own TestMain: nothing the learner wrote.
+func harnessOnly(frames []string) bool {
+	for i := 1; i < len(frames); i += 2 {
+		if !strings.Contains(frames[i], check.LeakFile) {
+			return false
+		}
+	}
+	return true
 }
 
 // stackFrames keeps the frames of a goroutine stack in the learner's and
