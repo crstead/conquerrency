@@ -16,7 +16,7 @@ import (
 //
 //	katas/katas.toml       the Kata ids, in the order they're introduced
 //	katas/<id>/kata.toml   metadata (see KataMeta)
-//	katas/<id>/spec.md     what to write, shown under "What to write" on the
+//	katas/<id>/spec.md     what to write, shown under "Your task" on the
 //	                       Kata card, with no headings of its own; the app
 //	                       adds "How to finish", so the spec doesn't say it
 //	katas/<id>/starter/    stubs copied to the workspace: signatures and doc
@@ -174,7 +174,7 @@ func loadKata(fsys fs.FS, dir string, c *Catalog) (*Kata, error) {
 	k.Spec = text("spec.md")
 	k.Notes = text("notes.md")
 	if strings.HasPrefix(k.Spec, "#") || strings.Contains(k.Spec, "\n#") {
-		fail("spec.md: no headings; the app shows it under \"What to write\"")
+		fail("spec.md: no headings; the app shows it under \"Your task\"")
 	}
 	for _, phrase := range []string{"/check", "/giveup"} {
 		if strings.Contains(k.Spec, phrase) {

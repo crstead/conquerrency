@@ -156,7 +156,7 @@ func (s *Session) describeKata(note string, out io.Writer) {
 	if len(r.k.Concepts) > 0 {
 		lines = append(lines, "Drills: "+s.conceptTitles(r.k.Concepts))
 	}
-	title, body := r.k.Title, "## What to write\n"+strings.TrimSpace(r.k.Spec)+"\n\n## How to finish\n"+s.kataHowToFinish()
+	title, body := r.k.Title, "## Your task\n"+strings.TrimSpace(r.k.Spec)+"\n\n## How to finish\n"+s.kataHowToFinish()
 	block(out, func() string {
 		return s.text.card(title, lines, kataBadge) + "\n\n" + s.text.md(body, 0) + "\n"
 	})
