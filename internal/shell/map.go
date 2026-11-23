@@ -138,16 +138,20 @@ func (s *Session) roadmap(out io.Writer) {
 		} else {
 			// Only Katas lock a Concept, as only they hold back /next;
 			// prerequisites are kept by the curriculum order.
-			// The Katas go by id, which their Warm-up cards show after
-			// the title.
+			// The Katas go by title with the id after it, as their cards
+			// show them; the Katas bar points to /warmup, once.
 			if katas := held[k.ID]; len(katas) > 0 {
-				r.unlock = []string{"unlocks when these Katas are fluent (/warmup drills them):"}
+				r.unlock = []string{"unlocks when these Katas are fluent:"}
 				for _, id := range katas {
+					name := id
+					if kt, ok := s.catalog.Kata(id); ok {
+						name = kataName(kt)
+					}
 					status := "not started"
 					if kataStatus[id] == schedule.KataLearning {
 						status = "learning"
 					}
-					r.unlock = append(r.unlock, "  • "+id+" · "+status)
+					r.unlock = append(r.unlock, "  • "+name+" · "+status)
 				}
 			}
 			switch {
@@ -306,7 +310,10 @@ func (s *Session) kataBar(states []schedule.KataState, width int) string {
 	}
 	text := fmt.Sprintf("%d of %d fluent · %d learning", fluent, n, learning)
 	if due > 0 {
-		text += fmt.Sprintf(" · %d due · /warmup", due)
+		text += fmt.Sprintf(" · %d due", due)
+	}
+	if fluent < n || due > 0 {
+		text += " · /warmup drills them"
 	}
 	if !s.text.styled.Load() {
 		return " KATAS  [" + strings.Repeat("#", filled) + strings.Repeat("-", barW-filled) + "]  " + text
