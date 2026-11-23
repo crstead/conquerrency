@@ -12,9 +12,9 @@ import (
 
 func TestMap(t *testing.T) {
 	e := newEnv(t)
-	out := e.must("/map", "1 · PRIMITIVES", "0 of 6 started", "📖 Buffered vs unbuffered blocking", "current Concept",
-		"○  Closing and ranging over channels", "in line", "2 · PATTERNS", "coming later", "📖 current", "○ in line")
-	if strings.Contains(out, "next new") || strings.Contains(out, "📖 next") {
+	out := e.must("/map", "1 · PRIMITIVES", "0 of 6 started", "◆  Buffered vs unbuffered blocking", "current Concept",
+		"○  Closing and ranging over channels", "in line", "2 · PATTERNS", "coming later", "◆ current", "○ in line")
+	if strings.Contains(out, "next new") || strings.Contains(out, "◆ next") {
 		t.Error("still says next for the current Concept")
 	}
 	// Prerequisites don't lock anything: /next goes in curriculum order.
@@ -60,7 +60,7 @@ func TestMapChoose(t *testing.T) {
 	u := newTUI(t, e)
 	u.update(tea.WindowSizeMsg{Width: 90, Height: 40})
 	u.send("/map")
-	if l := u.mapLine("Buffered vs unbuffered blocking"); !strings.HasPrefix(l, " ▸ 📖") {
+	if l := u.mapLine("Buffered vs unbuffered blocking"); !strings.HasPrefix(l, " ▸ ◆") {
 		t.Errorf("the highlight doesn't start on the current Concept: %q", l)
 	}
 	u.key(tea.KeyPressMsg{Code: tea.KeyUp}) // already at the top
