@@ -57,7 +57,7 @@ func TestDifferentKeysDontWaitForEachOther(t *testing.T) {
 			return
 		case <-timeout:
 			holdsUp.Store(true)
-			t.Error("Do for one key waited while fn for another key was still running: don't hold a lock while fn runs")
+			t.Error("Do for one key waited while fn for another key was still running, want their fns to run at the same time")
 			return
 		}
 	}

@@ -24,7 +24,7 @@ func work(t *testing.T, ctx context.Context, in <-chan int, do func(int) int) (<
 		t.Fatalf("Work took %v to return: start the worker goroutine and return at once", d)
 	}
 	if beats == nil || results == nil {
-		t.Fatal("Work returned a nil channel")
+		t.Fatalf("Work returned beats = %v, results = %v; want two non-nil channels", beats, results)
 	}
 	return beats, results
 }
@@ -36,7 +36,7 @@ func recv[T any](t *testing.T, ch <-chan T, what string) (T, bool) {
 	case v, ok := <-ch:
 		return v, ok
 	case <-time.After(time.Minute):
-		t.Fatalf("nothing arrived while waiting for %s", what)
+		t.Fatalf("nothing arrived for a minute while waiting for %s", what)
 		var zero T
 		return zero, false
 	}
@@ -48,7 +48,7 @@ func send(t *testing.T, in chan<- int, v int) {
 	select {
 	case in <- v:
 	case <-time.After(time.Minute):
-		t.Fatalf("the worker didn't take job %d: is it stuck sending a heartbeat nobody is listening for?", v)
+		t.Fatalf("the worker didn't take job %d from in within a minute", v)
 	}
 }
 
@@ -98,12 +98,12 @@ func TestSlowListenerDoesNotBlockTheWorker(t *testing.T) {
 			t.Errorf("result = %d, want 40", r)
 		}
 		if d := time.Since(start); d != 5500*time.Millisecond {
-			t.Errorf("with nobody reading beats, a job sent at 5.5s was done at %v: the worker was held up by its heartbeats (drop beats nobody takes)", d)
+			t.Errorf("with nobody reading beats, a job sent at 5.5s was done at %v, want 5.5s: a listener that never reads beats held up the worker", d)
 		}
 		select {
 		case <-beats:
 		default:
-			t.Error("after 5.5s with nobody listening, no heartbeat was waiting in beats: keep the latest one in its buffer")
+			t.Error("after 5.5s with nobody listening, beats held no heartbeat, want one waiting in its buffer")
 		}
 		select {
 		case <-beats:
@@ -172,7 +172,7 @@ func TestQuietWhileInsideDo(t *testing.T) {
 		defer mu.Unlock()
 		for _, d := range at {
 			if d > 500*time.Millisecond && d < 5500*time.Millisecond {
-				t.Errorf("heartbeats came at %v, while do was running (0.5s to 5.5s): beat only from the worker's own loop, so a worker stuck in do goes quiet", at)
+				t.Errorf("heartbeats came at %v, some while do was running (0.5s to 5.5s); want none then: a worker stuck in do goes quiet", at)
 				return
 			}
 		}
@@ -222,7 +222,7 @@ func TestCancelWhileWaitingToSend(t *testing.T) {
 		select {
 		case _, ok := <-results:
 			if ok {
-				t.Error("ctx was cancelled while the worker waited to send a result, but it went on waiting: select on ctx.Done() there too")
+				t.Error("ctx was cancelled while the worker waited to send a result, but it went on waiting to send it instead of exiting")
 			}
 		default:
 			t.Error("ctx was cancelled while the worker waited to send a result, but results wasn't closed")
@@ -235,7 +235,7 @@ func TestUsesAStoppedTicker(t *testing.T) {
 	calls := map[string]bool{}
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
@@ -243,7 +243,7 @@ func TestUsesAStoppedTicker(t *testing.T) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			if call, ok := n.(*ast.CallExpr); ok {

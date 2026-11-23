@@ -13,7 +13,7 @@ func recv(t *testing.T, out <-chan int, what string) (int, bool) {
 	case v, ok := <-out:
 		return v, ok
 	case <-time.After(time.Minute):
-		t.Fatalf("nothing on OrDone's output while waiting for %s", what)
+		t.Fatalf("nothing on OrDone's output for a minute while waiting for %s", what)
 		return 0, false
 	}
 }
@@ -23,7 +23,7 @@ func send(t *testing.T, c chan<- int, v int) {
 	select {
 	case c <- v:
 	case <-time.After(time.Minute):
-		t.Fatalf("OrDone didn't take %d from c", v)
+		t.Fatalf("OrDone didn't take %d from c within a minute", v)
 	}
 }
 
@@ -91,7 +91,7 @@ func TestStopsWhileWaitingForAValue(t *testing.T) {
 		}
 		synctest.Wait() // OrDone is waiting for c's next value
 		close(done)
-		expectClosed(t, out, "after done was closed while it waited on c (which is never closed)", ": watch done while receiving, too")
+		expectClosed(t, out, "after done was closed while it waited on c (which is never closed)", "")
 	})
 }
 
@@ -103,7 +103,7 @@ func TestStopsWhileWaitingToSend(t *testing.T) {
 		send(t, c, 1)
 		synctest.Wait() // OrDone holds 1, and nobody reads its output
 		close(done)
-		expectClosed(t, out, "after done was closed while it waited for the consumer to take a value", ": select on done when sending, too")
+		expectClosed(t, out, "after done was closed while it waited for the consumer to take a value", "")
 	})
 }
 

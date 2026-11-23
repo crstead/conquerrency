@@ -28,7 +28,7 @@ func call(t *testing.T, ctx context.Context, reqs chan<- Request, n int) (int, e
 	case r := <-res:
 		return r.v, r.err
 	case <-time.After(time.Hour):
-		t.Fatalf("Call(ctx, reqs, %d) never returned: either the server got stuck (say, sending to a caller that gave up) or Call waited without watching ctx", n)
+		t.Fatalf("Call(ctx, reqs, %d) still hadn't returned after an hour", n)
 		return 0, nil
 	}
 }
@@ -101,7 +101,7 @@ func TestReplyChannelHasRoomForTheAnswer(t *testing.T) {
 			case r := <-reqs:
 				got = append(got, r)
 			case <-time.After(time.Minute):
-				t.Fatal("Call didn't send a Request on reqs")
+				t.Fatal("Call didn't send a Request on reqs within a minute")
 			}
 		}
 		for _, r := range got {
@@ -143,7 +143,7 @@ func TestServerSurvivesACallerGivingUp(t *testing.T) {
 			t.Errorf("Call with a 1s timeout, for work taking 3s, = %d, %v; want 0, context.DeadlineExceeded", v, err)
 		}
 		if d := time.Since(start); d != time.Second {
-			t.Errorf("ctx timed out at 1s, but Call returned at %v", d)
+			t.Errorf("ctx timed out at 1s, but Call returned at %v, want 1s", d)
 		}
 		v, err = call(t, t.Context(), reqs, 2)
 		if v != 4 || err != nil {
@@ -182,7 +182,7 @@ func TestCallGivesUpWhileTheServerIsBusy(t *testing.T) {
 			t.Errorf("Call with a 1s timeout, while the server was busy for 5s, = %d, %v; want 0, context.DeadlineExceeded", v, err)
 		}
 		if d := time.Since(start); d != time.Second {
-			t.Errorf("ctx timed out at 1s while the server was busy, but Call returned at %v: select on ctx.Done() when sending the request, too", d)
+			t.Errorf("ctx timed out at 1s while the server was busy, but Call returned at %v, want 1s", d)
 		}
 		if r := <-busy; r.v != 25 || r.err != nil {
 			t.Errorf("Call for 5 = %d, %v; want 25, nil", r.v, r.err)

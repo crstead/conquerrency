@@ -18,7 +18,7 @@ func recv(t *testing.T, out <-chan int, name, what string) (int, bool) {
 	case v, ok := <-out:
 		return v, ok
 	case <-time.After(time.Minute):
-		t.Fatalf("nothing on Tee's %s output while waiting for %s", name, what)
+		t.Fatalf("nothing on Tee's %s output for a minute while waiting for %s", name, what)
 		return 0, false
 	}
 }
@@ -28,7 +28,7 @@ func send(t *testing.T, in chan<- int, v int) {
 	select {
 	case in <- v:
 	case <-time.After(time.Minute):
-		t.Fatalf("Tee didn't take %d from in", v)
+		t.Fatalf("Tee didn't take %d from in within a minute", v)
 	}
 }
 
@@ -36,7 +36,7 @@ func start(t *testing.T, done <-chan struct{}, in <-chan int) (<-chan int, <-cha
 	t.Helper()
 	out1, out2 := Tee(done, in)
 	if out1 == nil || out2 == nil {
-		t.Fatal("Tee returned a nil channel")
+		t.Fatalf("Tee returned %v and %v; want two non-nil channels", out1, out2)
 	}
 	if out1 == out2 {
 		t.Fatal("Tee returned the same channel twice: make two")
@@ -136,7 +136,7 @@ func TestStopsWhileWaitingForAValue(t *testing.T) {
 		out1, out2 := start(t, done, in)
 		synctest.Wait()
 		close(done)
-		expectClosed(t, out1, out2, "after done was closed while Tee waited on in (which is never closed): watch done while receiving, too")
+		expectClosed(t, out1, out2, "after done was closed while Tee waited on in (which is never closed)")
 	})
 }
 
@@ -151,14 +151,14 @@ func TestStopsWhileWaitingForAConsumer(t *testing.T) {
 		}
 		synctest.Wait() // Tee waits for the second consumer, who never comes
 		close(done)
-		expectClosed(t, out1, out2, "after done was closed while Tee waited for a consumer: select on done when sending, too")
+		expectClosed(t, out1, out2, "after done was closed while Tee waited for a consumer")
 	})
 }
 
 func TestOneGoroutine(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	gos := 0
 	for _, e := range entries {
@@ -167,7 +167,7 @@ func TestOneGoroutine(t *testing.T) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		for _, imp := range f.Imports {
 			if p, _ := strconv.Unquote(imp.Path.Value); p == "sync" || p == "sync/atomic" {

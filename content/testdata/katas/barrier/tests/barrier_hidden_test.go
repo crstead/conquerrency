@@ -74,9 +74,8 @@ func TestBarrierIsReusable(t *testing.T) {
 		}
 		synctest.Wait()
 		if f := finished.Load(); f != n {
-			t.Fatalf("%d goroutines using the barrier for %d rounds: %d got stuck in Wait for good. "+
-				"A goroutine released from one round can call Wait for the next before the others wake up: waiters must check whether their own round is over, not the count",
-				n, rounds, n-f)
+			t.Fatalf("%d goroutines using the barrier for %d rounds: %d stayed blocked in Wait for good, though all %d kept arriving round after round",
+				n, rounds, n-f, n)
 		}
 	})
 }

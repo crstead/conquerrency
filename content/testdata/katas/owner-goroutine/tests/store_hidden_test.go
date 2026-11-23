@@ -68,7 +68,7 @@ func TestConcurrentAddsAreAppliedWhole(t *testing.T) {
 		}
 	}
 	if got := s.Get("k"); got != callers*each {
-		t.Errorf("after %d concurrent Add(k, 1) calls, Get(k) = %d", callers*each, got)
+		t.Errorf("after %d concurrent Add(k, 1) calls, Get(k) = %d, want %d", callers*each, got, callers*each)
 	}
 }
 
@@ -85,7 +85,7 @@ func TestCloseStopsTheOwner(t *testing.T) {
 func TestOneOwnerGoroutineAndNoLocks(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reading the package directory: %v", err)
 	}
 	goStmt := false
 	for _, e := range entries {
@@ -94,7 +94,7 @@ func TestOneOwnerGoroutineAndNoLocks(t *testing.T) {
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, 0)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("parsing %s: %v", e.Name(), err)
 		}
 		for _, imp := range f.Imports {
 			if p, _ := strconv.Unquote(imp.Path.Value); p == "sync" || p == "sync/atomic" {

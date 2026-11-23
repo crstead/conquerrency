@@ -62,7 +62,7 @@ func TestEveryJobGivesOneResult(t *testing.T) {
 			want[j] = j * 2
 		}
 		if !slices.Equal(vs, want) {
-			t.Errorf("got %d results, want one f(job) for each of the %d jobs", len(vs), n)
+			t.Errorf("got %d results, want exactly one f(job) for each of the %d jobs (some were missing, repeated or wrong)", len(vs), n)
 		}
 	})
 }
