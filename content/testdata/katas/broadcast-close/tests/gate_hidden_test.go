@@ -102,6 +102,7 @@ func TestGatesAreIndependent(t *testing.T) {
 		b.Open()
 		synctest.Wait()
 		if r := rb.Load(); r != 2 {
+			t.Errorf("after opening the second Gate, %d of 2 of its waiters were released, want both", r)
 			unstick(b, 2)
 		}
 	})
