@@ -12,8 +12,9 @@ import (
 	"github.com/crstead/conquerrency/internal/schedule"
 )
 
-// The roadmap's glyphs: a Concept at the top Mastery, started, the next
-// to start, ready to start, and waiting on something.
+// The roadmap's glyphs: a Concept at the top Mastery, started, the
+// current one (the next to start), ready to start, and waiting on
+// something.
 const (
 	glyphTop    = "✔"
 	glyphActive = "●"
@@ -80,6 +81,7 @@ func (s *Session) roadmap(out io.Writer) {
 	title := func(id string) string { k, _ := s.catalog.Concept(id); return k.Title }
 	nextFound := false
 	rows := map[int][]roadmapRow{}
+	prev := ""
 	for _, k := range s.catalog.Concepts {
 		r := roadmapRow{title: k.Title}
 		if m, started := masteries[k.ID]; started {
@@ -104,11 +106,15 @@ func (s *Session) roadmap(out io.Writer) {
 			case len(waits) > 0:
 				r.locked = true
 				r.glyph = st(faintStyle, glyphLocked)
-				more := ""
-				if len(waits) > 1 {
-					more = fmt.Sprintf(" +%d", len(waits)-1)
+				// Waiting only on the Concept just above goes without
+				// saying: the list is in order.
+				if len(waits) > 1 || waits[0] != title(prev) {
+					more := ""
+					if len(waits) > 1 {
+						more = fmt.Sprintf(" +%d", len(waits)-1)
+					}
+					r.note, r.tail, r.noteStyle = "after "+waits[0], more, faintStyle
 				}
-				r.note, r.tail, r.noteStyle = "after "+waits[0], more, faintStyle
 			case len(held[k.ID]) > 0:
 				r.locked = true
 				r.glyph = st(faintStyle, glyphLocked)
@@ -116,13 +122,14 @@ func (s *Session) roadmap(out io.Writer) {
 			case !nextFound:
 				nextFound = true
 				r.glyph = st(dueStyle, glyphNext)
-				r.note, r.noteStyle = "next new Concept", dueStyle
+				r.note, r.noteStyle = "current Concept", dueStyle
 			default:
 				r.glyph = st(mutedStyle, glyphReady)
 				r.note, r.noteStyle = "ready", mutedStyle
 			}
 		}
 		rows[k.Level] = append(rows[k.Level], r)
+		prev = k.ID
 	}
 
 	for i, name := range exercise.Levels {
@@ -188,7 +195,7 @@ func (s *Session) roadmap(out io.Writer) {
 		}
 	}
 	fmt.Fprintln(out)
-	fmt.Fprintln(out, st(faintStyle, fmt.Sprintf("   %s top Mastery  %s started  %s next  %s ready  %s waiting", glyphTop, glyphActive, glyphNext, glyphReady, glyphLocked)))
+	fmt.Fprintln(out, st(faintStyle, fmt.Sprintf("   %s top Mastery  %s started  %s current  %s ready  %s waiting", glyphTop, glyphActive, glyphNext, glyphReady, glyphLocked)))
 }
 
 // kataBar summarises the Katas as a progress bar of Fluent ones.
