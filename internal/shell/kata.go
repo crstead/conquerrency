@@ -356,10 +356,17 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer) {
 		fmt.Fprintln(out, "Skipped; it doesn't count either way.")
 	}
 	if len(rs.Queue) > 0 {
-		if o != attempts.Skip {
-			fmt.Fprintln(out)
+		// Skipping opens on the next card. Otherwise the page stays on the
+		// Rep just done, and Esc (the card page) shows the next one.
+		if o == attempts.Skip {
+			s.startRep(rs.Queue[0], rs.Done+1, rs.Queue[1:], after, out)
+			return
 		}
-		s.startRep(rs.Queue[0], rs.Done+1, rs.Queue[1:], after, out)
+		s.startRep(rs.Queue[0], rs.Done+1, rs.Queue[1:], after, io.Discard)
+		if s.rep != nil {
+			n := rs.Done + 2
+			fmt.Fprintf(out, "\nNext: Rep %d of %d. Esc opens it.\n", n, n+len(rs.Queue)-1)
+		}
 		return
 	}
 	fmt.Fprintln(out, "Warm-up done. /next for an exercise.")

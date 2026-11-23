@@ -74,9 +74,14 @@ func TestWarmUpEndToEnd(t *testing.T) {
 		t.Errorf("no check log: %v", err)
 	}
 	e.solve()
-	e.must("/check", "✓ all checks passed", "Passed, not clean: 1 /check(s) failed first",
+	// The page is about the Rep just done; the next one waits behind Esc.
+	out = e.must("/check", "✓ all checks passed", "Passed, not clean: 1 /check(s) failed first",
 		"Your first pass", "CANONICAL VERSION", "NOTES", "learning, clean on 0 of 3 days",
-		"Kata · Start N goroutines and wait, with WaitGroup.Go", "Rep 2 of 2")
+		"Next: Rep 2 of 2. Esc opens it.")
+	if strings.Contains(out, "Kata · Start N goroutines and wait, with WaitGroup.Go") {
+		t.Error("the next Rep's card follows the results")
+	}
+	e.mustCard("Kata · Start N goroutines and wait, with WaitGroup.Go", "Rep 2 of 2")
 	if _, err := os.Stat(ws); !os.IsNotExist(err) {
 		t.Error("first Rep's workspace not deleted")
 	}

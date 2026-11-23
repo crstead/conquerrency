@@ -116,7 +116,7 @@ func (e *env) must(line string, wants ...string) string {
 	return out
 }
 
-// mustCard checks the active card, as Ctrl+E shows it.
+// mustCard checks the active card, as its page shows it.
 func (e *env) mustCard(wants ...string) {
 	e.t.Helper()
 	var b strings.Builder

@@ -597,3 +597,22 @@ func TestOverlayScrollPosition(t *testing.T) {
 		t.Errorf("everything fits, yet bar %q has a position", bar())
 	}
 }
+
+// Ending a Rep with more of the Warm-up to come leaves its page alone;
+// Esc then opens the next Rep's card, at the top as any card opens.
+func TestNextRepWaitsBehindEsc(t *testing.T) {
+	e := kataEnv(t)
+	u := newTUI(t, e)
+	u.send("/warmup")
+	u.send("/giveup")
+	if s := u.transcript(); !strings.Contains(s, "CANONICAL VERSION") || !strings.Contains(s, "Esc opens it") || strings.Contains(s, "Rep 2 of 2 ·") {
+		t.Error("the page isn't only the Rep just given up")
+	}
+	u.key(keyEsc)
+	if !u.m.home || u.m.vp.YOffset() != 0 {
+		t.Fatal("Esc didn't open the next card at its top")
+	}
+	if first := strings.TrimSpace(u.screenLines()[0]); !strings.Contains(first, "Kata · Start N goroutines and wait, with WaitGroup.Go") || !strings.Contains(u.screen(), "Rep 2 of 2") {
+		t.Errorf("the next card isn't at the top: %q", first)
+	}
+}
