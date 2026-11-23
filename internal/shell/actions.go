@@ -60,7 +60,6 @@ var helpKeys = [][2]string{
 	{"PgUp/PgDn, wheel", "scroll"},
 	{"Ctrl+Home/Ctrl+End", "jump to the top or bottom"},
 	{"Esc", "back to the exercise or Kata; closes a full-screen view"},
-	{"Ctrl+E", "the exercise or Kata, full-screen"},
 	{"Ctrl+T", "the Tutor chat"},
 	{"Shift+drag", "select text with the mouse"},
 }

@@ -322,9 +322,7 @@ func (m *model) resize(w, h int) {
 		if !m.busy {
 			m.card = m.renderCard()
 		}
-		if m.overlay && m.view == "" {
-			m.ov.SetContentLines(wrapText(m.card, w))
-		} else if m.overlay && !m.busy {
+		if m.overlay && !m.busy {
 			m.ov.SetContentLines(wrapText(m.renderView(m.view), w))
 		}
 	}
@@ -536,17 +534,6 @@ func (m *model) renderCard() string {
 	return b.String()
 }
 
-// openCard shows the card over the transcript; false when there's none.
-func (m *model) openCard() bool {
-	if m.card == "" {
-		return false
-	}
-	m.overlay, m.view = true, ""
-	m.ov.SetContentLines(wrapText(m.card, m.width))
-	m.ov.GotoTop()
-	return true
-}
-
 // renderView runs a view's line and returns what it printed; only
 // between commands.
 func (m *model) renderView(line string) string {
@@ -685,13 +672,6 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			}
 			return nil
 		}
-		if msg.String() == "ctrl+e" {
-			m.closeChat()
-			if !m.openCard() {
-				m.notice("No active exercise. /next starts one.")
-			}
-			return nil
-		}
 		if !m.busy {
 			if m.menu {
 				return m.menuKey(msg)
@@ -761,15 +741,11 @@ func (m *model) scrollKey(msg tea.KeyPressMsg) bool {
 	return true
 }
 
-// overlayKey handles a key while the card or a view is open: Esc (or Ctrl+E, q)
-// closes it, leaving the transcript where it was; the rest scroll it.
+// overlayKey handles a key while a view is open: Esc (or q) closes it,
+// leaving the transcript where it was; the rest scroll it.
 func (m *model) overlayKey(msg tea.KeyPressMsg) {
 	switch k := msg.String(); k {
-	case "esc", "ctrl+e", "q", "ctrl+c":
-		// Ctrl+E over a view switches to the card, if there's one.
-		if k == "ctrl+e" && m.view != "" && m.openCard() {
-			return
-		}
+	case "esc", "q", "ctrl+c":
 		m.overlay = false
 	case "home", "ctrl+home", "g":
 		m.ov.GotoTop()
@@ -1103,7 +1079,7 @@ func (m *model) menuBar() string {
 	case m.menu:
 		hint = "←/→ choose · enter run · esc back"
 	case m.chat:
-		hint = "esc close · ctrl+e card · pgup/pgdn scroll"
+		hint = "esc close · pgup/pgdn scroll"
 	case m.card != "" && !m.home:
 		hint = "tab menu · esc card · ctrl+t chat"
 	case m.card != "":
@@ -1217,9 +1193,7 @@ func (m *model) View() tea.View {
 			first := m.ov.YOffset() + 1
 			hint = fmt.Sprintf(" %d–%d of %d ·", first, min(first+h-1, total), total) + hint
 		}
-		if m.view != "" {
-			hint = " " + m.view + " ·" + hint
-		}
+		hint = " " + m.view + " ·" + hint
 		hint = hintStyle.Render(ansi.Truncate(hint, max(m.width-1, 10), "…"))
 		content = m.ov.View() + "\n" + hint
 	} else if m.chat {

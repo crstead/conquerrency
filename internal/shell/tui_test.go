@@ -102,41 +102,24 @@ func TestTranscriptGetsOutput(t *testing.T) {
 	}
 }
 
-func TestCtrlEOpensTheCardWithoutAppending(t *testing.T) {
+// Ctrl+E is gone: the card is already the page.
+func TestCtrlEIsGone(t *testing.T) {
 	u := newTUI(t, newEnv(t))
-	if u.key(keyCtrlE); u.m.overlay {
-		t.Fatal("Ctrl+E opened a card with nothing active")
-	}
-	if !strings.Contains(u.transcript(), "No active exercise") {
-		t.Error("Ctrl+E with nothing active says nothing")
-	}
 	u.send("/next")
-	for range 30 {
-		u.update(outputMsg("filler\n"))
-	}
-	u.key(keyPgUp)
-	lines, offset := len(u.m.lines), u.m.vp.YOffset()
-
+	lines := len(u.m.lines)
 	u.key(keyCtrlE)
-	if !u.m.overlay {
-		t.Fatal("Ctrl+E didn't open the card")
-	}
-	if s := u.screen(); !strings.Contains(s, "Enqueue every job up front") || !strings.Contains(s, "esc back") {
-		t.Error("the overlay doesn't show the card")
-	}
-	u.key(keyEsc)
 	if u.m.overlay {
-		t.Fatal("Esc didn't close the card")
+		t.Error("Ctrl+E still opens the card")
 	}
 	if len(u.m.lines) != lines {
 		t.Errorf("Ctrl+E added %d lines to the transcript", len(u.m.lines)-lines)
 	}
-	if u.m.vp.YOffset() != offset {
-		t.Errorf("transcript moved from %d to %d", offset, u.m.vp.YOffset())
+	if strings.Contains(u.screen(), "ctrl+e") {
+		t.Error("ctrl+e still offered")
 	}
 }
 
-// /show is gone: the card is in the transcript, and Ctrl+E opens it.
+// /show is gone: the card is in the transcript.
 func TestShowIsGone(t *testing.T) {
 	e := newEnv(t)
 	e.do("/next")
@@ -489,11 +472,6 @@ func TestViewsOpenOverTheTranscript(t *testing.T) {
 		if len(u.m.lines) != lines {
 			t.Errorf("%s added %d lines to the transcript", line, len(u.m.lines)-lines)
 		}
-	}
-	// Ctrl+E still opens the card, not the last view.
-	u.key(keyCtrlE)
-	if !u.m.overlay || !strings.Contains(ansi.Strip(u.m.ov.GetContent()), "HOW TO FINISH") {
-		t.Error("Ctrl+E didn't open the card after a view")
 	}
 }
 

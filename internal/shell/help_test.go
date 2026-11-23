@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -24,7 +25,7 @@ func TestHelpIsGroupedAndFits(t *testing.T) {
 		}
 	}
 	// The keys are a table: each key starts its own line.
-	for _, key := range []string{"Enter", "Shift/Alt+Enter", "Ctrl+G", "Tab", "PgUp/PgDn", "Esc", "Ctrl+E", "Ctrl+T", "Shift+drag"} {
+	for _, key := range []string{"Enter", "Shift/Alt+Enter", "Ctrl+G", "Tab", "PgUp/PgDn", "Esc", "Ctrl+T", "Shift+drag"} {
 		found := false
 		for _, l := range strings.Split(out, "\n") {
 			if strings.HasPrefix(strings.TrimSpace(l), key) {
@@ -34,6 +35,9 @@ func TestHelpIsGroupedAndFits(t *testing.T) {
 		if !found {
 			t.Errorf("no line for %s", key)
 		}
+	}
+	if regexp.MustCompile(`Ctrl\+E\b`).MatchString(out) {
+		t.Error("/help still lists Ctrl+E")
 	}
 	// Commands of a section line up: descriptions start in one column.
 	cols := map[int]bool{}
