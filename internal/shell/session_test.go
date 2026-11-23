@@ -269,7 +269,7 @@ func TestPracticeAndStats(t *testing.T) {
 	e.must("/practice nothing-like-this", "No Topic or Concept matches")
 	e.must("/practice channels", "Enqueue every job up front")
 	e.do("/giveup")
-	e.must("/stats", "●○○○○ 1/5  Buffered vs unbuffered blocking", "Not started: 13 of 14", "Most missed Concepts")
+	e.must("/stats", "●○○○○ 1/5  Buffered vs unbuffered blocking", "Not started: 21 of 22", "Most missed Concepts")
 }
 
 // With little history, /stats says so in a line or two rather than
@@ -388,11 +388,11 @@ func TestSwitchTutor(t *testing.T) {
 
 func TestOverview(t *testing.T) {
 	e := newEnv(t)
-	if got := e.s.overview(); got != "14 of 14 Concepts not started." {
+	if got := e.s.overview(); got != "22 of 22 Concepts not started." {
 		t.Errorf("idle overview = %q", got)
 	}
 	e.must("/next", "Concept: Buffered vs unbuffered blocking · Mastery not set yet")
-	e.must("/giveup", "Next Review tomorrow · 13 of 14 Concepts not started.")
+	e.must("/giveup", "Next Review tomorrow · 21 of 22 Concepts not started.")
 }
 
 // A message keeps its leading indentation (a pasted snippet that isn't

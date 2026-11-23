@@ -59,10 +59,10 @@ func TestResetAsksFirstAndKeepsTheHistory(t *testing.T) {
 
 	// History-based stats still count what came before; the marker
 	// isn't an Attempt.
-	if out := e.must("/stats", "No Concepts started yet (14 to go)", "Most missed Concepts", "1 of the last 2 Attempts failed"); strings.Contains(out, "first exercise") {
+	if out := e.must("/stats", "No Concepts started yet (22 to go)", "Most missed Concepts", "1 of the last 2 Attempts failed"); strings.Contains(out, "first exercise") {
 		t.Error("/stats calls the next exercise the first, after a reset")
 	}
-	if o := e.s.overview(); o != "14 of 14 Concepts not started." {
+	if o := e.s.overview(); o != "22 of 22 Concepts not started." {
 		t.Errorf("overview %q", o)
 	}
 	e.do("/next")

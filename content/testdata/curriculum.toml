@@ -112,3 +112,73 @@ id = "failure-modes"
   level = 2
   requires = ["race-shared-state"]
   title = "Deadlock from lock order, or a lock held across a blocking call"
+
+# Level 3, Composition.
+
+[[topic]]
+id = "resilience"
+title = "Resilience"
+
+  [[topic.concept]]
+  id = "rate-limiting"
+  level = 3
+  requires = ["timer-lifetimes", "ctx-propagation"]
+  title = "Rate limiting that waits instead of bursting"
+
+  [[topic.concept]]
+  id = "retry-with-backoff"
+  level = 3
+  requires = ["timer-lifetimes", "ctx-propagation"]
+  title = "Retry with backoff and jitter that stops on cancel"
+
+  [[topic.concept]]
+  id = "circuit-breaker-state"
+  level = 3
+  requires = ["race-shared-state", "owner-goroutine"]
+  title = "Circuit breaker state changes without check-then-act races"
+
+[[topic]]
+id = "channels"
+
+  [[topic.concept]]
+  id = "pub-sub-fanout"
+  level = 3
+  requires = ["pipeline-cancel", "owner-goroutine"]
+  title = "Pub-sub where a slow or departing subscriber can't block the rest"
+
+[[topic]]
+id = "coordination"
+
+  [[topic.concept]]
+  id = "single-flight-sharing"
+  level = 3
+  requires = ["errgroup-first-error"]
+  title = "Single-flight: duplicate calls share one result, including errors and cancels"
+
+[[topic]]
+id = "channels"
+
+  [[topic.concept]]
+  id = "batching-flush"
+  level = 3
+  requires = ["timer-lifetimes", "close-and-range"]
+  title = "Batching that flushes on size or timeout and never loses the tail"
+
+[[topic]]
+id = "cancellation"
+
+  [[topic.concept]]
+  id = "graceful-shutdown"
+  level = 3
+  requires = ["worker-pool", "ctx-propagation"]
+  title = "Graceful shutdown: stop intake, drain in-flight work, enforce a deadline"
+
+[[topic]]
+id = "testing"
+title = "Testing"
+
+  [[topic.concept]]
+  id = "synctest-time"
+  level = 3
+  requires = ["timer-lifetimes"]
+  title = "Testing time-dependent code deterministically with testing/synctest"

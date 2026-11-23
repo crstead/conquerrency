@@ -23,7 +23,7 @@ func TestStatsSections(t *testing.T) {
 
 	out := e.must("/stats",
 		"Overview",
-		"Concepts   1 of 14 started · Primitives 1/6 · Patterns 0/8",
+		"Concepts   1 of 22 started · Primitives 1/6 · Patterns 0/8 · Composition 0/8",
 		"Katas      0 fluent · 2 learning",
 		"Exercises  1 of 3 seen",
 		"Activity",

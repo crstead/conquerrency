@@ -1,2 +1,3 @@
 id = "rate-limiter"
+concepts = ["rate-limiting"]
 title = "A rate limiter: at most N per interval"
