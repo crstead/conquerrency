@@ -21,7 +21,7 @@ content/             embed.go (package content); in testdata/ (curriculum.toml, 
 
 ## Phases
 
-Status: phases 0–7 done, first batch written and verified (M4): 24 exercises, then 12 more (an Analysis at Difficulty 1 and a Construction at Difficulty 3 per Concept), 36 in all. Phase 8: the engine is done (loader, selftest, Reps and Kata state, shell) with the first 3 Katas; the other 32 of the first batch are still to be written. Phase 9 (the full-screen shell) is done. Phase 10: the 48 level-2 exercises are written and verified, 84 in all.
+Status: phases 0–7 done, first batch written and verified (M4): 24 exercises, then 12 more (an Analysis at Difficulty 1 and a Construction at Difficulty 3 per Concept), 36 in all. Phase 8: the engine is done (loader, selftest, Reps and Kata state, shell) with the first 3 Katas; the other 32 of the first batch are still to be written. Phase 9 (the full-screen shell) is done. Phase 10: the 48 level-2 exercises are written and verified, 84 in all. Phase 11: the 48 level-3 exercises and 3 Katas are written and verified, 132 exercises and 63 Katas in all.
 
 ### 0. Skeleton
 Go module, `cmd/conq` that prints the splash screen, a `Makefile` (`build`, `test`, `selftest`), a `.gitignore` for `workspace/`.
@@ -102,6 +102,19 @@ See [ADR 0005](adr/0005-full-screen-shell.md). The Tutor chat popup (design.md, 
 8. deadlock from lock order, or a lock held across a blocking call (keyed-mutex)
 
 Left for level 3: rate limiter, retry with backoff, circuit breaker, pub-sub, single-flight, debounce, tee.
+
+### 11. Level 3 content, Composition (done)
+8 Concepts × 6 exercises = 48, each holding back on one tagged Kata (3 of them new):
+1. rate limiting that waits instead of bursting (new Topic, Resilience; Kata rate-limiter)
+2. retry with backoff and jitter that stops on cancel (retry-backoff)
+3. circuit breaker state changes without check-then-act races (circuit-breaker)
+4. pub-sub where a slow or departing subscriber can't block the rest (pub-sub; tee folded in)
+5. single-flight: duplicate calls share one result, including errors and cancels (single-flight)
+6. batching that flushes on size or timeout and never loses the tail (new Kata batcher)
+7. graceful shutdown: stop intake, drain in-flight work, enforce a deadline (new Kata graceful-shutdown)
+8. testing time-dependent code deterministically with `testing/synctest` (new Topic, Testing; new Kata synctest-timeout)
+
+Dropped: debounce/throttle, which repeats timer-lifetimes. Next, a smaller primitives batch: Once and lazy setup, atomics and the memory model, sync.Cond, RWMutex/sync.Map, closed-channel misuse, livelock/starvation.
 
 ## Under discussion
 

@@ -16,7 +16,8 @@ A personal, local tool for someone who already uses goroutines, channels, `sync`
 - In scope: goroutines, channels (buffered/unbuffered, closing, nil channels), `select`, `sync.Mutex`/`RWMutex`/`WaitGroup`/`Once`/`Cond`, `sync/atomic`, `context`, `errgroup`, semaphores; pipelines, fan-out/fan-in, worker pools, rate limiting, pub/sub, graceful shutdown; data races, deadlocks, goroutine leaks, livelock/starvation, closed-channel misuse; the Go memory model. Out of scope: distributed systems, other languages.
 - The assistant writes all content and the learner never reads it in advance (ADR 0003). A wrong exercise is reported in conversation with the assistant, who fixes it.
 - First batch: 6 Concepts (36 exercises; 24 at first, then 12 more to fill Difficulties 1 and 3) covering buffered vs unbuffered blocking, closing and ranging over channels, `select` with `default` and nil channels, WaitGroup fan-in with close, a goroutine leak on an abandoned send, and a data race on a shared map or counter.
-- Second batch, level 2 (Patterns): 8 Concepts, 48 exercises, in docs/plan.md phase 10. Topics may come back in later blocks of `curriculum.toml` so each level follows the one before.
+- Second batch, level 2 (Patterns): 8 Concepts, 48 exercises, in docs/plan.md phase 10.
+- Third batch, level 3 (Composition): 8 Concepts, 48 exercises, in docs/plan.md phase 11. A Concept here must bring a mistake none of the earlier ones covers, not an earlier one in a new setting. Topics may come back in later blocks of `curriculum.toml` so each level follows the one before.
 
 ### Exercise format
 
@@ -89,7 +90,9 @@ One directory per Kata under `content/testdata/katas/`, listed in order in `kata
 
 25 more, inserted next to the Katas they build on (60 in all). Primitives: collect every error with `errors.Join`; release all waiters by closing a channel; a send that gives up when the context is done; prefer a high-priority channel in `select`; `sync.Map` with `LoadOrStore`; `sync.OnceValues` with its error; an idempotent `Close` with `sync.Once`; hot-swap a config with `atomic.Pointer`; reuse buffers with `sync.Pool`; a future (one result on a buffered channel); wait for a WaitGroup with a timeout; cancel with a cause and report `context.Cause`; interrupt a blocking call with `context.AfterFunc`; one reusable timer for an idle timeout; heartbeats from a worker; debounce. Patterns: a lossy queue that drops the oldest; per-key locking; a reusable barrier; a three-stage pipeline cancelled by a context; or-done; tee; the or-channel; request/response with a reply channel; a circuit breaker.
 
-Composition (batchers, graceful shutdown, pipelines combining several of these parts, and so on) is left to exercises on later, composite Concepts.
+### Level-3 Katas
+
+3 more (63 in all) for level-3 Concepts the earlier Katas don't drill: a batcher that flushes on size or after a delay (after debounce); shutting down a worker pool: stop intake, drain, then a deadline (after errgroup with `SetLimit`); and testing a timeout exactly on `testing/synctest`'s fake clock (last). The level-3 Concepts on rate limiting, retry, circuit breakers, pub-sub and single-flight are tagged with the existing Katas for them.
 
 ## Interface
 

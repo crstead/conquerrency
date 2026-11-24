@@ -2,8 +2,8 @@
 # in play at once, taken from the top of this list. Each id is a directory
 # here; see internal/exercise/kata.go for the layout.
 #
-# 63 in all (design.md, "Katas"): the first batch of 35 and a second of 25,
-# each inserted next to the Katas it builds on.
+# 63 in all (design.md, "Katas"): the first batch of 35, a second of 25 and
+# 3 for level 3, each inserted next to the Katas it builds on.
 katas = [
   "wait-for-all",
   "wait-for-all-go",
