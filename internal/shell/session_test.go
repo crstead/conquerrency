@@ -376,13 +376,52 @@ func TestSwitchTutor(t *testing.T) {
 		}
 		return tutor.New(&scripted{}), nil
 	}
-	e.must("/tutor", "Tutor: none.", "Available: fake, none.")
+	e.must("/tutor", "Tutor: none.", "Available: fake, none (current).")
 	e.must("/tutor gpt", `No Tutor "gpt" here.`)
 	e.must("/tutor fake", "Tutor: fake. Saved for next time.")
 	e.must("/tutor fake", "already fake")
 	e.must("/tutor none", "self-graded")
 	if strings.Join(saved, ",") != "fake,none" {
 		t.Errorf("saved %v", saved)
+	}
+}
+
+// Switching the Tutor during a task says how to get back to it, and the
+// card always ends with the Tutor in use, before and after a switch.
+func TestSwitchTutorOnCard(t *testing.T) {
+	e := newEnv(t)
+	e.s.tutors = []string{"fake", "none"}
+	e.s.switchTo = func(name string) (*tutor.Tutor, error) {
+		if name == "none" {
+			return nil, nil
+		}
+		return tutor.New(&scripted{}), nil
+	}
+	e.must("/tutor fake", "Saved for next time.")
+	if out := e.must("/tutor none", "self-graded"); strings.Contains(out, "Esc") {
+		t.Errorf("Esc hint with no task: %q", out)
+	}
+	e.do("/next")
+	card := func() string {
+		var b strings.Builder
+		e.s.ShowCard(&b)
+		return b.String()
+	}
+	if c := card(); !strings.Contains(c, "No Tutor: you grade yourself · /tutor to pick one") {
+		t.Errorf("card lacks the self-grading line:\n%s", c)
+	}
+	e.must("/tutor fake", "Tutor: fake. Saved for next time.", "Esc returns to the exercise.")
+	if c := card(); !strings.Contains(c, "Tutor: fake · /tutor to switch") {
+		t.Errorf("card lacks the Tutor line after a switch:\n%s", c)
+	}
+	choices := e.s.argChoices("/tutor", "")
+	var names []string
+	for _, c := range choices {
+		names = append(names, c.show+" "+c.desc)
+	}
+	if !slices.ContainsFunc(names, func(n string) bool { return strings.HasPrefix(n, "fake") && strings.Contains(n, "current") }) ||
+		slices.ContainsFunc(names, func(n string) bool { return strings.HasPrefix(n, "none") && strings.Contains(n, "current") }) {
+		t.Errorf("/tutor choices don't mark the current one: %v", names)
 	}
 }
 

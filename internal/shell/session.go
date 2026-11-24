@@ -147,22 +147,49 @@ func (s *Session) Resumed(out io.Writer) {
 		}
 	}
 	if s.rep != nil || s.active != nil {
-		fmt.Fprintln(out)
+		return // the card ends with the Tutor line
 	}
+	fmt.Fprintln(out, s.tutorLine()+".")
+	fmt.Fprintln(out, "Type /next to start, /help for commands.")
+}
+
+// tutorLine says which Tutor is in use and how to change it; every card
+// ends with it, so it's there after a switch too.
+func (s *Session) tutorLine() string {
 	switchable := s.switchTo != nil && len(s.tutors) > 1
 	switch {
 	case s.tutor != nil && switchable:
-		fmt.Fprintf(out, "Tutor: %s (/tutor to switch).\n", s.tutor.Name())
+		return "Tutor: " + s.tutor.Name() + " · /tutor to switch"
 	case s.tutor != nil:
-		fmt.Fprintf(out, "Tutor: %s.\n", s.tutor.Name())
+		return "Tutor: " + s.tutor.Name()
 	case switchable:
-		fmt.Fprintln(out, "No Tutor: Verdicts are self-graded. /tutor picks one.")
+		return "No Tutor: you grade yourself · /tutor to pick one"
 	default:
-		fmt.Fprintln(out, "No Tutor: Verdicts are self-graded. Install the codex or claude CLI to get one.")
+		return "No Tutor: you grade yourself · install the codex or claude CLI to get one"
 	}
-	if s.rep == nil && s.active == nil {
-		fmt.Fprintln(out, "Type /next to start, /help for commands.")
+}
+
+// tutorChoices lists the Tutors available, the current one marked.
+func (s *Session) tutorChoices() string {
+	var names []string
+	for _, n := range s.tutors {
+		if n == s.tutorName() {
+			n += " (current)"
+		}
+		names = append(names, n)
 	}
+	return strings.Join(names, ", ")
+}
+
+// backToTask is a note on how to get back to the active task, if any.
+func (s *Session) backToTask() string {
+	switch {
+	case s.rep != nil:
+		return " Esc returns to the Drill."
+	case s.active != nil:
+		return " Esc returns to the exercise."
+	}
+	return ""
 }
 
 // tutorName is the current Tutor's name, "none" when self-grading.
@@ -179,7 +206,7 @@ func (s *Session) switchTutor(name string, out io.Writer) {
 	if name == "" {
 		fmt.Fprintf(out, "Tutor: %s.", cur)
 		if s.switchTo != nil && len(s.tutors) > 1 {
-			fmt.Fprintf(out, " Available: %s. /tutor <name> switches; the choice is saved.", strings.Join(s.tutors, ", "))
+			fmt.Fprintf(out, " Available: %s. /tutor <name> switches; the choice is saved.", s.tutorChoices())
 		}
 		fmt.Fprintln(out)
 		return
@@ -189,7 +216,7 @@ func (s *Session) switchTutor(name string, out io.Writer) {
 		fmt.Fprintln(out, "Switching Tutor isn't available here.")
 		return
 	case name == cur:
-		fmt.Fprintf(out, "The Tutor is already %s.\n", cur)
+		fmt.Fprintf(out, "The Tutor is already %s.%s\n", cur, s.backToTask())
 		return
 	case !slices.Contains(s.tutors, name):
 		fmt.Fprintf(out, "No Tutor %q here. Available: %s.\n", name, strings.Join(s.tutors, ", "))
@@ -202,14 +229,14 @@ func (s *Session) switchTutor(name string, out io.Writer) {
 	}
 	s.tutor = t
 	if t == nil {
-		fmt.Fprintln(out, "No Tutor now: Verdicts are self-graded. Saved for next time.")
+		fmt.Fprintln(out, "No Tutor now: Verdicts are self-graded. Saved for next time."+s.backToTask())
 		return
 	}
 	fmt.Fprintf(out, "Tutor: %s. Saved for next time.", t.Name())
 	if s.active != nil && len(s.active.st.Transcript) > 0 {
 		fmt.Fprint(out, " It gets this Attempt's chat so far.")
 	}
-	fmt.Fprintln(out)
+	fmt.Fprintln(out, s.backToTask())
 }
 
 // Prompt is the label shown before the input box.
@@ -498,7 +525,7 @@ func (s *Session) describe(note string, out io.Writer) {
 	}
 	title, body := ex.Title, ex.Prompt+"\n\n## How to finish\n"+s.howToFinish()
 	block(out, func() string {
-		return s.text.card(title, []string{first, concept}, b) + "\n\n" + s.text.md(body, 0) + "\n"
+		return s.text.card(title, []string{first, concept}, b) + "\n\n" + s.text.md(body, 0) + "\n\n" + s.text.muted(s.tutorLine()) + "\n"
 	})
 }
 

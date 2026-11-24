@@ -212,7 +212,7 @@ func (s *Session) describeDrill(note string, out io.Writer) {
 	}
 	title, body := drillName(r.k), "## Your task\n"+strings.TrimSpace(r.k.Spec)+"\n\n## How to finish\n"+s.drillHowToFinish()
 	block(out, func() string {
-		return s.text.card(title, lines, drillBadge) + "\n\n" + s.text.md(body, 0) + "\n"
+		return s.text.card(title, lines, drillBadge) + "\n\n" + s.text.md(body, 0) + "\n\n" + s.text.muted(s.tutorLine()) + "\n"
 	})
 }
 

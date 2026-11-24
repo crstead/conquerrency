@@ -22,10 +22,17 @@ func (s *Session) argChoices(name, query string) []command {
 	case "/reset":
 		all = s.resetChoices()
 	case "/tutor":
-		all = []command{
-			{name: "/tutor codex", show: "codex", desc: "Codex CLI"},
-			{name: "/tutor claude", show: "claude", desc: "Claude Code"},
-			{name: "/tutor none", show: "none", desc: "no Tutor: you grade yourself"},
+		descs := map[string]string{"codex": "Codex CLI", "claude": "Claude Code", "none": "no Tutor: you grade yourself"}
+		names := s.tutors
+		if len(names) == 0 {
+			names = []string{"codex", "claude", "none"}
+		}
+		for _, n := range names {
+			desc := descs[n]
+			if n == s.tutorName() {
+				desc = strings.TrimPrefix(desc+" · current", " · ")
+			}
+			all = append(all, command{name: "/tutor " + n, show: n, desc: desc})
 		}
 	default:
 		return nil
