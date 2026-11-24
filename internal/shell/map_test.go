@@ -13,7 +13,10 @@ import (
 func TestMap(t *testing.T) {
 	e := newEnv(t)
 	out := e.must("/map", "1 · PRIMITIVES", "0 of 6 started", "◆  Buffered vs unbuffered blocking", "current Concept",
-		"○  WaitGroup fan-in with close", "in line", "2 · PATTERNS", "coming later", "◆ current", "○ in line")
+		"○  WaitGroup fan-in with close", "ready", "2 · PATTERNS", "coming later", "◆ current", "○ ready")
+	if strings.Contains(out, "in line") {
+		t.Error("still says in line")
+	}
 	if strings.Contains(out, "next new") || strings.Contains(out, "◆ next") {
 		t.Error("still says next for the current Concept")
 	}
@@ -106,16 +109,29 @@ func TestMapChoose(t *testing.T) {
 	if l := u.mapLine("Buffered vs unbuffered blocking"); !strings.HasPrefix(l, " ▸ ◆") {
 		t.Errorf("the highlight doesn't start on the current Concept: %q", l)
 	}
+	if !strings.Contains(u.screen(), "Not started · /next starts this one") {
+		t.Errorf("panel doesn't explain the current Concept:\n%s", u.screen())
+	}
 	u.key(tea.KeyPressMsg{Code: tea.KeyUp}) // already at the top
 	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
 	u.key(tea.KeyPressMsg{Code: 'j', Text: "j"})
 	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
-	if l := u.mapLine("WaitGroup fan-in with close"); !strings.HasPrefix(l, " ▸ ○") || !strings.Contains(l, "in line") {
-		t.Errorf("highlighted Concept in line: %q", l)
+	if l := u.mapLine("WaitGroup fan-in with close"); !strings.HasPrefix(l, " ▸ ○") || !strings.Contains(l, "ready") {
+		t.Errorf("highlighted ready Concept: %q", l)
 	}
 	if !strings.Contains(u.screen(), "enter practise") || strings.Contains(u.screen(), "anyway") {
-		t.Errorf("hint bar on a Concept in line:\n%s", u.screen())
+		t.Errorf("hint bar on a ready Concept:\n%s", u.screen())
 	}
+	if !strings.Contains(u.screen(), "Not started · ready: /next comes to it later, Enter starts it now") {
+		t.Errorf("panel doesn't explain a ready Concept:\n%s", u.screen())
+	}
+	u.key(tea.KeyPressMsg{Code: tea.KeyUp})
+	u.key(tea.KeyPressMsg{Code: tea.KeyUp}) // Closing and ranging over channels
+	if !strings.Contains(u.screen(), "Not started · locked until every Needs is ✓") {
+		t.Errorf("panel doesn't explain a locked Concept:\n%s", u.screen())
+	}
+	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
+	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
 	u.key(tea.KeyPressMsg{Code: tea.KeyEnter})
 	if u.m.overlay {
 		t.Fatal("Enter didn't close the map")
@@ -187,7 +203,7 @@ func TestMapFollowsHighlight(t *testing.T) {
 // The notes line up in a column with room to read, and no row is wider
 // than the screen.
 func TestMapNotesColumn(t *testing.T) {
-	notes := []string{"in line", "current Concept", "Mastery ", " Drill to make", " Drills to make"}
+	notes := []string{"ready", "current Concept", "Mastery ", " Drill to make", " Drills to make"}
 	for _, env := range []*env{newEnv(t), drillEnv(t)} {
 		for _, width := range []int{50, 64, 100} {
 			u := newTUI(t, env)

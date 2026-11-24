@@ -14,14 +14,14 @@ import (
 )
 
 // The roadmap's glyphs: a Concept at the top Mastery, started, the
-// current one (the new Concept /next starts), in line after it, and
+// current one (the new Concept /next starts), ready (its Prerequisites passed) and
 // locked (a Prerequisite hasn't had a pass yet, ADR 0007). The lock is
 // two cells wide, so the glyph column is padded to that.
 const (
 	glyphTop    = "✔"
 	glyphActive = "●"
 	glyphNext   = "◆"
-	glyphInLine = "○"
+	glyphReady  = "○"
 	glyphLocked = "🔒"
 )
 
@@ -150,12 +150,15 @@ func (s *Session) roadmap(out io.Writer) {
 				r.locked = true
 				r.glyph = st(faintStyle, glyphLocked)
 				r.noteStyle = faintStyle
+				r.status = "Not started · locked until every Needs is ✓"
 			case k.ID == current:
 				r.glyph = st(dueStyle, glyphNext)
 				r.note, r.noteStyle = "current Concept", dueStyle
+				r.status = "Not started · /next starts this one"
 			default:
-				r.glyph = st(mutedStyle, glyphInLine)
-				r.note, r.noteStyle = "in line", faintStyle
+				r.glyph = st(mutedStyle, glyphReady)
+				r.note, r.noteStyle = "ready", faintStyle
+				r.status = "Not started · ready: /next comes to it later, Enter starts it now"
 			}
 		}
 		// Every name here is a row of the map.
@@ -303,7 +306,7 @@ func (s *Session) roadmap(out io.Writer) {
 func (s *Session) legend(width int) []string {
 	items := []string{
 		glyphTop + " top Mastery", glyphActive + " started", glyphNext + " current",
-		glyphInLine + " in line", glyphLocked + " Prerequisite not passed",
+		glyphReady + " ready", glyphLocked + " Prerequisite not passed",
 	}
 	var lines []string
 	line := ""
