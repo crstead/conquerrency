@@ -1,7 +1,6 @@
 package schedule
 
 import (
-	"maps"
 	"reflect"
 	"slices"
 	"testing"
@@ -212,17 +211,6 @@ func TestDrillSession(t *testing.T) {
 				t.Fatalf("DrillSession = %v, want %v", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestHeldConcepts(t *testing.T) {
-	held := HeldConcepts(drills, DrillStates(drills, reps(rep{0, 0, "k1", pass, true}), time.UTC))
-	if got := slices.Collect(maps.Keys(held)); !slices.Equal(got, []string{"c2"}) || !slices.Equal(held["c2"], []string{"k3"}) {
-		t.Fatalf("held = %v, want c2 held by k3", held)
-	}
-	all := reps(rep{0, 0, "k1", pass, true}, rep{0, 0, "k3", pass, true})
-	if held := HeldConcepts(drills, DrillStates(drills, all, time.UTC)); len(held) != 0 {
-		t.Fatalf("held = %v once every tagged Drill is fluent", held)
 	}
 }
 

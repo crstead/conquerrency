@@ -13,39 +13,82 @@ import (
 func TestMap(t *testing.T) {
 	e := newEnv(t)
 	out := e.must("/map", "1 · PRIMITIVES", "0 of 6 started", "◆  Buffered vs unbuffered blocking", "current Concept",
-		"○  Closing and ranging over channels", "in line", "2 · PATTERNS", "coming later", "◆ current", "○ in line")
+		"○  WaitGroup fan-in with close", "in line", "2 · PATTERNS", "coming later", "◆ current", "○ in line")
 	if strings.Contains(out, "next new") || strings.Contains(out, "◆ next") {
 		t.Error("still says next for the current Concept")
 	}
-	// Prerequisites don't lock anything: /next goes in curriculum order.
-	for _, l := range strings.Split(out, "\n") {
-		if !strings.Contains(l, "top Mastery") && (strings.Contains(l, "🔒") || strings.Contains(l, "after")) {
-			t.Errorf("locks a Concept on its prerequisites: %q", l)
-		}
+	// A Concept whose Prerequisite hasn't had a pass is locked.
+	if !strings.Contains(out, "🔒 Closing and ranging over channels") {
+		t.Errorf("Closing and ranging over channels isn't locked:\n%s", out)
 	}
 	e.do("/practice channels")
 	e.do("/giveup")
-	out = e.must("/map", "1 of 6 started", "●  Buffered vs unbuffered blocking", "Mastery 1/5 · review tomorrow")
+	out = e.must("/map", "1 of 6 started", "●  Buffered vs unbuffered blocking", "Mastery 1/5 · review tomorrow",
+		"🔒 Closing and ranging over channels")
 	// No Mastery meter column: its dots read as the "started" glyph.
 	if strings.Contains(out, "●○○○○") {
 		t.Error("still shows a Mastery meter column")
 	}
+	e.pass("buffered-vs-unbuffered")
+	e.must("/map", "○  Closing and ranging over channels")
 }
 
-// mapLine is the line of the open map naming a Concept, joined with its
-// wrapped notes.
+// mapPanel is the part of /map's output below the last level's heading.
+func mapPanel(t *testing.T, out string) string {
+	t.Helper()
+	i := strings.Index(out, "4 · SYSTEMS")
+	if i < 0 {
+		t.Fatalf("no level 4:\n%s", out)
+	}
+	return out[i:]
+}
+
+// The highlighted Concept's details sit on a panel below the list: its
+// status and its Prerequisites, each with whether it has had a pass.
+func TestMapPanel(t *testing.T) {
+	e := prereqEnv(t)
+	e.do("/next")
+	e.do("/giveup") // buffered-vs-unbuffered, not passed
+	e.do("/next")   // race-shared-state, the only new Concept that qualifies
+	e.do("/giveup")
+	// Nothing is current: the highlight starts on what /next offers, the
+	// unmet Prerequisite.
+	p := mapPanel(t, e.must("/map"))
+	if !strings.Contains(p, "Buffered vs unbuffered blocking") || !strings.Contains(p, "Mastery 1/5 · review tomorrow") || strings.Contains(p, "Needs:") {
+		t.Errorf("panel on buffered-vs-unbuffered:\n%s", p)
+	}
+	e.s.MapMove(1)
+	p = mapPanel(t, e.must("/map"))
+	if !strings.Contains(p, "Closing and ranging over channels") || !strings.Contains(p, "Not started") ||
+		!strings.Contains(p, "Needs: Buffered vs unbuffered blocking ✗") {
+		t.Errorf("panel on close-and-range:\n%s", p)
+	}
+	e.pass("buffered-vs-unbuffered")
+	out := e.must("/map", "◆  Closing and ranging over channels")
+	if p = mapPanel(t, out); !strings.Contains(p, "Needs: Buffered vs unbuffered blocking ✓") {
+		t.Errorf("panel after the pass:\n%s", p)
+	}
+	// The legend comes last.
+	lines := strings.Split(strings.TrimRight(out, "\n "), "\n")
+	if last := lines[len(lines)-1]; !strings.Contains(last, "top Mastery") || !strings.Contains(last, "🔒") {
+		t.Errorf("the legend isn't last: %q", last)
+	}
+	// Drills aren't listed under any row; the Drills bar points to /drill.
+	for _, d := range e.cat.Drills {
+		if strings.Contains(out, "("+d.ID+")") {
+			t.Errorf("the map lists Drill %s", d.ID)
+		}
+	}
+	if n := strings.Count(out, "/drill"); n != 1 {
+		t.Errorf("/drill is on the map %d times", n)
+	}
+}
+
+// mapLine is the line of the open map naming a Concept.
 func (u *tui) mapLine(title string) string {
 	u.t.Helper()
-	lines := strings.Split(ansi.Strip(u.m.ov.GetContent()), "\n")
-	for i, l := range lines {
+	for _, l := range strings.Split(ansi.Strip(u.m.ov.GetContent()), "\n") {
 		if strings.Contains(l, title) {
-			// with the wrapped notes below it
-			for _, next := range lines[i+1:] {
-				if !strings.HasPrefix(next, "      ") {
-					break
-				}
-				l += " " + strings.TrimSpace(next)
-			}
 			return l
 		}
 	}
@@ -78,7 +121,7 @@ func TestMapChoose(t *testing.T) {
 		t.Fatal("Enter didn't close the map")
 	}
 	if !strings.Contains(u.transcript(), "/practice waitgroup-fan-in") {
-		t.Fatalf("Enter didn't practise the highlighted Concept:\n%s", u.transcript())
+		t.Fatal("Enter didn't practise the highlighted Concept")
 	}
 	// Opening the map again starts on the current Concept.
 	u.send("/map")
@@ -87,43 +130,45 @@ func TestMapChoose(t *testing.T) {
 	}
 }
 
-// A Concept held back by Drills is locked: highlighted, it says which, and
-// Enter still practises it, as /practice overrides the hold.
-func TestMapDrillLock(t *testing.T) {
-	e := drillEnv(t)
+// The panel stays put below the list as the highlight moves, so no row
+// shifts; a locked Concept says what it needs, and Enter still practises
+// it, as /practice overrides Prerequisites.
+func TestMapPanelIsFixed(t *testing.T) {
+	e := prereqEnv(t)
 	u := newTUI(t, e)
-	u.update(tea.WindowSizeMsg{Width: 120, Height: 60})
+	u.update(tea.WindowSizeMsg{Width: 100, Height: 50})
 	u.send("/map")
-	for range len(e.s.catalog.Concepts) {
-		if l := u.mapLine(" ▸ "); strings.Contains(l, "🔒") {
-			if !strings.Contains(l, "unlocks when these Drills are fluent:") || strings.Contains(l, "unlocks after") || strings.Contains(l, "/drill") {
-				t.Errorf("highlighted locked Concept: %q", l)
-			}
-			// The Drills go by title with the id after it, as cards show
-			// them, one to a line with where it stands.
-			id, _ := e.s.MapChoice()
-			for _, kid := range schedule.HeldConcepts(e.s.drills, e.drillStates())[id] {
-				k, _ := e.s.catalog.Drill(kid)
-				if !strings.Contains(l, "• "+k.Title+" ("+kid+") · ") {
-					t.Errorf("doesn't name Drill %s as Title (id): %q", kid, l)
-				}
-			}
-			// /drill is pointed to once on the page, in the Drills bar.
-			if n := strings.Count(ansi.Strip(u.m.ov.GetContent()), "/drill"); n != 1 {
-				t.Errorf("/drill is on the page %d times:\n%s", n, ansi.Strip(u.m.ov.GetContent()))
-			}
-			if !strings.Contains(u.screen(), "enter practise anyway") {
-				t.Errorf("hint bar on a locked Concept:\n%s", u.screen())
-			}
-			u.key(tea.KeyPressMsg{Code: tea.KeyEnter})
-			if u.m.overlay || !strings.Contains(u.transcript(), "/practice "+id) {
-				t.Fatalf("Enter didn't practise the locked Concept:\n%s", u.transcript())
-			}
-			return
-		}
-		u.key(tea.KeyPressMsg{Code: tea.KeyDown})
+	rows := func() string {
+		return strings.ReplaceAll(ansi.Strip(u.m.ov.GetContent()), " ▸ ", "   ")
 	}
-	t.Errorf("no Concept locked by its Drills:\n%s", ansi.Strip(u.m.ov.GetContent()))
+	before, heightBefore := rows(), len(u.screenLines())
+	if strings.Contains(before, "Needs:") || strings.Contains(before, "Not started") {
+		t.Fatalf("details between the rows:\n%s", before)
+	}
+	u.key(tea.KeyPressMsg{Code: tea.KeyDown}) // close-and-range, locked
+	if after := rows(); after != before {
+		t.Errorf("rows moved with the highlight:\n%s\nthen\n%s", before, after)
+	}
+	screen := u.screen()
+	if !strings.Contains(screen, "Needs: Buffered vs unbuffered blocking ✗") || !strings.Contains(screen, "Not started") {
+		t.Errorf("no panel on the screen:\n%s", screen)
+	}
+	if len(u.screenLines()) != heightBefore {
+		t.Errorf("the screen changed height")
+	}
+	if l := u.mapLine("Closing and ranging over channels"); !strings.HasPrefix(l, " ▸ 🔒") {
+		t.Errorf("highlighted locked Concept: %q", l)
+	}
+	if !strings.Contains(screen, "enter practise anyway") {
+		t.Errorf("hint bar on a locked Concept:\n%s", screen)
+	}
+	if n := strings.Count(screen, "/drill"); n != 1 {
+		t.Errorf("/drill is on the screen %d times:\n%s", n, screen)
+	}
+	u.key(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if u.m.overlay || e.s.active == nil || e.s.active.ex.Concept != "close-and-range" {
+		t.Fatal("Enter didn't practise the locked Concept")
+	}
 }
 
 // On a short screen the highlight stays in view.

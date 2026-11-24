@@ -206,18 +206,3 @@ func UnfluentTagged(drills []Drill, states []DrillState, concept string) []strin
 	}
 	return out
 }
-
-// HeldConcepts maps each Concept with a tagged Drill that isn't Fluent to
-// those Drills, in list order. /next doesn't start such a Concept yet.
-func HeldConcepts(drills []Drill, states []DrillState) map[string][]string {
-	out := map[string][]string{}
-	for i, k := range drills {
-		if states[i].Status == DrillFluent {
-			continue
-		}
-		for _, c := range k.Concepts {
-			out[c] = append(out[c], k.ID)
-		}
-	}
-	return out
-}
