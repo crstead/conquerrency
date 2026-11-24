@@ -4,7 +4,7 @@
 
 <h3 align="center">Practice Go concurrency until it's second nature.</h3>
 
-**Conquerrency** (`conq`) is a terminal trainer for Go concurrency. Concurrent code that looks right often isn't, and an ordinary test run rarely shows it. `conq` gives you problems where the bugs are real, checks your answers by running them hard, and brings each idea back just before you'd forget it.
+**Conquerrency** (`conq`) is a command-line tool for practising Go concurrency. Concurrent code that looks right often isn't, and an ordinary test run rarely shows it. `conq` gives you problems where the bugs are real, checks your answers by running them hard, and brings each idea back just before you'd forget it.
 
 ## What you get
 
