@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
+	"time"
 )
 
 // startWaiters starts n goroutines that each call g.Wait, and returns a
@@ -27,7 +28,8 @@ func startWaiters(g *Gate, n int) *atomic.Int32 {
 
 // unstick tries to free waiters that a wrong Gate left blocked, so the
 // test can end: it calls Open again, once per stuck waiter, ignoring
-// panics.
+// panics, then lets the bubble's clock run. stuck is how many waiters were
+// not released.
 func unstick(g *Gate, stuck int) {
 	for range stuck {
 		go func() {
@@ -36,6 +38,21 @@ func unstick(g *Gate, stuck int) {
 		}()
 		synctest.Wait()
 	}
+	time.Sleep(time.Minute)
+	synctest.Wait()
+}
+
+// open calls g.Open, reporting a panic as a test failure. It returns
+// false if Open panicked.
+func open(t *testing.T, g *Gate) (ok bool) {
+	t.Helper()
+	defer func() {
+		if p := recover(); p != nil {
+			t.Errorf("Open panicked: %v, want it to open the gate", p)
+		}
+	}()
+	g.Open()
+	return true
 }
 
 func TestWaitBlocksUntilOpen(t *testing.T) {
@@ -47,11 +64,13 @@ func TestWaitBlocksUntilOpen(t *testing.T) {
 		if r := returned.Load(); r != 0 {
 			t.Fatalf("%d of %d Wait calls returned before Open: Wait should block until the gate is opened", r, n)
 		}
-		g.Open()
+		if !open(t, g) {
+			return
+		}
 		synctest.Wait()
 		if r := returned.Load(); r != n {
 			t.Errorf("after Open, %d of %d waiting goroutines were released, want all of them", r, n)
-			unstick(g, n)
+			unstick(g, n-int(r))
 		}
 	})
 }
@@ -61,13 +80,17 @@ func TestWaitAfterOpenReturnsAtOnce(t *testing.T) {
 		g := NewGate()
 		opened := make(chan struct{})
 		go func() {
-			g.Open()
-			close(opened)
+			if open(t, g) {
+				close(opened)
+			}
 		}()
 		synctest.Wait()
 		select {
 		case <-opened:
 		default:
+			if t.Failed() {
+				return
+			}
 			t.Error("Open blocked with nobody waiting: it should never block")
 			go g.Wait()
 			synctest.Wait()
@@ -77,7 +100,7 @@ func TestWaitAfterOpenReturnsAtOnce(t *testing.T) {
 		synctest.Wait()
 		if r := returned.Load(); r != 3 {
 			t.Errorf("%d of 3 Wait calls made after Open returned, want all: an open gate stays open", r)
-			unstick(g, 3)
+			unstick(g, 3-int(r))
 		}
 	})
 }
@@ -87,23 +110,27 @@ func TestGatesAreIndependent(t *testing.T) {
 		a, b := NewGate(), NewGate()
 		ra, rb := startWaiters(a, 2), startWaiters(b, 2)
 		synctest.Wait()
-		if ra.Load()+rb.Load() != 0 {
-			t.Fatal("Wait returned before Open: Wait should block until the gate is opened")
+		if r := ra.Load() + rb.Load(); r != 0 {
+			t.Fatalf("%d of 4 Wait calls returned before either Gate was opened, want 0: Wait should block until the gate is opened", r)
 		}
-		a.Open()
+		if !open(t, a) {
+			return
+		}
 		synctest.Wait()
 		if r := rb.Load(); r != 0 {
 			t.Errorf("opening one Gate released %d goroutines waiting on another, want 0: two Gates should be independent", r)
 		}
 		if r := ra.Load(); r != 2 {
 			t.Errorf("after Open, %d of 2 waiters were released, want both", r)
-			unstick(a, 2)
+			unstick(a, 2-int(r))
 		}
-		b.Open()
+		if !open(t, b) {
+			return
+		}
 		synctest.Wait()
 		if r := rb.Load(); r != 2 {
 			t.Errorf("after opening the second Gate, %d of 2 of its waiters were released, want both", r)
-			unstick(b, 2)
+			unstick(b, 2-int(r))
 		}
 	})
 }
@@ -141,7 +168,10 @@ func TestGateClosesAChannel(t *testing.T) {
 			return true
 		})
 	}
-	if chans == 0 || closes == 0 {
-		t.Error("found no channel, or no close: the spec asks Open to close a channel that Wait receives from")
+	if chans == 0 {
+		t.Error("found no channel: the spec asks Open to close a channel that Wait receives from")
+	}
+	if closes == 0 {
+		t.Error("found no close: the spec asks Open to close a channel that Wait receives from")
 	}
 }
