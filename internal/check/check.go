@@ -105,13 +105,20 @@ func (o *Outcome) Has(p Problem) bool {
 	return false
 }
 
-// Summary is a short human-readable description of the outcome.
+// Summary is a short human-readable description of the outcome: its
+// parts on one line.
 func (o *Outcome) Summary() string {
+	return strings.Join(o.Parts(), "; ")
+}
+
+// Parts are the problems the outcome shows, each a short phrase, worst
+// first; a pass or a build failure is one part.
+func (o *Outcome) Parts() []string {
 	if o.CompileError != "" {
-		return "build failed"
+		return []string{"build failed"}
 	}
 	if o.Passed {
-		return fmt.Sprintf("all checks passed (%s)", o.Duration.Round(100*time.Millisecond))
+		return []string{fmt.Sprintf("all checks passed (%s)", o.Duration.Round(100*time.Millisecond))}
 	}
 	var parts []string
 	if o.Panic != "" {
@@ -153,7 +160,7 @@ func (o *Outcome) Summary() string {
 	if len(parts) == 0 {
 		parts = append(parts, "tests failed")
 	}
-	return strings.Join(parts, "; ")
+	return parts
 }
 
 // plural is n and the noun, with an s unless n is 1.

@@ -4,12 +4,31 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 )
 
 var fast = Settings{CPU: "1,4", Count: 2, Timeout: 5 * time.Second}
+
+func TestPartsAndSummary(t *testing.T) {
+	o := &Outcome{TimedOut: "10s", Running: []string{"TestWidget"}, Deadlocked: true, Races: 1,
+		FailedTests: []string{"TestWidget", "TestOther"}}
+	want := []string{"TestWidget timed out after 10s: blocked, or too slow", "1 data race", "failed: TestOther"}
+	if got := o.Parts(); !slices.Equal(got, want) {
+		t.Errorf("Parts() = %q, want %q", got, want)
+	}
+	if got := o.Summary(); got != strings.Join(want, "; ") {
+		t.Errorf("Summary() = %q", got)
+	}
+	if got := (&Outcome{CompileError: "x"}).Parts(); !slices.Equal(got, []string{"build failed"}) {
+		t.Errorf("compile error: Parts() = %q", got)
+	}
+	if got := (&Outcome{}).Parts(); !slices.Equal(got, []string{"tests failed"}) {
+		t.Errorf("no detail: Parts() = %q", got)
+	}
+}
 
 func pkg(code, test string) Files {
 	return Files{
