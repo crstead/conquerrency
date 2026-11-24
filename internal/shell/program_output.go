@@ -47,11 +47,19 @@ func programText(output string, err error) string {
 		}
 		trace = append(trace, l)
 	}
-	trace, _ = condenseOther(trace)
-	trace = capLines(trace, shownLines, false, "")
+	// The headline says what the goroutines in the dump are about.
+	ctx := otherSection
+	switch {
+	case errors.Is(err, check.ErrStillRunning) || strings.Contains(head, "deadlock"):
+		ctx = blockedSection
+	case strings.HasPrefix(head, "✗ panic: ") || strings.HasPrefix(head, "✗ fatal error: "):
+		ctx = panicSection
+	}
+	secs := &sections{}
+	condenseOther(trace, secs, ctx)
 	out := strings.Join(append(lines[:cut:cut], head), "\n")
-	if len(trace) > 0 {
-		out += "\n" + indent(strings.Join(trace, "\n"))
+	if body := capBody(secs.render(nil), shownLines, false, ""); len(body) > 0 {
+		out += "\n\n" + strings.Join(body, "\n")
 	}
 	return out
 }

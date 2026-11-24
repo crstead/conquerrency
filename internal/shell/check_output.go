@@ -29,33 +29,74 @@ var (
 	pcOffset     = regexp.MustCompile(`\s\+0x[0-9a-fA-F]+(?: fp=0x\S+ sp=0x\S+ pc=0x\S+)?$`)
 	recovered    = regexp.MustCompile(`\s*\[recovered(?:, repanicked)?\]`)
 	raceAddr     = regexp.MustCompile(` at 0x[0-9a-fA-F]+ by `)
+	raceCreated  = regexp.MustCompile(`^(Goroutine \d+) \([^)]*\) created at:$`)
 	gHeader      = regexp.MustCompile(`^goroutine (\d+)(?: gp=\S+ m=\S+(?: mp=\S+)?)? \[(.*)\]:$`)
 	leakHeader   = regexp.MustCompile(`^\[?\s*Goroutine (\d+) in state ([^,]+), with .* on top of the stack:$`)
 	stateNoise   = regexp.MustCompile(` \(durable\)|, synctest bubble \d+|, \d+ minutes|, locked to thread`)
 	goroutineRef = regexp.MustCompile(`goroutine \d+`)
+	createdIn    = regexp.MustCompile(` in goroutine \d+$`)
+	timeoutPanic = regexp.MustCompile(`^panic: test timed out after `)
 )
 
 const raceDelim = "=================="
 
+// raceNote is the message the testing package adds to a test with a data
+// race; the race report says more.
+const raceNote = "race detected during execution of test"
+
 // checkText is an Outcome as text: the summary, and on failure the
-// condensed output, cut to max lines. log is where the full output is
-// saved, named when lines are left out; empty if it isn't saved.
-func checkText(o *check.Outcome, max int, log string) string {
+// condensed output in sections, cut to max lines. log is where the full
+// output is saved, named when lines are left out; empty if it isn't
+// saved. f, if not nil, styles the section labels and gives the measure
+// long lines wrap at; without it the text is plain, as the Tutor gets it.
+func checkText(o *check.Outcome, max int, log string, f *textFormat) string {
 	if o.Passed {
 		return "✓ " + o.Summary()
 	}
-	var lines []string
-	cut := false
 	if o.CompileError != "" {
-		lines = cleanLines(o.CompileError)
-	} else {
-		lines, cut = condense(o.Output)
+		lines := capLines(cleanLines(o.CompileError), max, false, log)
+		if len(lines) == 0 {
+			return "✗ " + o.Summary()
+		}
+		return "✗ " + o.Summary() + "\n" + indent(strings.Join(lines, "\n"))
 	}
-	lines = capLines(lines, max, cut, log)
-	if len(lines) == 0 {
-		return "✗ " + o.Summary()
+	secs, cut := condense(o.Output)
+	out := summaryLines(o.Parts(), f)
+	if body := capBody(secs.render(f), max, cut, log); len(body) > 0 {
+		out = append(append(out, ""), body...)
 	}
-	return "✗ " + o.Summary() + "\n" + indent(strings.Join(lines, "\n"))
+	return strings.Join(out, "\n")
+}
+
+// summaryLines is the ✗ line: the one problem, or how many there are and
+// a bullet for each.
+func summaryLines(parts []string, f *textFormat) []string {
+	if len(parts) == 1 {
+		return []string{"✗ " + parts[0]}
+	}
+	out := []string{"✗ " + count(len(parts), "problem")}
+	for _, p := range parts {
+		out = append(out, hanging("  • ", "    ", p, f)...)
+	}
+	return out
+}
+
+// hanging is text after first, wrapped at f's measure (if f isn't nil)
+// with every later line after rest, which is all spaces.
+func hanging(first, rest, text string, f *textFormat) []string {
+	if f != nil {
+		text = f.wrap(text, len(rest))
+	}
+	lines := strings.Split(text, "\n")
+	for i, l := range lines {
+		if i == 0 {
+			l = first + l
+		} else {
+			l = rest + l
+		}
+		lines[i] = strings.TrimRight(l, " ")
+	}
+	return lines
 }
 
 // capLines keeps at most max lines, saying how many more there are and
@@ -71,6 +112,36 @@ func capLines(lines []string, max int, cut bool, log string) []string {
 	}
 	if cut && log != "" {
 		lines = append(lines, "(full output in "+log+")")
+	}
+	return lines
+}
+
+// capBody keeps at most limit lines of the sections, as capLines does,
+// with the note a blank line below them. Blank lines left out aren't
+// counted.
+func capBody(lines []string, limit int, cut bool, log string) []string {
+	if len(lines) == 0 {
+		return nil
+	}
+	if len(lines) > limit {
+		more := 0
+		for _, l := range lines[limit:] {
+			if l != "" {
+				more++
+			}
+		}
+		kept := lines[:limit:limit]
+		for len(kept) > 0 && kept[len(kept)-1] == "" {
+			kept = kept[:len(kept)-1]
+		}
+		tail := "  … " + count(more, "more line")
+		if log != "" {
+			tail += " in " + log
+		}
+		return append(kept, "", tail)
+	}
+	if cut && log != "" {
+		lines = append(lines, "", "  (full output in "+log+")")
 	}
 	return lines
 }
@@ -109,6 +180,94 @@ func cleanLines(s string) []string {
 	return keep
 }
 
+// A section of the condensed report: what kind of output it holds.
+type sectionKind int
+
+const (
+	testsSection   sectionKind = iota // failing tests and their messages
+	raceSection                       // the first data race report
+	blockedSection                    // goroutines in a timeout's or deadlock's dump
+	leakedSection                     // goroutines goleak found after the tests
+	panicSection                      // a panic and its goroutines
+	otherSection                      // anything else
+	numSections
+)
+
+var sectionNames = [numSections]string{
+	"Failing tests", "Data race", "Goroutines still blocked", "Goroutines left running", "Panic", "Other output",
+}
+
+// A row is one line of a stanza: a frame or message (with a location,
+// aligned in a column across the section), a further line of a message
+// (under its text), or plain text.
+type row struct {
+	depth int    // 0 for the head of a stanza, 1 beneath it
+	loc   string // file:line
+	text  string
+	cont  bool // a further line of the message above
+	wrap  bool // may wrap at the measure
+}
+
+// A stanza is one failing test, goroutine, race report or run of lines.
+type stanza []row
+
+// sections holds the stanzas of each section, in order.
+type sections [numSections][]stanza
+
+func (s *sections) add(k sectionKind, b stanza) { s[k] = append(s[k], b) }
+
+// render lays the sections out: each under its label, a blank line from
+// the next; stanzas of more than one line a blank line apart.
+func (s *sections) render(f *textFormat) []string {
+	var out []string
+	for k, blocks := range s {
+		if len(blocks) == 0 {
+			continue
+		}
+		if len(out) > 0 {
+			out = append(out, "")
+		}
+		label := sectionNames[k]
+		if f != nil {
+			label = f.sectionLabel(label, 2)
+		}
+		out = append(out, "  "+label)
+		w := 0
+		for _, b := range blocks {
+			for _, r := range b {
+				w = max(w, len(r.loc))
+			}
+		}
+		for i, b := range blocks {
+			if i > 0 && (len(b) > 1 || len(blocks[i-1]) > 1) {
+				out = append(out, "")
+			}
+			for _, r := range b {
+				out = append(out, r.render(w, f)...)
+			}
+		}
+	}
+	return out
+}
+
+// render lays a row out with locations w wide.
+func (r row) render(w int, f *textFormat) []string {
+	pad := strings.Repeat(" ", 4+2*r.depth)
+	first, rest := pad, pad+"  "
+	switch {
+	case r.loc != "":
+		first = pad + r.loc + strings.Repeat(" ", w-len(r.loc)+2)
+		rest = pad + strings.Repeat(" ", w+2)
+	case r.cont:
+		first = pad + strings.Repeat(" ", w+2)
+		rest = first
+	}
+	if !r.wrap {
+		f = nil
+	}
+	return hanging(first, rest, r.text, f)
+}
+
 // A message is one t.Error or t.Log call: a file:line, the text, and any
 // further lines of the text.
 type message struct {
@@ -127,11 +286,11 @@ type testGroup struct {
 	msgs   []*message
 }
 
-// condense turns go test output into a short report: each failing test
-// with its first few distinct messages, then the rest of the output (panics,
-// goroutine dumps, data races, leaks) without noise. It reports whether
-// anything was collapsed or left out beyond noise.
-func condense(raw string) (lines []string, cut bool) {
+// condense turns go test output into a short report in sections: each
+// failing test with its first few distinct messages, then the rest of the
+// output (data races, goroutine dumps, leaks, panics) without noise. It
+// reports whether anything was collapsed or left out beyond noise.
+func condense(raw string) (secs *sections, cut bool) {
 	var order []string
 	groups := map[string]*testGroup{}
 	group := func(name string) *testGroup {
@@ -189,29 +348,32 @@ func condense(raw string) (lines []string, cut bool) {
 		}
 	}
 
+	secs = &sections{}
 	for _, name := range order {
 		g := groups[name]
 		if !g.failed {
 			continue
 		}
-		// A test that failed only through its subtests adds nothing.
-		if len(g.msgs) == 0 && slices.ContainsFunc(order, func(o string) bool {
-			return strings.HasPrefix(o, name+"/") && groups[o].failed
-		}) {
+		// A test without messages adds nothing to the summary: it failed
+		// through its subtests, a race, a panic or the timeout, shown
+		// elsewhere.
+		msgs := slices.DeleteFunc(g.msgs, func(m *message) bool {
+			return len(m.lines) == 1 && strings.Contains(m.lines[0], raceNote)
+		})
+		if len(msgs) == 0 {
 			continue
 		}
-		lines = append(lines, "--- FAIL: "+name)
-		gl, gcut := groupLines(g.msgs)
-		lines = append(lines, gl...)
+		rows, gcut := groupRows(msgs)
+		secs.add(testsSection, append(stanza{{text: name}}, rows...))
 		cut = cut || gcut
 	}
-	ol, ocut := condenseOther(other)
-	return append(lines, ol...), cut || ocut
+	ocut := condenseOther(other, secs, otherSection)
+	return secs, cut || ocut
 }
 
-// groupLines shows a failing test's first few distinct messages, each
+// groupRows shows a failing test's first few distinct messages, each
 // with how many more are like it.
-func groupLines(msgs []*message) (lines []string, cut bool) {
+func groupRows(msgs []*message) (rows stanza, cut bool) {
 	type kind struct {
 		first *message
 		n     int
@@ -233,34 +395,64 @@ func groupLines(msgs []*message) (lines []string, cut bool) {
 			for _, k := range kinds[i:] {
 				rest += k.n
 			}
-			lines = append(lines, "    … and "+count(rest, "more message"))
-			return lines, true
+			return append(rows, row{depth: 1, text: "… and " + count(rest, "more message")}), true
 		}
-		lines = append(lines, "    "+k.first.loc+": "+k.first.lines[0])
+		rows = append(rows, row{depth: 1, loc: k.first.loc, text: k.first.lines[0], wrap: true})
 		for _, l := range k.first.lines[1:] {
-			lines = append(lines, "        "+l)
+			rows = append(rows, row{depth: 1, cont: true, text: l, wrap: true})
 		}
 		if k.n > 1 {
-			lines = append(lines, "    … and "+count(k.n-1, "more")+" like this")
+			rows = append(rows, row{depth: 1, text: "… and " + count(k.n-1, "more") + " like this"})
 			cut = true
 		}
 	}
-	return lines, cut
+	return rows, cut
 }
 
-// A chunk is some lines of output, and how many more like them were left
-// out.
+// How a chunk says how many more like it were left out.
+type moreStyle int
+
+const (
+	moreInHead moreStyle = iota // on its first line: a goroutine
+	moreRaces                   // a line after it: a race report
+	moreLines                   // a line after it: a plain line
+)
+
+// A chunk is a stanza for a section, and how many more like it were left
+// out. Plain lines (loose) in a row join one stanza.
 type chunk struct {
-	lines    []string
-	key      string
-	more     int
-	moreText func(n int) string
+	sec   sectionKind
+	rows  stanza
+	key   string
+	loose bool
+	more  int
+	style moreStyle
 }
 
-// condenseOther condenses output outside test messages: the first data
-// race report, goroutine dumps without library frames and with repeated
-// goroutines collapsed, and other lines without noise.
-func condenseOther(in []string) (lines []string, cut bool) {
+// withMore is the chunk's rows, saying how many more there were.
+func (c *chunk) withMore() stanza {
+	if c.more == 0 {
+		return c.rows
+	}
+	rows := slices.Clone(c.rows)
+	switch c.style {
+	case moreInHead:
+		rows[0].text += " · and " + count(c.more, "more") + " like this"
+	case moreRaces:
+		rows = append(rows, row{text: "… and " + count(c.more, "more data race report")})
+	case moreLines:
+		rows = append(rows, row{depth: rows[0].depth, text: "… and " + count(c.more, "more") + " like this"})
+	}
+	return rows
+}
+
+// condenseOther condenses output outside test messages into secs: the
+// first data race report, goroutine dumps without library frames and with
+// repeated goroutines collapsed, panics, and other lines without noise.
+// What a dump is about (a timeout, a deadlock, a leak, a panic) is said
+// by a line before it, or by ctx, the section goroutines go to until such
+// a line; lines the summary already says are dropped.
+func condenseOther(in []string, secs *sections, ctx sectionKind) (cut bool) {
 	var chunks []*chunk
 	var race *chunk
 	goroutines := map[string]*chunk{}
@@ -273,7 +465,7 @@ func condenseOther(in []string) (lines []string, cut bool) {
 				j++
 			}
 			if race == nil {
-				race = &chunk{lines: raceReport(in[i+1 : j]), moreText: func(n int) string { return "… and " + count(n, "more data race report") }}
+				race = &chunk{sec: raceSection, rows: raceBlock(in[i+1 : j]), style: moreRaces}
 				chunks = append(chunks, race)
 			} else {
 				race.more++
@@ -293,16 +485,18 @@ func condenseOther(in []string) (lines []string, cut bool) {
 			if len(frames) == 0 || harnessOnly(frames) {
 				continue
 			}
-			key := state + "\n" + goroutineRef.ReplaceAllString(strings.Join(frames, "\n"), "goroutine #")
-			if c, ok := goroutines[key]; ok {
+			rows := append(stanza{{text: "goroutine " + id + " · " + state}}, frameRows(frames)...)
+			var key strings.Builder
+			fmt.Fprintf(&key, "%d\n%s", ctx, state)
+			for _, r := range rows[1:] {
+				key.WriteString("\n" + r.loc + " " + goroutineRef.ReplaceAllString(r.text, "goroutine #"))
+			}
+			if c, ok := goroutines[key.String()]; ok {
 				c.more++
 				continue
 			}
-			c := &chunk{
-				lines:    append([]string{"goroutine " + id + " [" + state + "]:"}, frames...),
-				moreText: func(n int) string { return "… and " + count(n, "more goroutine") + " like this" },
-			}
-			goroutines[key] = c
+			c := &chunk{sec: ctx, rows: rows, style: moreInHead}
+			goroutines[key.String()] = c
 			chunks = append(chunks, c)
 			continue
 		}
@@ -311,25 +505,52 @@ func condenseOther(in []string) (lines []string, cut bool) {
 		case t == "" || t == "]" || t == "PASS" || t == "FAIL" || strings.HasPrefix(t, "ok ") ||
 			strings.HasPrefix(t, "FAIL\t") || strings.HasPrefix(t, "exit status "):
 			continue
+		case timeoutPanic.MatchString(line):
+			// The summary names the timeout and the tests it caught.
+			ctx = blockedSection
+			for i < len(in) && strings.HasPrefix(in[i], "\t") {
+				i++
+			}
+			continue
+		case strings.Contains(t, "all goroutines are asleep") || strings.Contains(t, "all goroutines in bubble are blocked"):
+			ctx = blockedSection
+			continue
+		case strings.Contains(t, "blocked goroutines remain") || strings.Contains(t, "found unexpected goroutines"):
+			ctx = leakedSection
+			continue
+		case strings.HasPrefix(line, "panic: "):
+			ctx = panicSection
 		case strings.HasPrefix(line, "\t") && isLibrary(line):
 			continue // a library location outside a goroutine's stack
 		}
-		line = cleanFrameLine(line)
-		key := digitRun.ReplaceAllString(line, "#")
-		if n := len(chunks); n > 0 && chunks[n-1].key == key {
+		sec := otherSection
+		if ctx == panicSection {
+			sec = panicSection
+		}
+		r := row{text: cleanFrameLine(t), wrap: true}
+		if t != line {
+			r.depth = 1
+		}
+		key := fmt.Sprintf("%d %d %s", sec, r.depth, digitRun.ReplaceAllString(r.text, "#"))
+		if n := len(chunks); n > 0 && chunks[n-1].loose && chunks[n-1].key == key {
 			chunks[n-1].more++
 			continue
 		}
-		chunks = append(chunks, &chunk{lines: []string{line}, key: key, moreText: func(n int) string { return "… and " + count(n, "more") + " like this" }})
+		chunks = append(chunks, &chunk{sec: sec, rows: stanza{r}, key: key, loose: true, style: moreLines})
 	}
-	for _, c := range chunks {
-		lines = append(lines, c.lines...)
+	for i, c := range chunks {
 		if c.more > 0 {
-			lines = append(lines, c.moreText(c.more))
 			cut = true
 		}
+		rows := c.withMore()
+		n := len(secs[c.sec])
+		if c.loose && i > 0 && chunks[i-1].loose && chunks[i-1].sec == c.sec && n > 0 {
+			secs[c.sec][n-1] = append(secs[c.sec][n-1], rows...)
+			continue
+		}
+		secs.add(c.sec, rows)
 	}
-	return lines, cut
+	return cut
 }
 
 // goroutineHeader parses the line that starts a goroutine's stack, from a
@@ -350,11 +571,14 @@ func isGoroutineHeader(line string) bool {
 	return ok
 }
 
-// harnessOnly reports whether a goroutine's frames (function and location
-// pairs) are all in conq's own TestMain: nothing the learner wrote.
-func harnessOnly(frames []string) bool {
-	for i := 1; i < len(frames); i += 2 {
-		if !strings.Contains(frames[i], check.LeakFile) {
+// A frame is a function line of a stack and its location, file:line.
+type frame struct{ fn, loc string }
+
+// harnessOnly reports whether a goroutine's frames are all in conq's own
+// TestMain: nothing the learner wrote.
+func harnessOnly(frames []frame) bool {
+	for _, f := range frames {
+		if !strings.Contains(f.loc, check.LeakFile) {
 			return false
 		}
 	}
@@ -363,8 +587,8 @@ func harnessOnly(frames []string) bool {
 
 // stackFrames keeps the frames of a goroutine stack in the learner's and
 // test files: pairs of a function line and a tab-indented location.
-func stackFrames(block []string) []string {
-	var out []string
+func stackFrames(block []string) []frame {
+	var out []frame
 	for i := 0; i < len(block); i++ {
 		fn := block[i]
 		if strings.HasPrefix(fn, "\t") {
@@ -376,41 +600,93 @@ func stackFrames(block []string) []string {
 			if isLibrary(loc) {
 				continue
 			}
-			out = append(out, cleanFrameLine(fn), cleanFrameLine(loc))
+			out = append(out, frame{fn, cleanLoc(loc)})
 		}
 	}
 	return out
 }
 
-// raceReport is a data race report (without its delimiters) with only the
-// frames in the learner's and test files, and without addresses.
-func raceReport(block []string) []string {
-	type section struct {
-		header string
-		frames []string
+// frameRows is one row per frame: the location and the function, or
+// where the goroutine was created.
+func frameRows(frames []frame) stanza {
+	var rows stanza
+	for _, f := range frames {
+		if by, ok := strings.CutPrefix(strings.TrimSpace(f.fn), "created by "); ok {
+			by = funcName(createdIn.ReplaceAllString(by, ""))
+			rows = append(rows, row{depth: 1, text: "created by " + by + " at " + f.loc})
+			continue
+		}
+		rows = append(rows, row{depth: 1, loc: f.loc, text: funcName(f.fn)})
 	}
-	var secs []*section
-	for i := 0; i < len(block); i++ {
-		line := block[i]
-		switch {
-		case strings.TrimSpace(line) == "":
-		case !strings.HasPrefix(line, " "):
-			secs = append(secs, &section{header: raceAddr.ReplaceAllString(line, " by ")})
-		case len(secs) > 0 && i+1 < len(block) && strings.HasPrefix(block[i+1], "    "):
-			loc := block[i+1]
-			i++
-			if !isLibrary(loc) {
-				s := secs[len(secs)-1]
-				s.frames = append(s.frames, cleanFrameLine(line), cleanFrameLine(loc))
+	return rows
+}
+
+// funcName is a stack's function line without its arguments or the
+// exercise's package.
+func funcName(fn string) string {
+	fn = strings.TrimSpace(fn)
+	if strings.HasSuffix(fn, ")") {
+		depth := 0
+	scan:
+		for i := len(fn) - 1; i >= 0; i-- {
+			switch fn[i] {
+			case ')':
+				depth++
+			case '(':
+				if depth--; depth == 0 {
+					fn = fn[:i]
+					break scan
+				}
 			}
 		}
 	}
-	var out []string
-	for _, s := range secs {
-		if len(s.frames) > 0 || strings.HasPrefix(s.header, "WARNING:") {
-			out = append(out, s.header)
-			out = append(out, s.frames...)
+	if s, ok := strings.CutPrefix(fn, check.ModulePath+"."); ok {
+		return s
+	}
+	return strings.TrimPrefix(fn, check.ModulePath+"/")
+}
+
+// cleanLoc is a frame's location without indentation or program-counter
+// offset.
+func cleanLoc(loc string) string {
+	return pcOffset.ReplaceAllString(strings.TrimSpace(loc), "")
+}
+
+// raceBlock is a data race report (without its delimiters) with only the
+// frames in the learner's and test files, and without addresses: each
+// access or creation, and its frames beneath it.
+func raceBlock(report []string) stanza {
+	type part struct {
+		header string
+		frames []frame
+	}
+	var parts []*part
+	for i := 0; i < len(report); i++ {
+		line := report[i]
+		switch {
+		case strings.TrimSpace(line) == "":
+		case !strings.HasPrefix(line, " "):
+			h := raceAddr.ReplaceAllString(line, " by ")
+			h = raceCreated.ReplaceAllString(h, "$1 created at")
+			parts = append(parts, &part{header: strings.TrimSuffix(h, ":")})
+		case len(parts) > 0 && i+1 < len(report) && strings.HasPrefix(report[i+1], "    "):
+			loc := report[i+1]
+			i++
+			if !isLibrary(loc) {
+				p := parts[len(parts)-1]
+				p.frames = append(p.frames, frame{line, cleanLoc(loc)})
+			}
 		}
+	}
+	var out stanza
+	for _, p := range parts {
+		if len(p.frames) > 0 {
+			out = append(out, row{text: p.header})
+			out = append(out, frameRows(p.frames)...)
+		}
+	}
+	if len(out) == 0 {
+		out = stanza{{text: "(no frames in your code or the tests)"}}
 	}
 	return out
 }

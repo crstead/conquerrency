@@ -609,7 +609,7 @@ func (s *Session) tutorInput() tutor.Input {
 	code, _ := workspace.Code(a.dir)
 	in := tutor.Input{Exercise: a.ex, ConceptTitle: k.Title, Code: code, Run: a.lastRun, Transcript: a.st.Transcript}
 	if o := a.lastCheck; o != nil {
-		in.Check = checkText(o, tutorLines, "")
+		in.Check = checkText(o, tutorLines, "", nil)
 	}
 	return in
 }
@@ -706,15 +706,16 @@ func (s *Session) check(ctx context.Context, out io.Writer) {
 		return
 	}
 	if o, log, ok := s.runChecks(ctx, code, out); ok {
-		report(o, log, out)
+		report(o, log, out, &s.text)
 		s.chatTurn("mark", checkMark(o))
 	}
 }
 
 // report prints an Outcome: the summary, and the condensed output on
-// failure. log is the full output's path, if it's saved.
-func report(o *check.Outcome, log string, out io.Writer) {
-	fmt.Fprintln(out, checkText(o, shownLines, log))
+// failure, in f's style and measure. log is the full output's path, if
+// it's saved.
+func report(o *check.Outcome, log string, out io.Writer, f *textFormat) {
+	fmt.Fprintln(out, checkText(o, shownLines, log, f))
 }
 
 func indent(s string) string {
@@ -755,7 +756,7 @@ func (s *Session) run(ctx context.Context, out io.Writer) {
 		fmt.Fprintln(out, "Couldn't run:", err)
 		return
 	}
-	report(o, "", out)
+	report(o, "", out, &s.text)
 }
 
 // runProgram runs the code as a program for up to 10s and shows how it
@@ -799,7 +800,7 @@ func (s *Session) verdict(ctx context.Context, out io.Writer) {
 				return
 			}
 			if o.Passed {
-				report(o, "", out)
+				report(o, "", out, &s.text)
 			} else {
 				fmt.Fprintln(out, "✗ "+o.Summary()+"\n  (/check shows the details)")
 			}
