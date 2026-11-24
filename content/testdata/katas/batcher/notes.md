@@ -1,0 +1,6 @@
+- One timer, made stopped and started (`Reset`) when a batch gets its first item: `maxWait` is how long the oldest item may wait, so the clock belongs to the batch, not to the latest item or to a fixed tick.
+- Stop the timer when a batch is flushed for being full. Otherwise it fires for the batch that's gone and flushes the next one early. Since Go 1.23 a stopped timer never delivers a stale value, so no draining is needed.
+- The timer only runs while the batch has items, so its case never sees an empty batch. With a ticker you'd need a length check, and the delay would depend on where in the tick the first item landed.
+- Flush the tail when `in` is closed. Check `ok`: a closed channel is always ready, so without it the loop spins on zero values.
+- Start each batch with a new slice (`batch = nil`). `batch = batch[:0]` reuses the backing array, so the next batch's appends overwrite a slice the callee still holds: wrong data, and a data race if it's read on another goroutine.
+- `time.After` in the `select` restarts the wait on every item, which makes it a debounce: a steady trickle is never flushed until it stops.

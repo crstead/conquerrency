@@ -1,0 +1,6 @@
+id = "user-roles"
+title = "Checking roles in the back office"
+kind = "analysis"
+concept = "single-flight-sharing"
+difficulty = 2
+claims = ["race"]

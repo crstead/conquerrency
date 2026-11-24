@@ -1,0 +1,6 @@
+id = "log-shipper"
+title = "Shipping order logs to the aggregator"
+kind = "analysis"
+concept = "batching-flush"
+difficulty = 2
+claims = ["race"]

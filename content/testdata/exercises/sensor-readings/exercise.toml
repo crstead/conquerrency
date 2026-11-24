@@ -1,0 +1,6 @@
+id = "sensor-readings"
+title = "Storing freezer temperatures"
+kind = "construction"
+concept = "batching-flush"
+difficulty = 1
+claims = []

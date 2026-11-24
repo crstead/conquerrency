@@ -1,0 +1,6 @@
+id = "shipping-quote"
+title = "Shipping quotes at checkout"
+kind = "construction"
+concept = "single-flight-sharing"
+difficulty = 2
+claims = []
