@@ -269,7 +269,7 @@ func TestPracticeAndStats(t *testing.T) {
 	e.must("/practice nothing-like-this", "No Topic or Concept matches")
 	e.must("/practice channels", "Enqueue every job up front")
 	e.do("/giveup")
-	e.must("/stats", "●○○○○ 1/5  Buffered vs unbuffered blocking", "Not started: 21 of 22", "Most missed Concepts")
+	e.must("/stats", "1 of 6 Concepts · 0 passed", "●○○○○ 1/5  Buffered vs unbuffered blocking", "NEEDS WORK")
 }
 
 // With little history, /stats says so in a line or two rather than
@@ -285,8 +285,8 @@ func TestStatsWhenSparse(t *testing.T) {
 	}
 	e := drillEnv(t)
 	out := e.must("/stats", fmt.Sprintf("No Concepts started yet (%d to go).", len(e.cat.Concepts)),
-		"/next starts your first exercise.", fmt.Sprintf("Drills: none started yet (%d to make fluent). /drill practises them.", len(e.cat.Drills)))
-	lacks(t, out, "Concepts by Mastery", "Not started:", "0 fluent", "Upcoming Reviews", "Most missed")
+		"/next starts your first exercise.", fmt.Sprintf("0 of %d fluent · 0 learning", len(e.cat.Drills)))
+	lacks(t, out, "BY TOPIC", "ACTIVITY", "REVIEWS AHEAD", "NEEDS WORK", "\nDRILLS")
 
 	e.do("/next")
 	out = e.must("/stats", "No Concepts started yet")

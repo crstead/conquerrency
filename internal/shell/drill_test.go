@@ -131,7 +131,7 @@ func TestDrillSessionEndToEnd(t *testing.T) {
 	}
 	// No limit on learning Drills.
 	e.do("/giveup")
-	e.must("/stats", fmt.Sprintf("Drills: 0 fluent · 3 learning · %d not started · 0 due for maintenance", len(e.cat.Drills)-3))
+	e.must("/stats", fmt.Sprintf("0 of %d fluent · 3 learning", len(e.cat.Drills)))
 }
 
 // A Drill session never offers a Drill again on a day it has had a Rep,
@@ -294,7 +294,7 @@ func TestCleanFirstRepIsFluentAndMaintenanceComesBack(t *testing.T) {
 	if r := e.reps()[2]; !r.Maintenance || r.Clean {
 		t.Fatalf("maintenance rep = %+v", r)
 	}
-	e.must("/stats", "Drills: 0 fluent · 1 learning")
+	e.must("/stats", fmt.Sprintf("0 of %d fluent · 1 learning", len(e.cat.Drills)))
 }
 
 func TestReference(t *testing.T) {

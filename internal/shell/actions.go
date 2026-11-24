@@ -42,7 +42,7 @@ var commands = []command{
 	{name: "/giveup", desc: "the Reference solution or Canonical version (a fail)", group: groupWorking},
 	{name: "/reference", desc: "the last Drill's Canonical version, once seen", group: groupWorking},
 	{name: "/map", desc: "the roadmap: where you are and what's left", group: groupProgress},
-	{name: "/stats", desc: "Mastery, upcoming Reviews, most missed, Drills", group: groupProgress},
+	{name: "/stats", desc: "progress, Topics, trends, Reviews ahead, Drills", group: groupProgress},
 	{name: "/reset", arg: "<concept>", desc: "start a Concept over; your history is kept", group: groupProgress},
 	{name: "/edit", desc: "write a long message in $EDITOR", group: groupShell},
 	{name: "/tutor", arg: "[codex|claude|none]", desc: "show or switch the Tutor (saved)", group: groupShell},

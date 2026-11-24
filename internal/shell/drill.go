@@ -546,28 +546,6 @@ func (s *Session) drillHint() string {
 	}
 }
 
-// drillSummary is the /stats line for Drills.
-func (s *Session) drillSummary(states []schedule.DrillState) string {
-	var fluent, learning, notStarted, due int
-	for _, st := range states {
-		switch st.Status {
-		case schedule.DrillFluent:
-			fluent++
-			if st.DueAt(s.now()) {
-				due++
-			}
-		case schedule.DrillLearning:
-			learning++
-		default:
-			notStarted++
-		}
-	}
-	if reps, err := s.log.Reps(); err == nil && len(reps) == 0 {
-		return fmt.Sprintf("Drills: none started yet (%d to make fluent). /drill practises them.", len(states))
-	}
-	return fmt.Sprintf("Drills: %d fluent · %d learning · %d not started · %d due for maintenance", fluent, learning, notStarted, due)
-}
-
 // firstSessionToday reports whether no session has started today, by the
 // date stored in path, and stores today's. An empty path means yes.
 func firstSessionToday(path string, now time.Time) bool {
