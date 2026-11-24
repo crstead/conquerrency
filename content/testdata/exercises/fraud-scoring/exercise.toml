@@ -1,0 +1,5 @@
+id = "fraud-scoring"
+title = "Fraud scores and the admin console"
+kind = "construction"
+concept = "circuit-breaker-state"
+difficulty = 2

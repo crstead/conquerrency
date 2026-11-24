@@ -1,0 +1,6 @@
+id = "tax-service"
+title = "Taxes on hotel bookings"
+kind = "analysis"
+concept = "circuit-breaker-state"
+difficulty = 3
+output = "trial: context deadline exceeded\nbookings after the tax service recovered: 0 taxed, 5 refused\n"

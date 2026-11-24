@@ -1,0 +1,8 @@
+id = "partner-apis"
+title = "An API gateway for partner services"
+kind = "construction"
+concept = "circuit-breaker-state"
+difficulty = 3
+
+[check]
+timeout = "5s"

@@ -1,0 +1,7 @@
+id = "robot-telemetry"
+title = "Robot telemetry on the warehouse dashboard"
+kind = "analysis"
+concept = "pub-sub-fanout"
+difficulty = 2
+claims = ["leak"]
+output = "panels closed, goroutines: 4\n"

@@ -1,0 +1,6 @@
+id = "incident-notify"
+title = "Paging the on-call engineers"
+kind = "analysis"
+concept = "pub-sub-fanout"
+difficulty = 1
+output = "push: alert 20 reached the phones after 1.5s\npush: alerts sent: 20\n"
