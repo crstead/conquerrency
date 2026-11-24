@@ -34,13 +34,16 @@ type State struct {
 
 // RepState is what a Rep in progress needs beyond an Attempt's state.
 type RepState struct {
-	Maintenance  bool     `json:"maintenance,omitempty"`   // the Drill was due for maintenance
-	Checks       int      `json:"checks,omitempty"`        // /check runs so far
-	FailedChecks int      `json:"failed_checks,omitempty"` // of which failed
-	Tutored      bool     `json:"tutored,omitempty"`       // a message went to the Tutor
-	Reference    bool     `json:"reference,omitempty"`     // the Canonical version was shown
-	Done         int      `json:"done,omitempty"`          // Reps of this Drill session before this one
-	Queue        []string `json:"queue,omitempty"`         // Drills for the rest of the Drill session
+	Maintenance  bool `json:"maintenance,omitempty"`   // the Drill was due for maintenance
+	Checks       int  `json:"checks,omitempty"`        // /check runs so far
+	FailedChecks int  `json:"failed_checks,omitempty"` // of which failed
+	Tutored      bool `json:"tutored,omitempty"`       // a message went to the Tutor
+	Reference    bool `json:"reference,omitempty"`     // the Canonical version was shown
+	Done         int  `json:"done,omitempty"`          // Reps of this Drill session before this one
+	// Since: Drills skipped today from this time on aren't offered again
+	// in this Drill session; the start of the day, or when a session that
+	// re-offers the day's skipped Drills began.
+	Since time.Time `json:"since,omitzero"`
 }
 
 // ID is the exercise or Drill id, which names the workspace directory.

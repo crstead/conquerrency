@@ -74,7 +74,7 @@ Exercises combine primitives and patterns into increasingly complex problems, ev
 - A **Clean rep** passes on the first `/check`. A Drill is **Fluent** after Clean reps on three different days, or at once if its very first Rep is clean (testing out).
 - The **Canonical version**, with brief notes, is shown after your first-ever pass of a Drill, on Give up, and on request with `/reference` (only for Drills you've passed or given up, ADR 0003; looking at it during a Rep means the Rep isn't clean).
 - There's no limit on how many Drills are learning at once and no daily cap on new ones. Fluent Drills come back for maintenance 7, 21 and then 60 days after becoming fluent (or after their last maintenance Rep); a maintenance Rep that isn't clean returns the Drill to play.
-- A **Drill session** (`/drill`) is open-ended: it keeps offering Reps until you do something else (`/next`, `/practice`, `/quit`). Order: Drills due for maintenance, then learning Drills with no Rep yet today, then new Drills (those tagged with the next new Concept first, then list order). A Drill already done today isn't offered again, since a second Rep the same day doesn't help Fluency. The shell suggests `/drill` at the start of each day's first session but never forces it, and refuses it while an Attempt is in progress. When a Rep ends, the page stays on the Rep just done and Esc opens the next card (`/skip` opens it straight away).
+- A **Drill session** (`/drill`) is open-ended: it keeps offering Reps until you do something else (`/next`, `/practice`, `/quit`). Order: Drills due for maintenance, then learning Drills with no Rep yet today, then new Drills (those tagged with the next new Concept first, then list order). A Drill already done today isn't offered again, since a second Rep the same day doesn't help Fluency, and nor is one skipped today, so the session never hands back the Drill just skipped. The shell suggests `/drill` at the start of each day's first session but never forces it, and refuses it while an Attempt is in progress. When a Rep ends, the page stays on the Rep just done and Esc opens the next card (`/skip` opens it straight away). When a `/skip` leaves no Drill to offer today, the Rep ends as a skip, the session ends, and one line says that's every Drill for today and `/next` gives an exercise. A later `/drill` that day offers the skipped Drills again, in the same order, so you're never locked out; when every Drill has already had its Rep today, `/drill` says so. `/next` and `/practice` during a Rep leave the session: the Rep ends as a skip (logged, counting for nothing), one line says the Drill session ended and the Rep counted as skipped, and the command does as usual. `/drill` during a Rep says you're in one already.
 - Drills may be tagged with Concepts. Tags lock nothing (ADR 0007): when the next new Concept has tagged Drills that aren't fluent, `/next` mentions them and suggests `/drill`.
 - `/stats` has one Drill line: fluent, learning, not started, due for maintenance; before any Rep, just how many there are and `/drill`.
 
@@ -100,9 +100,9 @@ One directory per Drill under `content/testdata/katas/`, listed in order in `kat
 
 | Command | Effect |
 |---|---|
-| `/next` | start the next exercise (refused while one is active) |
-| `/practice <topic\|concept>` | start an exercise from a specific Topic or Concept |
-| `/drill` | start a Drill session (refused while an Attempt is active) |
+| `/next` | start the next exercise (refused while one is active; during a Rep, ends the Drill session, the Rep counting as skipped) |
+| `/practice <topic\|concept>` | start an exercise from a specific Topic or Concept (during a Rep, as `/next`, ends the Drill session first) |
+| `/drill` | start a Drill session (refused while an Attempt is active; during a Rep, says you're in one already) |
 | `/check` | run the Standard checks and Bespoke tests (Construction; for a Drill, a pass ends the Rep) |
 | `/run` | run the code to see its behaviour |
 | `/verdict` | end the Attempt and get the Verdict |

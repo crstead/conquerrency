@@ -515,7 +515,7 @@ func TestStartingOpensOnTheCard(t *testing.T) {
 	}{
 		{"next", newEnv, nil, "/next"},
 		{"practice", newEnv, nil, "/practice " + firstConcept(t)},
-		{"warmup", drillEnv, nil, "/drill"},
+		{"drill", drillEnv, nil, "/drill"},
 		{"skip to the next Rep", drillEnv, []string{"/drill"}, "/skip"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -551,8 +551,9 @@ func TestStartingOpensOnTheCard(t *testing.T) {
 	// Skipping the last Rep starts nothing: its page keeps the echo.
 	k := newTUI(t, drillEnv(t))
 	k.send("/drill")
-	k.send("/skip")
-	k.send("/skip")
+	for range k.m.s.drills {
+		k.send("/skip")
+	}
 	if k.m.card != "" || !strings.Contains(k.transcript(), "> /skip") {
 		t.Error("skipping the last Rep lost its echo")
 	}
@@ -605,14 +606,14 @@ func TestNextRepWaitsBehindEsc(t *testing.T) {
 	u := newTUI(t, e)
 	u.send("/drill")
 	u.send("/giveup")
-	if s := u.transcript(); !strings.Contains(s, "CANONICAL VERSION") || !strings.Contains(s, "Esc opens it") || strings.Contains(s, "Rep 2 of 2 ·") {
+	if s := u.transcript(); !strings.Contains(s, "CANONICAL VERSION") || !strings.Contains(s, "Esc opens it") || strings.Contains(s, "Rep 2 ·") {
 		t.Error("the page isn't only the Rep just given up")
 	}
 	u.key(keyEsc)
 	if !u.m.home || u.m.vp.YOffset() != 0 {
 		t.Fatal("Esc didn't open the next card at its top")
 	}
-	if first := strings.TrimSpace(u.screenLines()[0]); !strings.Contains(first, "Drill · Start N goroutines and wait, with WaitGroup.Go (wait-for-all-go)") || !strings.Contains(u.screen(), "Rep 2 of 2") {
+	if first := strings.TrimSpace(u.screenLines()[0]); !strings.Contains(first, "Drill · Start N goroutines and wait, with WaitGroup.Go (wait-for-all-go)") || !strings.Contains(u.screen(), "Drill session · Rep 2") {
 		t.Errorf("the next card isn't at the top: %q", first)
 	}
 }

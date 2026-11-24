@@ -34,7 +34,7 @@ const (
 var commands = []command{
 	{name: "/next", desc: "start the next exercise", group: groupPractice},
 	{name: "/practice", arg: "<topic|concept>", desc: "start an exercise from a specific Topic or Concept", group: groupPractice},
-	{name: "/drill", desc: "a Drill session: 2 Drill Reps, one after the other", group: groupPractice},
+	{name: "/drill", desc: "a Drill session: Reps one after another, until you move on", group: groupPractice},
 	{name: "/check", desc: "Standard checks and hidden tests (Construction, Drill)", group: groupWorking},
 	{name: "/run", desc: "run the code to see its behaviour", group: groupWorking},
 	{name: "/verdict", desc: "end the Attempt and get the Verdict", group: groupWorking},
@@ -134,7 +134,7 @@ func (s *Session) matchCommands(prefix string) []command {
 	switch {
 	case s.rep != nil:
 		first = []string{"/check", "/run", "/skip", "/giveup"}
-		last = []string{"/next", "/practice", "/drill", "/verdict"}
+		last = []string{"/drill", "/verdict"} // /next and /practice leave the Drill session
 	case s.active != nil:
 		first = []string{"/check", "/run", "/verdict", "/skip", "/giveup"}
 		last = []string{"/next", "/practice", "/drill"}

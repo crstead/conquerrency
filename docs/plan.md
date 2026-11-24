@@ -21,7 +21,7 @@ content/             embed.go (package content); in testdata/ (curriculum.toml, 
 
 ## Phases
 
-Status: phases 0–7 done, first batch written and verified (M4): 24 exercises, then 12 more (an Analysis at Difficulty 1 and a Construction at Difficulty 3 per Concept), 36 in all. Phase 8: the engine is done (loader, selftest, Reps and Drill state, shell) with the first 3 Drills; the other 32 of the first batch are still to be written. Phase 9 (the full-screen shell) is done. Phase 10: the 48 level-2 exercises are written and verified, 84 in all. Phase 11: the 48 level-3 exercises and 3 Drills are written and verified, 132 exercises and 63 Drills in all.
+Status: phases 0–7 done, first batch written and verified (M4): 24 exercises, then 12 more (an Analysis at Difficulty 1 and a Construction at Difficulty 3 per Concept), 36 in all. Phase 8: the engine is done (loader, selftest, Reps and Drill state, shell) with the first 3 Drills; the other 32 of the first batch are still to be written. Phase 9 (the full-screen shell) is done. Phase 10: the 48 level-2 exercises are written and verified, 84 in all. Phase 11: the 48 level-3 exercises and 3 Drills are written and verified, 132 exercises and 63 Drills in all. Phase 12: steps 1–4 are done (Drills, Prerequisites, the map panel, open-ended Drill sessions); step 5 is next.
 
 ### 0. Skeleton
 Go module, `cmd/conq` that prints the splash screen, a `Makefile` (`build`, `test`, `selftest`), a `.gitignore` for `workspace/`.

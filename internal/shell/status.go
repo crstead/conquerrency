@@ -57,7 +57,7 @@ func (s *Session) Summary() string {
 		}
 	}
 	if states, ok := s.drillStates(io.Discard); ok && len(s.drills) > 0 {
-		if n := len(schedule.DrillSession(states, s.now())); n > 0 {
+		if n := s.drillsReady(); n > 0 {
 			lines = append(lines, "Drill session: "+plural(n, "Drill")+" ready.")
 		} else if due := nextMaintenance(states); !due.IsZero() {
 			lines = append(lines, "Next Drill session: "+s.when(due)+".")

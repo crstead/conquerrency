@@ -57,11 +57,11 @@ Each Concept has a **Mastery** from 1 to 5, which sets when its next **Review** 
 
 ### Drills
 
-`/drill` starts a **Drill session** of 2 **Reps**, usually one Drill you're learning and one due for maintenance. It's suggested once a day, never forced.
+`/drill` starts a **Drill session**: **Reps** one after another, until you do something else (`/next` or `/practice` leave it, the Rep in progress counting as skipped). Drills due for maintenance come first, then ones you're learning, then new ones, those for your next Concept first. A Drill is offered once a day, and `/skip` moves straight on. It's suggested once a day, never forced.
 
 - You get stubs and a spec but no tests: your first `/check` is the real test, and a pass ends the Rep. No Verdict, no timer, no effect on Mastery.
 - A **Clean rep** passes on the first `/check` without the Tutor's help. A Drill is **Fluent** after Clean reps on three different days, or at once if your first Rep is clean.
-- At most 2 non-Fluent Drills are learning, in a fixed order. Fluent ones return after 7, 21, then every 60 days; a Rep that isn't clean puts the Drill back to learning.
+- Any number of Drills can be learning. Fluent ones return after 7, 21, then every 60 days; a Rep that isn't clean puts the Drill back to learning.
 - The **Canonical version** appears after your first pass or on `/giveup`; `/reference` shows it again.
 - Drills lock nothing. When the next new Concept has tagged Drills that aren't Fluent, `/next` names them and suggests `/drill`.
 

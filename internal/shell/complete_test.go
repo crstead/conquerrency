@@ -101,7 +101,7 @@ func TestSlashMenuOrderFollowsTheContext(t *testing.T) {
 	}
 	rep := names(e.s.matchCommands("/"))
 	starts(t, rep, "/check", "/run", "/skip", "/giveup")
-	ends(t, rep, "/next", "/practice", "/drill", "/verdict")
+	ends(t, rep, "/drill", "/verdict")
 	if rep[len(rep)-1] != "/verdict" {
 		t.Errorf("in a Rep, /verdict should be last: %v", rep)
 	}

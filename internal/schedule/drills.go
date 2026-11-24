@@ -32,12 +32,8 @@ func (s DrillStatus) String() string {
 	return "not started"
 }
 
-const (
-	// FluentDays is how many different days need a Clean rep for Fluency.
-	FluentDays = 3
-	// MaxLearning is how many non-fluent Drills are introduced at once.
-	MaxLearning = 2
-)
+// FluentDays is how many different days need a Clean rep for Fluency.
+const FluentDays = 3
 
 // MaintenanceIntervals are the days from becoming Fluent to the first
 // maintenance Rep, and from each clean maintenance Rep to the next; the
@@ -76,8 +72,7 @@ func (s DrillState) DueAt(now time.Time) bool {
 // once if its very first Rep is clean. A maintenance Rep (any Rep of a
 // Fluent Drill) that's clean moves the next one further out; one that isn't
 // returns the Drill to play, where it needs Clean reps on FluentDays days
-// again. Started Drills that aren't Fluent are learning; then, while fewer
-// than MaxLearning are, the first Drills not started yet are learning too.
+// again. Started Drills that aren't Fluent are learning, however many.
 func DrillStates(drills []Drill, reps []attempts.Rep, loc *time.Location) []DrillState {
 	byID := map[string]*DrillState{}
 	days := map[string]map[time.Time]bool{} // clean days since going into play
@@ -121,28 +116,15 @@ func DrillStates(drills []Drill, reps []attempts.Rep, loc *time.Location) []Dril
 	}
 
 	out := make([]DrillState, len(drills))
-	learning := 0
 	for i, k := range drills {
 		if s := byID[k.ID]; s != nil {
 			out[i] = *s
 		} else {
 			out[i] = DrillState{ID: k.ID}
 		}
-		switch out[i].Status {
-		case DrillFluent:
+		if out[i].Status == DrillFluent {
 			out[i].CleanDays = 0
 			out[i].Due = startOfDay(out[i].Since, loc).AddDate(0, 0, MaintenanceIntervals[out[i].level])
-		case DrillLearning:
-			learning++
-		}
-	}
-	for i := range out {
-		if learning >= MaxLearning {
-			break
-		}
-		if out[i].Status == DrillNotStarted {
-			out[i].Status = DrillLearning
-			learning++
 		}
 	}
 	return out
@@ -159,39 +141,44 @@ type RepPick struct {
 	Maintenance bool // a Fluent Drill due for maintenance
 }
 
-// DrillSessionSize is how many Reps a Drill session has.
-const DrillSessionSize = 2
-
-// DrillSession picks the Reps of a Drill session at now, in the order to do them: an
-// in-play Drill, then a Fluent one due for maintenance; failing that, other
-// in-play Drills, then other due ones; fewer if there are fewer. In-play
-// Drills go least recently practised first, due ones most overdue first,
-// ties in list order.
-func DrillSession(states []DrillState, now time.Time) []RepPick {
-	var play, due []DrillState
-	for _, s := range states {
+// DrillSession lists the Drills a Drill session offers at now, in the
+// order to do them: Fluent ones due for maintenance (most overdue first),
+// then learning ones (least recently practised first), then new ones
+// (those tagged with concept, the next new Concept, first), ties in list
+// order. A Drill that has had a Rep today isn't offered again: a second
+// Rep the same day doesn't help Fluency. Nor is one skipped today at or
+// after since; a session that re-offers the day's skipped Drills passes
+// its own start. Calendar days are in now's location.
+func DrillSession(drills []Drill, states []DrillState, reps []attempts.Rep, now, since time.Time, concept string) []RepPick {
+	today := startOfDay(now, now.Location())
+	skipped := map[string]bool{}
+	for _, r := range reps {
+		if r.Outcome == attempts.Skip && !r.Ended.Before(today) && !r.Ended.Before(since) {
+			skipped[r.Drill] = true
+		}
+	}
+	var due, play, tagged, fresh []DrillState
+	for i, s := range states {
+		if skipped[s.ID] || !s.Last.Before(today) {
+			continue
+		}
 		switch {
-		case s.Status == DrillLearning:
-			play = append(play, s)
 		case s.DueAt(now):
 			due = append(due, s)
+		case s.Status == DrillLearning:
+			play = append(play, s)
+		case s.Status == DrillNotStarted && concept != "" && slices.Contains(drills[i].Concepts, concept):
+			tagged = append(tagged, s)
+		case s.Status == DrillNotStarted:
+			fresh = append(fresh, s)
 		}
 	}
-	slices.SortStableFunc(play, func(a, b DrillState) int { return a.Last.Compare(b.Last) })
 	slices.SortStableFunc(due, func(a, b DrillState) int { return a.Due.Compare(b.Due) })
-
+	slices.SortStableFunc(play, func(a, b DrillState) int { return a.Last.Compare(b.Last) })
 	var out []RepPick
-	add := func(ss []DrillState, n int) []DrillState {
-		for len(out) < DrillSessionSize && n > 0 && len(ss) > 0 {
-			out = append(out, RepPick{Drill: ss[0].ID, Maintenance: ss[0].Status == DrillFluent})
-			ss, n = ss[1:], n-1
-		}
-		return ss
+	for _, s := range slices.Concat(due, play, tagged, fresh) {
+		out = append(out, RepPick{Drill: s.ID, Maintenance: s.Status == DrillFluent})
 	}
-	play = add(play, 1)
-	due = add(due, 1)
-	add(play, DrillSessionSize)
-	add(due, DrillSessionSize)
 	return out
 }
 

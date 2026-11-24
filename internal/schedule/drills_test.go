@@ -59,7 +59,7 @@ func TestDrillStatus(t *testing.T) {
 		cleanDays int
 		due       int // Fluent: day maintenance falls due
 	}{
-		{"no reps", nil, in, 0, 0}, // k1 is first in the list, so learning
+		{"no reps", nil, DrillNotStarted, 0, 0},
 		{"clean first rep tests out", []rep{{0, 0, "k1", pass, clean}}, fl, 0, 7},
 		{"skip first, then clean, still tests out", []rep{{0, 0, "k1", skip, false}, {0, 1, "k1", pass, clean}}, fl, 0, 7},
 		{"dirty first rep", []rep{{0, 0, "k1", pass, dirty}}, in, 0, 0},
@@ -130,7 +130,9 @@ func statuses(rs []attempts.Rep) []DrillStatus {
 	return out
 }
 
-func TestAtMostTwoLearningInListOrder(t *testing.T) {
+// A Drill is learning from its first Rep that isn't skipped; there's no
+// limit on how many are.
+func TestLearningFromTheFirstRep(t *testing.T) {
 	const (
 		ns = DrillNotStarted
 		in = DrillLearning
@@ -141,13 +143,12 @@ func TestAtMostTwoLearningInListOrder(t *testing.T) {
 		reps []rep
 		want []DrillStatus
 	}{
-		{"fresh: the first two", nil, []DrillStatus{in, in, ns, ns}},
-		{"first fluent: the third comes in", []rep{{0, 0, "k1", pass, true}}, []DrillStatus{fl, in, in, ns}},
-		{"a skipped Drill isn't started but stays learning", []rep{{0, 0, "k2", skip, false}}, []DrillStatus{in, in, ns, ns}},
-		{"started out of order still counts", []rep{{0, 0, "k4", pass, false}}, []DrillStatus{in, ns, ns, in}},
-		{"back from maintenance can make three", []rep{
-			{0, 0, "k1", pass, true}, {0, 1, "k2", pass, false}, {0, 2, "k3", pass, false}, {7, 0, "k1", pass, false},
-		}, []DrillStatus{in, in, in, ns}},
+		{"fresh: none", nil, []DrillStatus{ns, ns, ns, ns}},
+		{"a skip doesn't start it", []rep{{0, 0, "k2", skip, false}}, []DrillStatus{ns, ns, ns, ns}},
+		{"any order, any number", []rep{
+			{0, 0, "k4", pass, false}, {0, 1, "k2", giveUp, false}, {0, 2, "k3", pass, false},
+		}, []DrillStatus{ns, in, in, in}},
+		{"back from maintenance", []rep{{0, 0, "k1", pass, true}, {7, 0, "k1", pass, false}}, []DrillStatus{in, ns, ns, ns}},
 		{"all fluent", []rep{
 			{0, 0, "k1", pass, true}, {0, 0, "k2", pass, true}, {0, 0, "k3", pass, true}, {0, 0, "k4", pass, true},
 		}, []DrillStatus{fl, fl, fl, fl}},
@@ -177,36 +178,38 @@ func TestSeenAndPassed(t *testing.T) {
 }
 
 func TestDrillSession(t *testing.T) {
-	type p = RepPick
+	m := func(id string) RepPick { return RepPick{Drill: id, Maintenance: true} }
+	n := func(id string) RepPick { return RepPick{Drill: id} }
 	tests := []struct {
-		name string
-		reps []rep
-		day  int
-		want []RepPick
+		name    string
+		reps    []rep
+		day     int
+		since   time.Duration // after the day's start; 0 is the start
+		concept string        // the next new Concept
+		want    []RepPick
 	}{
-		{"fresh: two learning", nil, 0, []p{{"k1", false}, {"k2", false}}},
-		{"least recently practised first", []rep{{0, 0, "k1", pass, false}}, 1, []p{{"k2", false}, {"k1", false}}},
-		{"learning, then due for maintenance", []rep{{0, 0, "k1", pass, true}, {0, 1, "k2", pass, false}}, 7,
-			[]p{{"k3", false}, {"k1", true}}},
-		{"nothing due: two learning", []rep{{0, 0, "k1", pass, true}, {0, 1, "k2", pass, false}}, 6,
-			[]p{{"k3", false}, {"k2", false}}},
-		{"most overdue first", []rep{
-			{0, 0, "k1", pass, true}, {1, 0, "k2", pass, true}, {1, 0, "k3", pass, false}, {1, 0, "k4", pass, false},
-			{2, 0, "k3", pass, true}, {3, 0, "k3", pass, true}, {3, 0, "k4", pass, true}, {4, 0, "k4", pass, true}, {5, 0, "k4", pass, true},
-		}, 20, []p{{"k3", false}, {"k1", true}}},
-		{"all fluent: two due", []rep{
-			{0, 0, "k1", pass, true}, {0, 0, "k2", pass, true}, {1, 0, "k3", pass, true}, {1, 0, "k4", pass, true},
-		}, 8, []p{{"k1", true}, {"k2", true}}},
-		{"all fluent, one due", []rep{
-			{0, 0, "k1", pass, true}, {1, 0, "k2", pass, true}, {1, 0, "k3", pass, true}, {1, 0, "k4", pass, true},
-		}, 7, []p{{"k1", true}}},
-		{"nothing to do", []rep{
-			{0, 0, "k1", pass, true}, {0, 0, "k2", pass, true}, {0, 0, "k3", pass, true}, {0, 0, "k4", pass, true},
-		}, 3, nil},
+		{"fresh: new ones in list order", nil, 0, 0, "", []RepPick{n("k1"), n("k2"), n("k3"), n("k4")}},
+		{"new ones tagged with the next Concept first", nil, 0, 0, "c2", []RepPick{n("k1"), n("k3"), n("k2"), n("k4")}},
+		{"due for maintenance, then learning, then new", []rep{{0, 0, "k1", pass, true}, {0, 1, "k3", pass, false}}, 7, 0, "",
+			[]RepPick{m("k1"), n("k3"), n("k2"), n("k4")}},
+		{"learning: least recently practised first", []rep{{0, 0, "k3", pass, false}, {1, 0, "k1", pass, false}}, 2, 0, "",
+			[]RepPick{n("k3"), n("k1"), n("k2"), n("k4")}},
+		{"most overdue first", []rep{{0, 0, "k2", pass, true}, {1, 0, "k1", pass, true}}, 9, 0, "",
+			[]RepPick{m("k2"), m("k1"), n("k3"), n("k4")}},
+		{"fluent and not due: not offered", []rep{{0, 0, "k1", pass, true}}, 3, 0, "", []RepPick{n("k2"), n("k3"), n("k4")}},
+		{"a Rep today: not again today", []rep{{0, 0, "k2", pass, false}}, 0, 0, "", []RepPick{n("k1"), n("k3"), n("k4")}},
+		{"the next day: again", []rep{{0, 0, "k2", pass, false}}, 1, 0, "", []RepPick{n("k2"), n("k1"), n("k3"), n("k4")}},
+		{"skipped today: not again today", []rep{{0, 0, "k1", skip, false}}, 0, 0, "", []RepPick{n("k2"), n("k3"), n("k4")}},
+		{"skipped before since: offered", []rep{{0, 0, "k1", skip, false}}, 0, 9*time.Hour + 30*time.Minute, "",
+			[]RepPick{n("k1"), n("k2"), n("k3"), n("k4")}},
+		{"nothing left today", []rep{
+			{0, 0, "k1", pass, true}, {0, 0, "k2", pass, true}, {0, 0, "k3", giveUp, false}, {0, 0, "k4", skip, false},
+		}, 0, 0, "", nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := DrillSession(DrillStates(drills, reps(tt.reps...), time.UTC), dayStart(tt.day).Add(10*time.Hour))
+			rs := reps(tt.reps...)
+			got := DrillSession(drills, DrillStates(drills, rs, time.UTC), rs, dayStart(tt.day).Add(10*time.Hour), dayStart(tt.day).Add(tt.since), tt.concept)
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Fatalf("DrillSession = %v, want %v", got, tt.want)
 			}

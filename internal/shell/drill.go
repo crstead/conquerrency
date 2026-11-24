@@ -60,13 +60,20 @@ func (s *Session) handleRep(ctx context.Context, cmd, line, msg string, out io.W
 	case "/run":
 		s.repRun(ctx, out)
 	case "/skip":
-		s.endRep(attempts.Skip, out)
+		s.endRep(attempts.Skip, out, true)
 	case "/giveup":
-		s.endRep(attempts.GiveUp, out)
+		s.endRep(attempts.GiveUp, out, true)
 	case "/verdict":
 		fmt.Fprintln(out, "Drills have no Verdict: a passing /check ends the Rep.")
 	case "/next", "/practice":
-		fmt.Fprintf(out, "The Drill session comes first: finish %s with /check, or /skip or /giveup to move on.\n", s.rep.k.ID)
+		// Leaving the session: the Rep ends as a Skip, then the command
+		// runs as usual.
+		if !s.endRep(attempts.Skip, io.Discard, false) {
+			fmt.Fprintln(out, "Couldn't end the Rep, so the Drill session goes on.")
+			return true
+		}
+		fmt.Fprintln(out, s.text.muted("Drill session ended; the Rep counted as skipped."))
+		return false
 	case "/drill":
 		fmt.Fprintf(out, "You're in a Drill session already: %s is active.\n", s.rep.k.ID)
 	default:
@@ -75,8 +82,10 @@ func (s *Session) handleRep(ctx context.Context, cmd, line, msg string, out io.W
 	return true
 }
 
-// drillSession starts a Drill session: up to schedule.DrillSessionSize Reps, one after the
-// other.
+// drillSession starts a Drill session: Reps one after the other until
+// you do something else (see schedule.DrillSession). When only Drills
+// skipped today are left, it offers them again, so you're never locked
+// out.
 func (s *Session) drillSession(out io.Writer) {
 	if s.active != nil {
 		fmt.Fprintf(out, "%s is still active: finish it with /verdict, /skip or /giveup first. A Drill session comes before your main practice.\n", s.active.ex.ID)
@@ -90,8 +99,24 @@ func (s *Session) drillSession(out io.Writer) {
 	if !ok {
 		return
 	}
-	picks := schedule.DrillSession(states, s.now())
+	now := s.now()
+	since := startOfDay(now)
+	picks, ok := s.drillPicks(states, since, out)
+	if !ok {
+		return
+	}
 	if len(picks) == 0 {
+		// Only Drills skipped today, if any: offer them again.
+		since = now
+		if picks, ok = s.drillPicks(states, since, out); !ok {
+			return
+		}
+	}
+	if len(picks) == 0 {
+		if s.repsToday() {
+			fmt.Fprintln(out, "Every Drill you can do today has had its Rep. /next gives an exercise.")
+			return
+		}
 		fmt.Fprint(out, "No Drills ready: every Drill is fluent and none is due for maintenance.")
 		if due := nextMaintenance(states); !due.IsZero() {
 			fmt.Fprintf(out, " Next maintenance: %s.", s.when(due))
@@ -99,11 +124,40 @@ func (s *Session) drillSession(out io.Writer) {
 		fmt.Fprintln(out)
 		return
 	}
-	var queue []string
-	for _, p := range picks[1:] {
-		queue = append(queue, p.Drill)
+	s.startRep(picks[0], 0, since, out)
+}
+
+// drillPicks is what a Drill session offers now, given since (see
+// schedule.DrillSession).
+func (s *Session) drillPicks(states []schedule.DrillState, since time.Time, out io.Writer) ([]schedule.RepPick, bool) {
+	reps, err := s.log.Reps()
+	if err != nil {
+		fmt.Fprintln(out, "Can't read the Rep log:", err)
+		return nil, false
 	}
-	s.startRep(picks[0].Drill, 0, queue, states, out)
+	concept := ""
+	if h, err := s.log.All(); err == nil {
+		concept, _ = schedule.NextNew(s.curriculum, h)
+	}
+	return schedule.DrillSession(s.drills, states, reps, s.now(), since, concept), true
+}
+
+// repsToday reports whether any Drill has had a Rep today, skips aside.
+func (s *Session) repsToday() bool {
+	reps, err := s.log.Reps()
+	if err != nil {
+		return false
+	}
+	today := startOfDay(s.now())
+	return slices.ContainsFunc(reps, func(r attempts.Rep) bool {
+		return r.Outcome != attempts.Skip && !r.Ended.Before(today)
+	})
+}
+
+// startOfDay is the start of t's calendar day, in its location.
+func startOfDay(t time.Time) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, t.Location())
 }
 
 // nextMaintenance is the soonest maintenance due date, zero if none.
@@ -117,18 +171,19 @@ func nextMaintenance(states []schedule.DrillState) time.Time {
 	return next
 }
 
-// startRep starts a Rep of the Drill id; done Reps of the Drill session came
-// before it and queue follows.
-func (s *Session) startRep(id string, done int, queue []string, states []schedule.DrillState, out io.Writer) {
-	k, ok := s.catalog.Drill(id)
+// startRep starts a Rep of the picked Drill; done Reps of the Drill
+// session came before it, which offers Drills skipped from since on no
+// more.
+func (s *Session) startRep(p schedule.RepPick, done int, since time.Time, out io.Writer) {
+	k, ok := s.catalog.Drill(p.Drill)
 	if !ok {
-		fmt.Fprintf(out, "No Drill %q.\n", id)
+		fmt.Fprintf(out, "No Drill %q.\n", p.Drill)
 		return
 	}
-	st := workspace.State{Drill: id, Started: s.now(), Rep: workspace.RepState{
-		Maintenance: drillState(states, id).Status == schedule.DrillFluent,
+	st := workspace.State{Drill: p.Drill, Started: s.now(), Rep: workspace.RepState{
+		Maintenance: p.Maintenance,
 		Done:        done,
-		Queue:       queue,
+		Since:       since,
 	}}
 	dir, err := workspace.Create(s.root, k.Starter, st)
 	if err != nil {
@@ -144,8 +199,7 @@ func (s *Session) startRep(id string, done int, queue []string, states []schedul
 // "How to finish". note says why it's showing, if anything.
 func (s *Session) describeDrill(note string, out io.Writer) {
 	r := s.rep
-	n := r.st.Rep.Done + 1
-	first := fmt.Sprintf("Drill session · Rep %d of %d", n, n+len(r.st.Rep.Queue))
+	first := fmt.Sprintf("Drill session · Rep %d", r.st.Rep.Done+1)
 	if note != "" {
 		first = note + " · " + first
 	}
@@ -235,7 +289,7 @@ func (s *Session) repCheck(ctx context.Context, out io.Writer) {
 	report(o, log, out)
 	s.chatTurn("mark", checkMark(o))
 	if o.Passed {
-		s.endRep(attempts.Pass, out)
+		s.endRep(attempts.Pass, out, true)
 	}
 }
 
@@ -307,13 +361,14 @@ func (s *Session) repTutorInput() tutor.Input {
 	return in
 }
 
-// endRep records the Rep, shows what's due, deletes the workspace and
-// starts the next Rep of the Drill session, if any.
-func (s *Session) endRep(o attempts.Outcome, out io.Writer) {
+// endRep records the Rep, shows what's due, deletes the workspace and,
+// if next, starts the next Rep of the Drill session. ok is false if the
+// Rep couldn't be recorded, so it goes on.
+func (s *Session) endRep(o attempts.Outcome, out io.Writer, next bool) (ok bool) {
 	r := s.rep
 	before, ok := s.drillStates(out)
 	if !ok {
-		return
+		return false
 	}
 	rs := r.st.Rep
 	rec := attempts.Rep{
@@ -328,7 +383,7 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer) {
 	}
 	if err := s.log.AppendRep(rec); err != nil {
 		fmt.Fprintln(out, "Can't record the Rep (workspace kept):", err)
-		return
+		return false
 	}
 	s.chatTurn("mark", "Rep recorded: "+string(o))
 
@@ -347,35 +402,43 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer) {
 		fmt.Fprintln(out, "Couldn't delete the workspace:", err)
 	}
 	s.rep = nil
-	s.lastDrill = r.k.ID
+	if o != attempts.Skip {
+		s.lastDrill = r.k.ID // a skipped Drill has nothing for /reference
+	}
 
 	after, ok := s.drillStates(out)
 	if !ok {
-		return
+		return true
 	}
-	// Skipping on to the next Rep opens on its card: its "Rep n of m"
-	// says you've moved on, and /skip never counts.
-	switch {
-	case o != attempts.Skip:
+	if o != attempts.Skip {
 		fmt.Fprintf(out, "\nRecorded. %s: %s.\n", drillName(r.k), s.standing(drillState(before, r.k.ID), drillState(after, r.k.ID)))
-	case len(rs.Queue) == 0:
-		fmt.Fprintln(out, "Skipped; it doesn't count either way.")
 	}
-	if len(rs.Queue) > 0 {
-		// Skipping opens on the next card. Otherwise the page stays on the
-		// Rep just done, and Esc (the card page) shows the next one.
+	if !next {
+		return true
+	}
+	picks, ok := s.drillPicks(after, rs.Since, out)
+	if !ok {
+		return true
+	}
+	if len(picks) == 0 {
 		if o == attempts.Skip {
-			s.startRep(rs.Queue[0], rs.Done+1, rs.Queue[1:], after, out)
-			return
+			fmt.Fprintln(out, "Skipped; it doesn't count either way.")
 		}
-		s.startRep(rs.Queue[0], rs.Done+1, rs.Queue[1:], after, io.Discard)
-		if s.rep != nil {
-			n := rs.Done + 2
-			fmt.Fprintf(out, "\nNext: Rep %d of %d. Esc opens it.\n", n, n+len(rs.Queue)-1)
-		}
-		return
+		fmt.Fprintln(out, "\nThat's every Drill for today. /next gives an exercise.")
+		return true
 	}
-	fmt.Fprintln(out, "Drill session done. /next for an exercise.")
+	// Skipping opens on the next card: its "Rep n" says you've moved on.
+	// Otherwise the page stays on the Rep just done, and Esc (the card
+	// page) shows the next one.
+	if o == attempts.Skip {
+		s.startRep(picks[0], rs.Done+1, rs.Since, out)
+		return true
+	}
+	s.startRep(picks[0], rs.Done+1, rs.Since, io.Discard)
+	if s.rep != nil {
+		fmt.Fprintf(out, "\nNext: Rep %d. Esc opens it; /next or /practice ends the Drill session.\n", rs.Done+2)
+	}
+	return true
 }
 
 // repHeadline says how a passing Rep went.
@@ -429,8 +492,12 @@ func (s *Session) reference(out io.Writer) {
 	if s.rep != nil {
 		id = s.rep.k.ID
 	} else if id == "" {
-		if reps, err := s.log.Reps(); err == nil && len(reps) > 0 {
-			id = reps[len(reps)-1].Drill
+		if reps, err := s.log.Reps(); err == nil {
+			for i := len(reps) - 1; i >= 0 && id == ""; i-- {
+				if reps[i].Outcome != attempts.Skip {
+					id = reps[i].Drill
+				}
+			}
 		}
 	}
 	k, found := s.catalog.Drill(id)
@@ -451,7 +518,7 @@ func (s *Session) reference(out io.Writer) {
 	s.mdBlock(out, canonical(k))
 }
 
-// drillsReady is the number of Reps a Drill session would have now.
+// drillsReady is how many Drills a Drill session would offer now.
 func (s *Session) drillsReady() int {
 	if len(s.drills) == 0 {
 		return 0
@@ -460,7 +527,8 @@ func (s *Session) drillsReady() int {
 	if !ok {
 		return 0
 	}
-	return len(schedule.DrillSession(states, s.now()))
+	picks, _ := s.drillPicks(states, startOfDay(s.now()), io.Discard)
+	return len(picks)
 }
 
 // drillHint suggests a Drill session, at the start of the day's first session.
