@@ -30,8 +30,8 @@ type textFormat struct {
 // The palette, in 256-colour terms; lipgloss degrades it on smaller
 // terminals.
 var (
-	accent  = lipgloss.Color("80")  // teal, as the gopher: headings, labels, badges, borders
-	callout = lipgloss.Color("222") // soft gold: what needs you (the task, what's due, a miss)
+	accent  = lipgloss.Color("80")  // teal, as the gopher: labels, badges, borders
+	callout = lipgloss.Color("222") // soft gold: every heading, and what needs you (what's due, a miss)
 	good    = lipgloss.Color("114") // outcomes only
 	bad     = lipgloss.Color("210")
 	// One grey scale, darkest first.
@@ -151,12 +151,11 @@ func (f *textFormat) md(s string, indent int) string {
 }
 
 // callouts are the sections that say what's required of the learner, with
-// the colour that makes them stand out: gold for the task itself, teal
-// for the checklist.
-var callouts = map[string]color.Color{"your task": callout, "questions": callout, "how to finish": accent}
+// the colour that makes them stand out (gold, like every heading).
+var callouts = map[string]color.Color{"your task": callout, "questions": callout, "how to finish": callout}
 
-// heading is the colour of section labels that aren't callouts.
-var headingColor = accent
+// headingColor is the colour of every section label, callout or not.
+var headingColor = callout
 
 // sectionLabel renders a section heading: plain capitals off a terminal; on
 // one, coloured capitals behind a marker, followed by a faint rule to the
