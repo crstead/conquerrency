@@ -1,0 +1,7 @@
+id = "card-tokenise"
+title = "Tokenising a merchant's saved cards"
+kind = "analysis"
+concept = "rate-limiting"
+difficulty = 1
+claims = []
+output = "most at once: 10\nbusiest second: 100 calls\n"

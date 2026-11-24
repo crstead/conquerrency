@@ -1,0 +1,6 @@
+id = "till-reconnect"
+title = "Shop tills reconnecting to the payment hub"
+kind = "analysis"
+concept = "retry-with-backoff"
+difficulty = 1
+claims = []

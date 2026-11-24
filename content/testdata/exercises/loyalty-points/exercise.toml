@@ -1,0 +1,6 @@
+id = "loyalty-points"
+title = "Loyalty points at the morning rush"
+kind = "construction"
+concept = "retry-with-backoff"
+difficulty = 2
+claims = []

@@ -1,0 +1,6 @@
+id = "van-telemetry"
+title = "Uploading telemetry from delivery vans"
+kind = "construction"
+concept = "retry-with-backoff"
+difficulty = 3
+claims = []
