@@ -1,0 +1,6 @@
+id = "report-export"
+title = "Exporting monthly sales reports"
+kind = "construction"
+concept = "single-flight-sharing"
+difficulty = 3
+claims = ["deadlock"]

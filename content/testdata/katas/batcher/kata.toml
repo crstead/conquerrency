@@ -1,0 +1,3 @@
+id = "batcher"
+concepts = ["batching-flush"]
+title = "A batcher that flushes on size or after a delay"

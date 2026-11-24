@@ -1,0 +1,7 @@
+id = "loyalty-balance"
+title = "Showing loyalty points on the checkout page"
+kind = "analysis"
+concept = "single-flight-sharing"
+difficulty = 1
+claims = []
+output = "header: 1250 points after 2 tries\nbasket: 1250 points after 2 tries\nrewards banner: 1250 points after 2 tries\ncheckout: 1250 points after 2 tries\nbackend calls: 2\n"

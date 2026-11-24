@@ -1,0 +1,6 @@
+id = "fx-rates"
+title = "Currency rates for travel quotes"
+kind = "construction"
+concept = "single-flight-sharing"
+difficulty = 1
+claims = []

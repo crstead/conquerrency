@@ -1,0 +1,6 @@
+id = "settlement-entries"
+title = "Writing card settlements to the ledger"
+kind = "construction"
+concept = "batching-flush"
+difficulty = 3
+claims = []

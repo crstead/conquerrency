@@ -1,0 +1,7 @@
+id = "token-refresh"
+title = "Refreshing a partner API's access token"
+kind = "analysis"
+concept = "single-flight-sharing"
+difficulty = 3
+claims = []
+output = "A: token-1\nB: token-2\nC: token-3\ntokens issued: 3\n"

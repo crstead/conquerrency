@@ -1,0 +1,7 @@
+id = "gps-pings"
+title = "Sending van positions to the dispatch map"
+kind = "analysis"
+concept = "batching-flush"
+difficulty = 1
+claims = []
+output = "sent 15 pings at 6s\n"

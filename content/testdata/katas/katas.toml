@@ -47,6 +47,7 @@ katas = [
   "timer-reset",
   "heartbeat",
   "debounce",
+  "batcher",
   "semaphore",
   "pipeline",
   "or-done",

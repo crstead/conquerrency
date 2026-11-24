@@ -1,0 +1,7 @@
+id = "bank-feed"
+title = "Importing a bank feed into the books"
+kind = "analysis"
+concept = "batching-flush"
+difficulty = 3
+claims = []
+output = "import returned with 0 of 5 transactions in the books\njournal 2 rejected: expected journal 1\njournal 1 posted: 4 transactions\nbooks: 4 of 5 transactions\n"
