@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	tea "charm.land/bubbletea/v2"
 	"testing"
 	"time"
 
@@ -414,5 +416,31 @@ func TestDrillActions(t *testing.T) {
 	e.do("/drill")
 	if a := e.s.Actions(); a[0].Line != "/check" {
 		t.Errorf("Rep actions start with %q, want /check", a[0].Line)
+	}
+}
+
+// Map and Stats stay on the action bar during an exercise and a Rep, and
+// fit on it in a narrow pane beside an editor.
+func TestTaskActionsKeepMap(t *testing.T) {
+	for name, start := range map[string]struct {
+		env func(*testing.T) *env
+		cmd string
+	}{"exercise": {newEnv, "/next"}, "rep": {drillEnv, "/drill"}} {
+		e := start.env(t)
+		e.do(start.cmd)
+		var labels []string
+		for _, a := range e.s.Actions() {
+			labels = append(labels, a.Label)
+		}
+		if !slices.Contains(labels, "Map") || !slices.Contains(labels, "Stats") {
+			t.Errorf("%s: actions %v lack Map or Stats", name, labels)
+		}
+		u := newTUI(t, e)
+		u.update(tea.WindowSizeMsg{Width: 80, Height: 30})
+		bar := u.screen()
+		bar = bar[strings.LastIndex(bar, "\n")+1:]
+		if !strings.Contains(bar, " Map ") {
+			t.Errorf("%s: Map doesn't fit on the bar at 80 columns: %q", name, bar)
+		}
 	}
 }

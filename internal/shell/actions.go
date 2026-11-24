@@ -192,9 +192,9 @@ func (s *Session) Actions() []Action {
 		return []Action{
 			{Label: "Check", Line: "/check"},
 			{Label: "Run", Line: "/run"},
+			{Label: "Map", Line: "/map"}, {Label: "Stats", Line: "/stats"},
 			{Label: "Skip", Line: "/skip"},
 			{Label: "Give up", Line: "/giveup"},
-			{Label: "Map", Line: "/map"}, {Label: "Stats", Line: "/stats"},
 			{Label: "Help", Line: "/help"},
 			{Label: "Quit", Line: "/quit"},
 		}
@@ -205,9 +205,9 @@ func (s *Session) Actions() []Action {
 		}
 		a = append(a, Action{Label: "Run", Line: "/run"}, Action{Label: "Verdict", Line: "/verdict"})
 		return append(a,
+			Action{Label: "Map", Line: "/map"}, Action{Label: "Stats", Line: "/stats"},
 			Action{Label: "Skip", Line: "/skip"},
 			Action{Label: "Give up", Line: "/giveup"},
-			Action{Label: "Stats", Line: "/stats"},
 			Action{Label: "Help", Line: "/help"},
 			Action{Label: "Quit", Line: "/quit"},
 		)
