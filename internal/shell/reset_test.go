@@ -82,9 +82,9 @@ func TestResetRefusedWhileAnExerciseIsActive(t *testing.T) {
 }
 
 func TestResetRefusedWhileARepIsActive(t *testing.T) {
-	e := kataEnv(t)
+	e := drillEnv(t)
 	e.record(attempts.Pass)
-	e.do("/warmup")
+	e.do("/drill")
 	if e.s.rep == nil {
 		t.Fatal("no Rep")
 	}

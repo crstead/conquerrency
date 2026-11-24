@@ -1,4 +1,4 @@
-// Package content embeds the curriculum, every Exercise and every Kata.
+// Package content embeds the curriculum, every Exercise and every Drill.
 //
 // The content lives under testdata/ so the go tool ignores it: starters are
 // deliberately broken and hidden tests only compile alongside them.

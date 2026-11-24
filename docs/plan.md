@@ -21,7 +21,7 @@ content/             embed.go (package content); in testdata/ (curriculum.toml, 
 
 ## Phases
 
-Status: phases 0–7 done, first batch written and verified (M4): 24 exercises, then 12 more (an Analysis at Difficulty 1 and a Construction at Difficulty 3 per Concept), 36 in all. Phase 8: the engine is done (loader, selftest, Reps and Kata state, shell) with the first 3 Katas; the other 32 of the first batch are still to be written. Phase 9 (the full-screen shell) is done. Phase 10: the 48 level-2 exercises are written and verified, 84 in all. Phase 11: the 48 level-3 exercises and 3 Katas are written and verified, 132 exercises and 63 Katas in all.
+Status: phases 0–7 done, first batch written and verified (M4): 24 exercises, then 12 more (an Analysis at Difficulty 1 and a Construction at Difficulty 3 per Concept), 36 in all. Phase 8: the engine is done (loader, selftest, Reps and Drill state, shell) with the first 3 Drills; the other 32 of the first batch are still to be written. Phase 9 (the full-screen shell) is done. Phase 10: the 48 level-2 exercises are written and verified, 84 in all. Phase 11: the 48 level-3 exercises and 3 Drills are written and verified, 132 exercises and 63 Drills in all. Phase 12: steps 1–4 are done (Drills, Prerequisites, the map panel, open-ended Drill sessions); step 5 is next.
 
 ### 0. Skeleton
 Go module, `cmd/conq` that prints the splash screen, a `Makefile` (`build`, `test`, `selftest`), a `.gitignore` for `workspace/`.
@@ -75,12 +75,12 @@ Scripted chats for each exercise kind (strong/independent, leaned on the Tutor, 
 
 Each Concept is finished and passing `selftest` before the next one is started. Content can't be reviewed by you (ADR 0003), so every claim that can be checked by running code gets checked that way.
 
-### 8. Katas
-See design.md, "Katas".
-- Kata model and loader (`katas.toml`, per-Kata directories), with `conq selftest` covering them: the Canonical version passes, the starter fails.
+### 8. Drills
+See design.md, "Drills".
+- Drill model and loader (`katas.toml`, per-Drill directories), with `conq selftest` covering them: the Canonical version passes, the starter fails.
 - Reps in the log; Fluency, in-play and maintenance state derived from it.
-- Shell: `/warmup`, `/reference`, Kata-aware `/check`, `/skip`, `/giveup`, the first-session suggestion, the `/stats` line, and `/next` holding back Concepts whose Katas aren't fluent.
-- Content: the 35 Katas of the first batch, in order; then a second batch of 25 (60 in all), inserted next to related ones.
+- Shell: `/drill`, `/reference`, Drill-aware `/check`, `/skip`, `/giveup`, the first-session suggestion, the `/stats` line, and `/next` holding back Concepts whose Drills aren't fluent.
+- Content: the 35 Drills of the first batch, in order; then a second batch of 25 (60 in all), inserted next to related ones.
 
 ### 9. Full-screen shell (done)
 See [ADR 0005](adr/0005-full-screen-shell.md). The Tutor chat popup (design.md, "Shell") is done too.
@@ -91,8 +91,8 @@ See [ADR 0005](adr/0005-full-screen-shell.md). The Tutor chat popup (design.md, 
 - Mouse capture on by default, `[shell] mouse = false` turns it off. On quit, a 2–3 line summary on the normal screen. Non-terminal output stays plain.
 
 ### 10. Level 2 content, Patterns (done)
-8 Concepts × 6 exercises = 48, in curriculum order, each holding back on one tagged Kata:
-1. propagating cancellation through every blocking step (new Topic, Cancellation; Kata ctx-done-loop)
+8 Concepts × 6 exercises = 48, in curriculum order, each holding back on one tagged Drill:
+1. propagating cancellation through every blocking step (new Topic, Cancellation; Drill ctx-done-loop)
 2. pipeline stages that shut down cleanly on cancel (pipeline)
 3. bounded worker pool with fan-in of results (semaphore)
 4. keeping input order in parallel work (results-in-slots)
@@ -104,15 +104,15 @@ See [ADR 0005](adr/0005-full-screen-shell.md). The Tutor chat popup (design.md, 
 Left for level 3: rate limiter, retry with backoff, circuit breaker, pub-sub, single-flight, debounce, tee.
 
 ### 11. Level 3 content, Composition (done)
-8 Concepts × 6 exercises = 48, each holding back on one tagged Kata (3 of them new):
-1. rate limiting that waits instead of bursting (new Topic, Resilience; Kata rate-limiter)
+8 Concepts × 6 exercises = 48, each holding back on one tagged Drill (3 of them new):
+1. rate limiting that waits instead of bursting (new Topic, Resilience; Drill rate-limiter)
 2. retry with backoff and jitter that stops on cancel (retry-backoff)
 3. circuit breaker state changes without check-then-act races (circuit-breaker)
 4. pub-sub where a slow or departing subscriber can't block the rest (pub-sub; tee folded in)
 5. single-flight: duplicate calls share one result, including errors and cancels (single-flight)
-6. batching that flushes on size or timeout and never loses the tail (new Kata batcher)
-7. graceful shutdown: stop intake, drain in-flight work, enforce a deadline (new Kata graceful-shutdown)
-8. testing time-dependent code deterministically with `testing/synctest` (new Topic, Testing; new Kata synctest-timeout)
+6. batching that flushes on size or timeout and never loses the tail (new Drill batcher)
+7. graceful shutdown: stop intake, drain in-flight work, enforce a deadline (new Drill graceful-shutdown)
+8. testing time-dependent code deterministically with `testing/synctest` (new Topic, Testing; new Drill synctest-timeout)
 
 Dropped: debounce/throttle, which repeats timer-lifetimes. After phase 12, a smaller primitives batch: Once and lazy setup, atomics and the memory model, sync.Cond, RWMutex/sync.Map, closed-channel misuse, livelock/starvation.
 

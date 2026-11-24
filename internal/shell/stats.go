@@ -20,7 +20,7 @@ const statsDays = 14
 const maxCounted = 2 * time.Hour
 
 // stats shows where you stand: an overview, your activity, outcomes, the
-// Concepts by Mastery, Kata progress, upcoming Reviews and the Concepts
+// Concepts by Mastery, Drill progress, upcoming Reviews and the Concepts
 // missed most. A section with nothing to say is left out.
 func (s *Session) stats(out io.Writer) {
 	h, ok := s.history(out)
@@ -31,16 +31,16 @@ func (s *Session) stats(out io.Writer) {
 	masteries := schedule.Masteries(h)
 	title := func(id string) string { k, _ := s.catalog.Concept(id); return k.Title }
 	var reps []attempts.Rep
-	if len(s.katas) > 0 {
+	if len(s.drills) > 0 {
 		var err error
 		if reps, err = s.log.Reps(); err != nil {
 			fmt.Fprintln(out, "Can't read the Rep log:", err)
 			return
 		}
 	}
-	var states []schedule.KataState
-	if len(s.katas) > 0 {
-		if states, ok = s.kataStates(out); !ok {
+	var states []schedule.DrillState
+	if len(s.drills) > 0 {
+		if states, ok = s.drillStates(out); !ok {
 			return
 		}
 	}
@@ -56,7 +56,7 @@ func (s *Session) stats(out io.Writer) {
 			fmt.Fprintln(out, s.text.muted("/next starts your first exercise."))
 		}
 		if len(states) > 0 {
-			fmt.Fprintln(out, s.kataSummary(states))
+			fmt.Fprintln(out, s.drillSummary(states))
 		}
 	} else {
 		fmt.Fprintln(out, "Overview")
@@ -77,7 +77,7 @@ func (s *Session) stats(out io.Writer) {
 		}
 		fmt.Fprintln(out, "  Concepts   "+strings.Join(levels, " · "))
 		if len(states) > 0 {
-			fmt.Fprintln(out, "  Katas      "+strings.TrimPrefix(s.kataSummary(states), "Katas: "))
+			fmt.Fprintln(out, "  Drills      "+strings.TrimPrefix(s.drillSummary(states), "Drills: "))
 		}
 		seen := map[string]bool{}
 		for _, a := range h {
@@ -111,7 +111,7 @@ func (s *Session) stats(out io.Writer) {
 		}
 	}
 
-	s.kataProgress(out, states, now, section)
+	s.drillProgress(out, states, now, section)
 
 	if up := schedule.Upcoming(s.curriculum, h, now.Location()); len(up) > 0 {
 		section("Upcoming Reviews")
@@ -279,25 +279,25 @@ func (s *Session) outcomes(out io.Writer, h []attempts.Attempt, now time.Time, s
 	}
 }
 
-// kataProgress lists the Katas being learned, with their clean days toward
+// drillProgress lists the Drills being learned, with their clean days toward
 // Fluency, and the Fluent ones due for maintenance.
-func (s *Session) kataProgress(out io.Writer, states []schedule.KataState, now time.Time, section func(string)) {
+func (s *Session) drillProgress(out io.Writer, states []schedule.DrillState, now time.Time, section func(string)) {
 	name := func(id string) string {
-		if k, ok := s.catalog.Kata(id); ok {
-			return kataName(k)
+		if k, ok := s.catalog.Drill(id); ok {
+			return drillName(k)
 		}
 		return id
 	}
-	var learning, due []schedule.KataState
+	var learning, due []schedule.DrillState
 	for _, st := range states {
 		switch {
-		case st.Status == schedule.KataLearning:
+		case st.Status == schedule.DrillLearning:
 			learning = append(learning, st)
 		case st.DueAt(now):
 			due = append(due, st)
 		}
 	}
-	rows := func(heading string, sts []schedule.KataState, note func(schedule.KataState) string) {
+	rows := func(heading string, sts []schedule.DrillState, note func(schedule.DrillState) string) {
 		if len(sts) == 0 {
 			return
 		}
@@ -310,8 +310,8 @@ func (s *Session) kataProgress(out io.Writer, states []schedule.KataState, now t
 			fmt.Fprintf(out, "  %-*s  %s\n", w, name(st.ID), note(st))
 		}
 	}
-	rows("Katas learning", learning, func(st schedule.KataState) string {
+	rows("Drills learning", learning, func(st schedule.DrillState) string {
 		return fmt.Sprintf("%d of %d clean days", st.CleanDays, schedule.FluentDays)
 	})
-	rows("Katas due for maintenance", due, func(schedule.KataState) string { return "/warmup" })
+	rows("Drills due for maintenance", due, func(schedule.DrillState) string { return "/drill" })
 }

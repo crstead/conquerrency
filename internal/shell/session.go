@@ -33,13 +33,13 @@ type Session struct {
 	tutors     []string
 	switchTo   func(name string) (*tutor.Tutor, error)
 	text       textFormat
-	katas      []schedule.Kata
+	drills     []schedule.Drill
 	firstToday bool // no session started earlier today
 
-	active   *active
-	rep      *rep     // the Kata Rep in progress; never at the same time as active
-	lastKata string   // the Kata of the last Rep this session, for /reference
-	grading  *grading // non-nil while waiting for a self-graded Verdict
+	active    *active
+	rep       *rep     // the Drill Rep in progress; never at the same time as active
+	lastDrill string   // the Drill of the last Rep this session, for /reference
+	grading   *grading // non-nil while waiting for a self-graded Verdict
 	// resetting is the Concept /reset waits to confirm, "" if none.
 	resetting string
 
@@ -77,7 +77,7 @@ type Options struct {
 	Tutors      []string
 	SwitchTutor func(name string) (*tutor.Tutor, error)
 	// SessionStamp is a file holding the date of the last session start,
-	// so the day's first session can suggest a Warm-up. Empty: every
+	// so the day's first session can suggest a Drill session. Empty: every
 	// session counts as the first.
 	SessionStamp string
 }
@@ -95,7 +95,7 @@ func NewSession(o Options) (*Session, error) {
 		tutor:      o.Tutor,
 		tutors:     o.Tutors,
 		switchTo:   o.SwitchTutor,
-		katas:      schedule.KatasFromCatalog(o.Catalog),
+		drills:     schedule.DrillsFromCatalog(o.Catalog),
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -105,13 +105,13 @@ func NewSession(o Options) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	if ok && st.Kata != "" {
-		k, found := s.catalog.Kata(st.Kata)
+	if ok && st.Drill != "" {
+		k, found := s.catalog.Drill(st.Drill)
 		if !found {
-			return nil, fmt.Errorf("%s holds a Rep of unknown Kata %q; delete it to continue", dir, st.Kata)
+			return nil, fmt.Errorf("%s holds a Rep of unknown Drill %q; delete it to continue", dir, st.Drill)
 		}
 		s.rep = &rep{k: k, dir: dir, st: st}
-		s.beginChat(kataName(k), st.Transcript)
+		s.beginChat(drillName(k), st.Transcript)
 	} else if ok {
 		ex, found := s.catalog.Exercise(st.Exercise)
 		if !found {
@@ -135,14 +135,14 @@ func (s *Session) SetStyled(on bool) { s.text.styled.Store(on) }
 func (s *Session) Resumed(out io.Writer) {
 	switch {
 	case s.rep != nil:
-		s.describeKata("Resumed · started "+s.rep.st.Started.Format("Mon 2 Jan 15:04"), out)
+		s.describeDrill("Resumed · started "+s.rep.st.Started.Format("Mon 2 Jan 15:04"), out)
 	case s.active != nil:
 		s.describe("Resumed · started "+s.active.st.Started.Format("Mon 2 Jan 15:04"), out)
 	default:
 		if o := s.overview(); o != "" {
 			fmt.Fprintln(out, s.text.muted(o))
 		}
-		if h := s.warmupHint(); h != "" {
+		if h := s.drillHint(); h != "" {
 			fmt.Fprintln(out, s.text.muted(h))
 		}
 	}
@@ -220,7 +220,7 @@ func (s *Session) Prompt() string {
 	case s.resetting != "":
 		return resetPrompt
 	case s.rep != nil:
-		return "kata/" + s.rep.k.ID + "> "
+		return "drill/" + s.rep.k.ID + "> "
 	case s.active != nil:
 		return s.active.ex.ID + "> "
 	}
@@ -281,8 +281,8 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 		s.skip(out)
 	case "/giveup":
 		s.giveUp(out)
-	case "/warmup":
-		s.warmup(out)
+	case "/drill":
+		s.drillSession(out)
 	case "/reference":
 		s.reference(out)
 	case "/map":
@@ -343,26 +343,7 @@ func (s *Session) next(out io.Writer) {
 		return
 	}
 	now := s.now()
-	states, ok := s.kataStates(out)
-	if !ok {
-		return
-	}
-	var note string // why a Concept is held back; after the card, which comes first
-	p, found, held := schedule.NextUnheld(s.curriculum, h, now, schedule.HeldConcepts(s.katas, states))
-	if held != "" {
-		k, _ := s.catalog.Concept(held)
-		var titles []string
-		for _, id := range schedule.HeldConcepts(s.katas, states)[held] {
-			kt, _ := s.catalog.Kata(id)
-			titles = append(titles, kataName(kt))
-		}
-		note = s.text.muted(fmt.Sprintf("%s waits until its Katas are fluent: %s. /warmup drills them.",
-			k.Title, strings.Join(titles, "; ")))
-	}
-	if !found && held != "" {
-		fmt.Fprintln(out, note)
-		return
-	}
+	p, found := schedule.Next(s.curriculum, h, now)
 	if !found {
 		fmt.Fprintln(out, "Nothing is due and every Concept has been started.")
 		if up := schedule.Upcoming(s.curriculum, h, now.Location()); len(up) > 0 {
@@ -371,10 +352,40 @@ func (s *Session) next(out io.Writer) {
 		}
 		return
 	}
+	hint := s.drillHintFor(h) // before the Attempt starts, which moves the next new Concept on
 	s.start(p, out)
-	if note != "" {
-		fmt.Fprintln(out, "\n"+note)
+	if p.Reason == schedule.UnmetPrerequisite {
+		waiting, _ := s.catalog.Concept(p.For)
+		k, _ := s.catalog.Concept(p.Concept)
+		fmt.Fprintln(out, "\n"+s.text.muted(fmt.Sprintf("%s needs a pass of %s first.", waiting.Title, k.Title)))
 	}
+	if hint != "" {
+		fmt.Fprintln(out, "\n"+s.text.muted(hint))
+	}
+}
+
+// drillHintFor names the next new Concept's tagged Drills that aren't
+// fluent, as "Title (id)", and suggests /drill; "" if there are none.
+// Tags only hint: they hold nothing back (ADR 0007).
+func (s *Session) drillHintFor(h []attempts.Attempt) string {
+	id, ok := schedule.NextNew(s.curriculum, h)
+	if !ok || len(s.drills) == 0 {
+		return ""
+	}
+	states, ok := s.drillStates(io.Discard)
+	if !ok {
+		return ""
+	}
+	var names []string
+	for _, d := range schedule.UnfluentTagged(s.drills, states, id) {
+		dr, _ := s.catalog.Drill(d)
+		names = append(names, drillName(dr))
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	k, _ := s.catalog.Concept(id)
+	return fmt.Sprintf("%s builds on Drills that aren't fluent yet: %s. /drill practises them.", k.Title, strings.Join(names, "; "))
 }
 
 func (s *Session) practice(arg string, out io.Writer) {
@@ -455,6 +466,8 @@ func (s *Session) start(p schedule.Pick, out io.Writer) {
 		s.describe("Review due", out)
 	case schedule.NewConcept:
 		s.describe("", out) // the card marks a first Attempt itself
+	case schedule.UnmetPrerequisite:
+		s.describe("Prerequisite", out)
 	default:
 		s.describe("Practice", out)
 	}

@@ -70,10 +70,10 @@ func TestConstruction(t *testing.T) {
 	}
 }
 
-func TestKata(t *testing.T) {
+func TestDrill(t *testing.T) {
 	failed := check.Outcome{FailedTests: []string{"TestX"}}
 	passed := check.Outcome{Passed: true}
-	k := &exercise.Kata{Starter: check.Files{"x.go": nil}, Canonical: check.Files{"solved": nil}}
+	k := &exercise.Drill{Starter: check.Files{"x.go": nil}, Canonical: check.Files{"solved": nil}}
 	k.ID = "kt"
 	for _, tt := range []struct {
 		name               string
@@ -87,9 +87,9 @@ func TestKata(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			fakeRunner(t, tt.starter, tt.canonical, 0)
-			r := Kata(context.Background(), k, 3)
+			r := Drill(context.Background(), k, 3)
 			got := strings.Join(r.Problems, "\n")
-			if r.ID != "kata/kt" {
+			if r.ID != "drill/kt" {
 				t.Errorf("ID = %q", r.ID)
 			}
 			if tt.want == "" && !r.OK() || tt.want != "" && !strings.Contains(got, tt.want) {

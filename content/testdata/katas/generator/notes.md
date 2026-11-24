@@ -2,4 +2,4 @@
 - `for v := range ch` stops exactly when the channel is closed and drained; it's the receiving half of the contract that `close` sets up. Forget the `close` and the `range` waits for ever.
 - Return the channel before any sending happens: the goroutine does the sends, so `Emit` doesn't block on an unbuffered channel. Sending in `Emit` itself deadlocks.
 - Return `<-chan T` so callers can only receive; the compiler then stops them sending or closing.
-- If the consumer might stop early, the generator also needs a way to be told to stop, or its goroutine leaks blocked on a send; that's a later Kata.
+- If the consumer might stop early, the generator also needs a way to be told to stop, or its goroutine leaks blocked on a send; that's a later Drill.

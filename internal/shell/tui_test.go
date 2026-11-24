@@ -399,7 +399,7 @@ func TestBusyLabels(t *testing.T) {
 	u := newTUI(t, newEnv(t))
 	for line, want := range map[string]string{
 		"/check": "running checks", "/verdict": "working on the Verdict", "/run": "running your code",
-		"/next": "preparing the workspace", "/practice x": "preparing the workspace", "/warmup": "preparing the workspace",
+		"/next": "preparing the workspace", "/practice x": "preparing the workspace", "/drill": "preparing the workspace",
 		"/map": "working", "a message": "working",
 	} {
 		if got := u.m.busyLabel(line); got != want {
@@ -515,8 +515,8 @@ func TestStartingOpensOnTheCard(t *testing.T) {
 	}{
 		{"next", newEnv, nil, "/next"},
 		{"practice", newEnv, nil, "/practice " + firstConcept(t)},
-		{"warmup", kataEnv, nil, "/warmup"},
-		{"skip to the next Rep", kataEnv, []string{"/warmup"}, "/skip"},
+		{"drill", drillEnv, nil, "/drill"},
+		{"skip to the next Rep", drillEnv, []string{"/drill"}, "/skip"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			u := newTUI(t, c.env(t))
@@ -549,10 +549,11 @@ func TestStartingOpensOnTheCard(t *testing.T) {
 		t.Error("an ordinary command's page lost its echo")
 	}
 	// Skipping the last Rep starts nothing: its page keeps the echo.
-	k := newTUI(t, kataEnv(t))
-	k.send("/warmup")
-	k.send("/skip")
-	k.send("/skip")
+	k := newTUI(t, drillEnv(t))
+	k.send("/drill")
+	for range k.m.s.drills {
+		k.send("/skip")
+	}
 	if k.m.card != "" || !strings.Contains(k.transcript(), "> /skip") {
 		t.Error("skipping the last Rep lost its echo")
 	}
@@ -598,21 +599,21 @@ func TestOverlayScrollPosition(t *testing.T) {
 	}
 }
 
-// Ending a Rep with more of the Warm-up to come leaves its page alone;
+// Ending a Rep with more of the Drill session to come leaves its page alone;
 // Esc then opens the next Rep's card, at the top as any card opens.
 func TestNextRepWaitsBehindEsc(t *testing.T) {
-	e := kataEnv(t)
+	e := drillEnv(t)
 	u := newTUI(t, e)
-	u.send("/warmup")
+	u.send("/drill")
 	u.send("/giveup")
-	if s := u.transcript(); !strings.Contains(s, "CANONICAL VERSION") || !strings.Contains(s, "Esc opens it") || strings.Contains(s, "Rep 2 of 2 ·") {
+	if s := u.transcript(); !strings.Contains(s, "CANONICAL VERSION") || !strings.Contains(s, "Esc opens it") || strings.Contains(s, "Rep 2 ·") {
 		t.Error("the page isn't only the Rep just given up")
 	}
 	u.key(keyEsc)
 	if !u.m.home || u.m.vp.YOffset() != 0 {
 		t.Fatal("Esc didn't open the next card at its top")
 	}
-	if first := strings.TrimSpace(u.screenLines()[0]); !strings.Contains(first, "Kata · Start N goroutines and wait, with WaitGroup.Go (wait-for-all-go)") || !strings.Contains(u.screen(), "Rep 2 of 2") {
+	if first := strings.TrimSpace(u.screenLines()[0]); !strings.Contains(first, "Drill · Start N goroutines and wait, with WaitGroup.Go (wait-for-all-go)") || !strings.Contains(u.screen(), "Drill session · Rep 2") {
 		t.Errorf("the next card isn't at the top: %q", first)
 	}
 }

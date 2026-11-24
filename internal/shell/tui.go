@@ -199,6 +199,9 @@ type model struct {
 	// transcript.
 	overlay bool
 	ov      viewport.Model
+	// ovPanel is pinned between ov and the hint bar: the map's panel, so
+	// it stays in view however the list scrolls.
+	ovPanel []string
 	view    string // the view's command line; "" for the card
 
 	// The Tutor chat, in a popup over the transcript with the input
@@ -323,7 +326,7 @@ func (m *model) resize(w, h int) {
 			m.card = m.renderCard()
 		}
 		if m.overlay && !m.busy {
-			m.ov.SetContentLines(wrapText(m.renderView(m.view), w))
+			m.setView(m.renderView(m.view))
 		}
 	}
 	m.layout()
@@ -356,7 +359,7 @@ func (m *model) layout() {
 	m.vp.SetWidth(m.width)
 	m.vp.SetHeight(max(1, m.height-lipgloss.Height(m.bottom())))
 	m.ov.SetWidth(m.width)
-	m.ov.SetHeight(max(1, m.height-1))
+	m.ov.SetHeight(max(1, m.height-1-len(m.ovPanel)))
 	// The chat keeps its newest turn in view as the bottom changes height.
 	bw, bh := m.chatBox()
 	atBottom := m.cv.AtBottom()
@@ -380,11 +383,11 @@ func (m *model) newPage() {
 }
 
 // startsCard are the commands that can start an exercise or a Rep: /skip
-// moves a Warm-up on to its next Rep. They open on the card only if one
+// moves a Drill session on to its next Rep. They open on the card only if one
 // did start (see doneMsg). /giveup and /check can start the next Rep too,
 // but they show what you need to read first: the Canonical version, the
 // check results.
-var startsCard = map[string]bool{"/next": true, "/practice": true, "/warmup": true, "/skip": true}
+var startsCard = map[string]bool{"/next": true, "/practice": true, "/drill": true, "/skip": true}
 
 // openOnCard makes the page start at the card a command just started:
 // without the echo of the command, scrolled to the top.
@@ -546,8 +549,24 @@ func (m *model) renderView(line string) string {
 func (m *model) openView(line, text string) {
 	m.closeChat()
 	m.overlay, m.view = true, line
-	m.ov.SetContentLines(wrapText(strings.Trim(text, "\n"), m.width))
+	m.setView(strings.Trim(text, "\n"))
 	m.ov.GotoTop()
+}
+
+// mapListMin is the fewest lines of the map's list that pinning its panel
+// must leave; on a smaller screen the panel scrolls with the list.
+const mapListMin = 5
+
+// setView puts a view's text in the overlay; for the map, its panel goes
+// below it, pinned, when the screen has room.
+func (m *model) setView(text string) {
+	lines := wrapText(text, m.width)
+	m.ovPanel = nil
+	if n := m.s.MapPanelLines(); m.view == "/map" && n > 0 && n < len(lines) && m.height-1-n >= mapListMin {
+		lines, m.ovPanel = lines[:len(lines)-n], lines[len(lines)-n:]
+	}
+	m.ov.SetContentLines(lines)
+	m.layout()
 }
 
 // startView runs a view in the background, as start does a command, for
@@ -659,7 +678,7 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		}
 		if msg.String() == "ctrl+t" {
 			if !m.openChat() {
-				m.notice("No chat yet. /next starts an exercise, /warmup a Kata.")
+				m.notice("No chat yet. /next starts an exercise, /drill a Drill.")
 			}
 			return nil
 		}
@@ -756,7 +775,7 @@ func (m *model) overlayKey(msg tea.KeyPressMsg) tea.Cmd {
 			m.moveMap(1)
 			return nil
 		case "enter":
-			// A locked Concept too: /practice overrides the Kata hold.
+			// A locked Concept too: /practice overrides Prerequisites.
 			id, _ := m.s.MapChoice()
 			if id == "" {
 				return nil
@@ -784,27 +803,17 @@ func (m *model) overlayKey(msg tea.KeyPressMsg) tea.Cmd {
 func (m *model) moveMap(delta int) {
 	m.s.MapMove(delta)
 	y := m.ov.YOffset()
-	m.ov.SetContentLines(wrapText(m.renderView(m.view), m.width))
+	m.setView(m.renderView(m.view))
 	m.ov.SetYOffset(y)
 	for i, l := range strings.Split(ansi.Strip(m.ov.GetContent()), "\n") {
 		if !strings.HasPrefix(l, " ▸ ") {
 			continue
 		}
-		// The highlighted Concept's lines: its own and any wrapped
-		// unlock notes below.
-		last := i
-		for _, next := range strings.Split(ansi.Strip(m.ov.GetContent()), "\n")[i+1:] {
-			if !strings.HasPrefix(next, "      ") {
-				break
-			}
-			last++
-		}
-		h := m.ov.Height()
-		switch {
+		switch h := m.ov.Height(); {
 		case i < m.ov.YOffset():
 			m.ov.SetYOffset(i)
-		case last >= m.ov.YOffset()+h:
-			m.ov.SetYOffset(min(last-h+1, i))
+		case i >= m.ov.YOffset()+h:
+			m.ov.SetYOffset(i - h + 1)
 		}
 		break
 	}
@@ -849,7 +858,7 @@ func (m *model) busyLabel(line string) string {
 		return "working on the Verdict"
 	case "/run":
 		return "running your code"
-	case "/next", "/practice", "/warmup":
+	case "/next", "/practice", "/drill":
 		return "preparing the workspace"
 	}
 	return "working"
@@ -1255,7 +1264,11 @@ func (m *model) View() tea.View {
 		}
 		hint = " " + m.view + " ·" + hint
 		hint = hintStyle.Render(ansi.Truncate(hint, max(m.width-1, 10), "…"))
-		content = m.ov.View() + "\n" + hint
+		content = m.ov.View() + "\n"
+		if len(m.ovPanel) > 0 {
+			content += strings.Join(m.ovPanel, "\n") + "\n"
+		}
+		content += hint
 	} else if m.chat {
 		content = m.chatView() + "\n" + m.bottom()
 	} else {

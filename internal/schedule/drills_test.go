@@ -1,7 +1,6 @@
 package schedule
 
 import (
-	"maps"
 	"reflect"
 	"slices"
 	"testing"
@@ -10,13 +9,13 @@ import (
 	"github.com/crstead/conquerrency/internal/attempts"
 )
 
-var katas = []Kata{{ID: "k1", Concepts: []string{"c2"}}, {ID: "k2"}, {ID: "k3", Concepts: []string{"c2"}}, {ID: "k4"}}
+var drills = []Drill{{ID: "k1", Concepts: []string{"c2"}}, {ID: "k2"}, {ID: "k3", Concepts: []string{"c2"}}, {ID: "k4"}}
 
-// rep is a Rep of kata ending the given number of hours after 09:00 on
+// rep is a Rep of drill ending the given number of hours after 09:00 on
 // the given day.
 type rep struct {
 	day, hour int
-	kata      string
+	drill     string
 	o         attempts.Outcome
 	clean     bool
 }
@@ -25,7 +24,7 @@ func reps(rs ...rep) []attempts.Rep {
 	var out []attempts.Rep
 	for _, r := range rs {
 		at := day0.AddDate(0, 0, r.day).Add(time.Duration(r.hour) * time.Hour)
-		out = append(out, attempts.Rep{Kata: r.kata, Outcome: r.o, Clean: r.clean, Started: at, Ended: at})
+		out = append(out, attempts.Rep{Drill: r.drill, Outcome: r.o, Clean: r.clean, Started: at, Ended: at})
 	}
 	return out
 }
@@ -35,32 +34,32 @@ func dayStart(day int) time.Time {
 	return time.Date(2026, 11, 17+day, 0, 0, 0, 0, time.UTC)
 }
 
-func stateOf(t *testing.T, rs []attempts.Rep, id string) KataState {
+func stateOf(t *testing.T, rs []attempts.Rep, id string) DrillState {
 	t.Helper()
-	for _, s := range KataStates(katas, rs, time.UTC) {
+	for _, s := range DrillStates(drills, rs, time.UTC) {
 		if s.ID == id {
 			return s
 		}
 	}
 	t.Fatalf("no state for %s", id)
-	return KataState{}
+	return DrillState{}
 }
 
-func TestKataStatus(t *testing.T) {
+func TestDrillStatus(t *testing.T) {
 	const (
-		in    = KataLearning
-		fl    = KataFluent
+		in    = DrillLearning
+		fl    = DrillFluent
 		clean = true
 		dirty = false
 	)
 	tests := []struct {
 		name      string
 		reps      []rep
-		want      KataStatus
+		want      DrillStatus
 		cleanDays int
 		due       int // Fluent: day maintenance falls due
 	}{
-		{"no reps", nil, in, 0, 0}, // k1 is first in the list, so learning
+		{"no reps", nil, DrillNotStarted, 0, 0},
 		{"clean first rep tests out", []rep{{0, 0, "k1", pass, clean}}, fl, 0, 7},
 		{"skip first, then clean, still tests out", []rep{{0, 0, "k1", skip, false}, {0, 1, "k1", pass, clean}}, fl, 0, 7},
 		{"dirty first rep", []rep{{0, 0, "k1", pass, dirty}}, in, 0, 0},
@@ -103,11 +102,11 @@ func TestKataStatus(t *testing.T) {
 			if s.Status != tt.want || s.CleanDays != tt.cleanDays {
 				t.Fatalf("status %v with %d clean days, want %v with %d", s.Status, s.CleanDays, tt.want, tt.cleanDays)
 			}
-			if tt.want == KataFluent && !s.Due.Equal(dayStart(tt.due)) {
+			if tt.want == DrillFluent && !s.Due.Equal(dayStart(tt.due)) {
 				t.Fatalf("due %s, want %s", s.Due, dayStart(tt.due))
 			}
-			if tt.want != KataFluent && !s.Due.IsZero() {
-				t.Fatalf("due %s for a Kata that isn't fluent", s.Due)
+			if tt.want != DrillFluent && !s.Due.IsZero() {
+				t.Fatalf("due %s for a Drill that isn't fluent", s.Due)
 			}
 		})
 	}
@@ -123,35 +122,36 @@ func TestDueAtIsByCalendarDay(t *testing.T) {
 	}
 }
 
-func statuses(rs []attempts.Rep) []KataStatus {
-	var out []KataStatus
-	for _, s := range KataStates(katas, rs, time.UTC) {
+func statuses(rs []attempts.Rep) []DrillStatus {
+	var out []DrillStatus
+	for _, s := range DrillStates(drills, rs, time.UTC) {
 		out = append(out, s.Status)
 	}
 	return out
 }
 
-func TestAtMostTwoLearningInListOrder(t *testing.T) {
+// A Drill is learning from its first Rep that isn't skipped; there's no
+// limit on how many are.
+func TestLearningFromTheFirstRep(t *testing.T) {
 	const (
-		ns = KataNotStarted
-		in = KataLearning
-		fl = KataFluent
+		ns = DrillNotStarted
+		in = DrillLearning
+		fl = DrillFluent
 	)
 	tests := []struct {
 		name string
 		reps []rep
-		want []KataStatus
+		want []DrillStatus
 	}{
-		{"fresh: the first two", nil, []KataStatus{in, in, ns, ns}},
-		{"first fluent: the third comes in", []rep{{0, 0, "k1", pass, true}}, []KataStatus{fl, in, in, ns}},
-		{"a skipped Kata isn't started but stays learning", []rep{{0, 0, "k2", skip, false}}, []KataStatus{in, in, ns, ns}},
-		{"started out of order still counts", []rep{{0, 0, "k4", pass, false}}, []KataStatus{in, ns, ns, in}},
-		{"back from maintenance can make three", []rep{
-			{0, 0, "k1", pass, true}, {0, 1, "k2", pass, false}, {0, 2, "k3", pass, false}, {7, 0, "k1", pass, false},
-		}, []KataStatus{in, in, in, ns}},
+		{"fresh: none", nil, []DrillStatus{ns, ns, ns, ns}},
+		{"a skip doesn't start it", []rep{{0, 0, "k2", skip, false}}, []DrillStatus{ns, ns, ns, ns}},
+		{"any order, any number", []rep{
+			{0, 0, "k4", pass, false}, {0, 1, "k2", giveUp, false}, {0, 2, "k3", pass, false},
+		}, []DrillStatus{ns, in, in, in}},
+		{"back from maintenance", []rep{{0, 0, "k1", pass, true}, {7, 0, "k1", pass, false}}, []DrillStatus{in, ns, ns, ns}},
 		{"all fluent", []rep{
 			{0, 0, "k1", pass, true}, {0, 0, "k2", pass, true}, {0, 0, "k3", pass, true}, {0, 0, "k4", pass, true},
-		}, []KataStatus{fl, fl, fl, fl}},
+		}, []DrillStatus{fl, fl, fl, fl}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -177,75 +177,52 @@ func TestSeenAndPassed(t *testing.T) {
 	}
 }
 
-func TestWarmUp(t *testing.T) {
-	type p = RepPick
+func TestDrillSession(t *testing.T) {
+	m := func(id string) RepPick { return RepPick{Drill: id, Maintenance: true} }
+	n := func(id string) RepPick { return RepPick{Drill: id} }
 	tests := []struct {
-		name string
-		reps []rep
-		day  int
-		want []RepPick
+		name    string
+		reps    []rep
+		day     int
+		since   time.Duration // after the day's start; 0 is the start
+		concept string        // the next new Concept
+		want    []RepPick
 	}{
-		{"fresh: two learning", nil, 0, []p{{"k1", false}, {"k2", false}}},
-		{"least recently practised first", []rep{{0, 0, "k1", pass, false}}, 1, []p{{"k2", false}, {"k1", false}}},
-		{"learning, then due for maintenance", []rep{{0, 0, "k1", pass, true}, {0, 1, "k2", pass, false}}, 7,
-			[]p{{"k3", false}, {"k1", true}}},
-		{"nothing due: two learning", []rep{{0, 0, "k1", pass, true}, {0, 1, "k2", pass, false}}, 6,
-			[]p{{"k3", false}, {"k2", false}}},
-		{"most overdue first", []rep{
-			{0, 0, "k1", pass, true}, {1, 0, "k2", pass, true}, {1, 0, "k3", pass, false}, {1, 0, "k4", pass, false},
-			{2, 0, "k3", pass, true}, {3, 0, "k3", pass, true}, {3, 0, "k4", pass, true}, {4, 0, "k4", pass, true}, {5, 0, "k4", pass, true},
-		}, 20, []p{{"k3", false}, {"k1", true}}},
-		{"all fluent: two due", []rep{
-			{0, 0, "k1", pass, true}, {0, 0, "k2", pass, true}, {1, 0, "k3", pass, true}, {1, 0, "k4", pass, true},
-		}, 8, []p{{"k1", true}, {"k2", true}}},
-		{"all fluent, one due", []rep{
-			{0, 0, "k1", pass, true}, {1, 0, "k2", pass, true}, {1, 0, "k3", pass, true}, {1, 0, "k4", pass, true},
-		}, 7, []p{{"k1", true}}},
-		{"nothing to do", []rep{
-			{0, 0, "k1", pass, true}, {0, 0, "k2", pass, true}, {0, 0, "k3", pass, true}, {0, 0, "k4", pass, true},
-		}, 3, nil},
+		{"fresh: new ones in list order", nil, 0, 0, "", []RepPick{n("k1"), n("k2"), n("k3"), n("k4")}},
+		{"new ones tagged with the next Concept first", nil, 0, 0, "c2", []RepPick{n("k1"), n("k3"), n("k2"), n("k4")}},
+		{"due for maintenance, then learning, then new", []rep{{0, 0, "k1", pass, true}, {0, 1, "k3", pass, false}}, 7, 0, "",
+			[]RepPick{m("k1"), n("k3"), n("k2"), n("k4")}},
+		{"learning: least recently practised first", []rep{{0, 0, "k3", pass, false}, {1, 0, "k1", pass, false}}, 2, 0, "",
+			[]RepPick{n("k3"), n("k1"), n("k2"), n("k4")}},
+		{"most overdue first", []rep{{0, 0, "k2", pass, true}, {1, 0, "k1", pass, true}}, 9, 0, "",
+			[]RepPick{m("k2"), m("k1"), n("k3"), n("k4")}},
+		{"fluent and not due: not offered", []rep{{0, 0, "k1", pass, true}}, 3, 0, "", []RepPick{n("k2"), n("k3"), n("k4")}},
+		{"a Rep today: not again today", []rep{{0, 0, "k2", pass, false}}, 0, 0, "", []RepPick{n("k1"), n("k3"), n("k4")}},
+		{"the next day: again", []rep{{0, 0, "k2", pass, false}}, 1, 0, "", []RepPick{n("k2"), n("k1"), n("k3"), n("k4")}},
+		{"skipped today: not again today", []rep{{0, 0, "k1", skip, false}}, 0, 0, "", []RepPick{n("k2"), n("k3"), n("k4")}},
+		{"skipped before since: offered", []rep{{0, 0, "k1", skip, false}}, 0, 9*time.Hour + 30*time.Minute, "",
+			[]RepPick{n("k1"), n("k2"), n("k3"), n("k4")}},
+		{"nothing left today", []rep{
+			{0, 0, "k1", pass, true}, {0, 0, "k2", pass, true}, {0, 0, "k3", giveUp, false}, {0, 0, "k4", skip, false},
+		}, 0, 0, "", nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := WarmUp(KataStates(katas, reps(tt.reps...), time.UTC), dayStart(tt.day).Add(10*time.Hour))
+			rs := reps(tt.reps...)
+			got := DrillSession(drills, DrillStates(drills, rs, time.UTC), rs, dayStart(tt.day).Add(10*time.Hour), dayStart(tt.day).Add(tt.since), tt.concept)
 			if !reflect.DeepEqual(got, tt.want) {
-				t.Fatalf("WarmUp = %v, want %v", got, tt.want)
+				t.Fatalf("DrillSession = %v, want %v", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestHeldConcepts(t *testing.T) {
-	held := HeldConcepts(katas, KataStates(katas, reps(rep{0, 0, "k1", pass, true}), time.UTC))
-	if got := slices.Collect(maps.Keys(held)); !slices.Equal(got, []string{"c2"}) || !slices.Equal(held["c2"], []string{"k3"}) {
-		t.Fatalf("held = %v, want c2 held by k3", held)
+func TestUnfluentTagged(t *testing.T) {
+	states := DrillStates(drills, reps(rep{0, 0, "k1", pass, true}), time.UTC)
+	if got := UnfluentTagged(drills, states, "c2"); !slices.Equal(got, []string{"k3"}) {
+		t.Fatalf("UnfluentTagged = %v, want k3: k1 is fluent", got)
 	}
-	all := reps(rep{0, 0, "k1", pass, true}, rep{0, 0, "k3", pass, true})
-	if held := HeldConcepts(katas, KataStates(katas, all, time.UTC)); len(held) != 0 {
-		t.Fatalf("held = %v once every tagged Kata is fluent", held)
-	}
-}
-
-func TestNextUnheld(t *testing.T) {
-	held := map[string][]string{"c1": {"k1"}}
-	p, ok, heldBack := NextUnheld(cur, nil, on(0), held)
-	if !ok || p.Concept != "c2" || heldBack != "c1" {
-		t.Fatalf("got %+v %v, held back %q; want c2 with c1 held back", p, ok, heldBack)
-	}
-	// A started Concept's Reviews aren't held.
-	history := []attempts.Attempt{at(0, "c1", "c1-b", fail)}
-	p, _, heldBack = NextUnheld(cur, history, on(1), held)
-	if p.Concept != "c1" || p.Reason != DueReview || heldBack != "" {
-		t.Fatalf("got %+v, held back %q; want a c1 Review", p, heldBack)
-	}
-	// Nothing else to start.
-	_, ok, heldBack = NextUnheld(cur[:1], nil, on(0), held)
-	if ok || heldBack != "c1" {
-		t.Fatalf("ok %v, held back %q; want nothing, with c1 held back", ok, heldBack)
-	}
-	// Nothing held.
-	p, _, heldBack = NextUnheld(cur, nil, on(0), nil)
-	if p.Concept != "c1" || heldBack != "" {
-		t.Fatalf("got %+v, held back %q", p, heldBack)
+	if got := UnfluentTagged(drills, states, "c1"); len(got) != 0 {
+		t.Fatalf("UnfluentTagged(c1) = %v, want none", got)
 	}
 }

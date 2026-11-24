@@ -1,5 +1,5 @@
 // Package workspace manages ./workspace/<id>/: the Go module the learner
-// edits during an Attempt (or a Kata Rep), plus the state of the Attempt or
+// edits during an Attempt (or a Drill Rep), plus the state of the Attempt or
 // Rep in progress so a session can be resumed.
 package workspace
 
@@ -21,11 +21,11 @@ import (
 // into checks.
 const stateFile = ".conq-attempt.json"
 
-// State is the Attempt, or the Kata Rep, in progress.
+// State is the Attempt, or the Drill Rep, in progress.
 type State struct {
 	Exercise   string             `json:"exercise,omitempty"`
 	Concept    string             `json:"concept,omitempty"`
-	Kata       string             `json:"kata,omitempty"` // set for a Rep instead of Exercise
+	Drill      string             `json:"kata,omitempty"` // set for a Rep instead of Exercise
 	Started    time.Time          `json:"started"`
 	Transcript []attempts.Message `json:"transcript,omitempty"`
 	Tutor      tutor.Conversation `json:"tutor,omitzero"`
@@ -34,24 +34,27 @@ type State struct {
 
 // RepState is what a Rep in progress needs beyond an Attempt's state.
 type RepState struct {
-	Maintenance  bool     `json:"maintenance,omitempty"`   // the Kata was due for maintenance
-	Checks       int      `json:"checks,omitempty"`        // /check runs so far
-	FailedChecks int      `json:"failed_checks,omitempty"` // of which failed
-	Tutored      bool     `json:"tutored,omitempty"`       // a message went to the Tutor
-	Reference    bool     `json:"reference,omitempty"`     // the Canonical version was shown
-	Done         int      `json:"done,omitempty"`          // Reps of this Warm-up before this one
-	Queue        []string `json:"queue,omitempty"`         // Katas for the rest of the Warm-up
+	Maintenance  bool `json:"maintenance,omitempty"`   // the Drill was due for maintenance
+	Checks       int  `json:"checks,omitempty"`        // /check runs so far
+	FailedChecks int  `json:"failed_checks,omitempty"` // of which failed
+	Tutored      bool `json:"tutored,omitempty"`       // a message went to the Tutor
+	Reference    bool `json:"reference,omitempty"`     // the Canonical version was shown
+	Done         int  `json:"done,omitempty"`          // Reps of this Drill session before this one
+	// Since: Drills skipped today from this time on aren't offered again
+	// in this Drill session; the start of the day, or when a session that
+	// re-offers the day's skipped Drills began.
+	Since time.Time `json:"since,omitzero"`
 }
 
-// ID is the exercise or Kata id, which names the workspace directory.
+// ID is the exercise or Drill id, which names the workspace directory.
 func (st State) ID() string {
-	if st.Kata != "" {
-		return st.Kata
+	if st.Drill != "" {
+		return st.Drill
 	}
 	return st.Exercise
 }
 
-// Create writes the exercise or Kata files and a go.mod into root/<id>/
+// Create writes the exercise or Drill files and a go.mod into root/<id>/
 // and saves the initial state. It fails if the directory already exists.
 func Create(root string, files check.Files, st State) (string, error) {
 	dir := filepath.Join(root, st.ID())

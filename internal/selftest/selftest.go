@@ -1,4 +1,4 @@
-// Package selftest verifies exercises and Katas by running them (ADR 0003):
+// Package selftest verifies exercises and Drills by running them (ADR 0003):
 // Reference solutions and Canonical versions pass, starters and known wrong
 // fixes fail, and every claimed race, leak and deadlock really happens, on
 // every run.
@@ -114,12 +114,12 @@ func Exercise(ctx context.Context, e *exercise.Exercise, runs int) Result {
 	return r
 }
 
-// Kata verifies one Kata with the given number of runs: the starter fails
+// Drill verifies one Drill with the given number of runs: the starter fails
 // the hidden tests (it must still build) and the Canonical version passes.
-// Its Result ID is "kata/<id>".
-func Kata(ctx context.Context, k *exercise.Kata, runs int) Result {
+// Its Result ID is "drill/<id>".
+func Drill(ctx context.Context, k *exercise.Drill, runs int) Result {
 	start := time.Now()
-	r := Result{ID: "kata/" + k.ID}
+	r := Result{ID: "drill/" + k.ID}
 	v := verifier{ctx: ctx, runs: runs, settings: k.Settings, r: &r}
 	v.expect("starter", check.Merge(k.Starter, k.Tests), false, nil)
 	v.expect("Canonical version", check.Merge(k.CanonicalFiles(), k.Tests), true, nil)
