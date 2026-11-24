@@ -1,0 +1,10 @@
+id = "checkout-postage"
+title = "A test for shipping rates from a slow carrier"
+kind = "analysis"
+concept = "synctest-time"
+difficulty = 2
+claims = ["deadlock"]
+output = "rate 7.95 (fallback: true) after 2s\n"
+
+[check]
+timeout = "5s"

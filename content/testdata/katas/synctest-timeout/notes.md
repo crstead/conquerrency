@@ -1,0 +1,5 @@
+- In a bubble, `time.Now` and every timer use the fake clock, and it moves only when every goroutine is durably blocked, jumping straight to the next timer. So `time.Since(start)` is exact: compare with `==`, not a tolerance. A tolerance is what real-time tests need; here it only lets an off-by-a-second timeout through.
+- The helper takes `testing.TB`, not `*testing.T`, so it can be run against faulty implementations (or shared, like `fstest.TestFS`), and the caller sets up the bubble with `synctest.Test`.
+- The slow `op` selects on `ctx.Done()` and a long `time.After`: a faulty `call` that never cancels mustn't leave it blocked for ever, or the bubble fails with "blocked goroutines remain". `synctest` checks for leaks for you.
+- `call` may return before `op` does, so wait for `op` to return (a channel it closes) before reading what it recorded: that both keeps nothing running and gives the happens-before edge, so reading `doneAt` isn't a race.
+- One `op` per behaviour: quick result, quick error (checked with `errors.Is`, since `call` may wrap it), timeout. Each shows a different way a timeout wrapper goes wrong.

@@ -1,0 +1,3 @@
+id = "synctest-timeout"
+concepts = ["synctest-time"]
+title = "Test a timeout exactly on synctest's fake clock"

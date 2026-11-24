@@ -1,0 +1,7 @@
+id = "plan-renewals"
+title = "A test for subscription renewals and retries"
+kind = "analysis"
+concept = "synctest-time"
+difficulty = 3
+claims = ["race"]
+output = "sub-1: charge 1 declined\nsub-1: charge 2 declined\nsub-1: charge 3 declined\nsub-1: cancelled\n"

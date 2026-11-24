@@ -1,0 +1,5 @@
+- Three steps, in order: **stop intake** (close `quit`), **drain** (wait for the workers), and at the **deadline** cancel the jobs' context and still wait for them. Cancelling at once isn't a drain; returning at the deadline without waiting leaves jobs running as the process exits.
+- `jobs` is never closed. With many senders, closing the channel they send on panics any `Submit` blocked in a send; a separate `quit` channel that `Submit` selects on wakes them instead.
+- A worker blocked waiting for a job also selects on `quit`, so it returns at once; one in the middle of `handle` finishes the job first (the job's context isn't cancelled yet), then sees `quit`.
+- `Submit` checks `quit` on its own first: when a worker is idle and `quit` is closed, a single `select` could pick either case at random. A `Submit` already blocked when `quit` closes may still be taken by a worker; that job then runs before `Shutdown` returns.
+- `WaitGroup.Wait` can't be interrupted, so the deadline needs it in a goroutine that closes a channel, and a `select` on that and `ctx.Done()`.

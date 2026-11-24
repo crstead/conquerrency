@@ -1,0 +1,9 @@
+id = "kitchen-tickets"
+title = "Closing time in a restaurant kitchen"
+kind = "construction"
+concept = "graceful-shutdown"
+difficulty = 3
+claims = []
+
+[check]
+timeout = "5s"

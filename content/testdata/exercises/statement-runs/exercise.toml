@@ -1,0 +1,6 @@
+id = "statement-runs"
+title = "Monthly statements during a rolling deploy"
+kind = "construction"
+concept = "graceful-shutdown"
+difficulty = 2
+claims = []

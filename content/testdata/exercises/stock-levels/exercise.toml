@@ -1,0 +1,6 @@
+id = "stock-levels"
+title = "A test for a shop's stock sync"
+kind = "analysis"
+concept = "synctest-time"
+difficulty = 1
+claims = ["leak"]

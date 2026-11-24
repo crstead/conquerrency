@@ -1,0 +1,6 @@
+id = "payment-dunning"
+title = "Testing payment reminders that come three days later"
+kind = "construction"
+concept = "synctest-time"
+difficulty = 1
+claims = []

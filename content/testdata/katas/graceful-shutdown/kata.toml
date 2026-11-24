@@ -1,0 +1,3 @@
+id = "graceful-shutdown"
+concepts = ["graceful-shutdown"]
+title = "Shut down a worker pool: stop intake, drain, then a deadline"

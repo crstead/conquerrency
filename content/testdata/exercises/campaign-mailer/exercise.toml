@@ -1,0 +1,6 @@
+id = "campaign-mailer"
+title = "Sending a newsletter campaign"
+kind = "analysis"
+concept = "graceful-shutdown"
+difficulty = 2
+claims = []

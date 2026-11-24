@@ -1,0 +1,7 @@
+id = "points-posting"
+title = "Posting loyalty points through a deploy"
+kind = "analysis"
+concept = "graceful-shutdown"
+difficulty = 1
+claims = []
+output = "SIGTERM: waiting for posts in progress\nstore-12: rolled back (context canceled)\nstore-31: rolled back (context canceled)\nstore-47: rolled back (context canceled)\n"

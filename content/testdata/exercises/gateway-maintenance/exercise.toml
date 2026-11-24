@@ -1,0 +1,9 @@
+id = "gateway-maintenance"
+title = "Holding calls through a gateway's maintenance window"
+kind = "construction"
+concept = "synctest-time"
+difficulty = 3
+claims = []
+
+[check]
+timeout = "5s"

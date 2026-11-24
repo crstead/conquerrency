@@ -1,0 +1,7 @@
+id = "card-settlement"
+title = "Settling card payments with an audit trail"
+kind = "analysis"
+concept = "graceful-shutdown"
+difficulty = 3
+claims = ["leak"]
+output = "audit entries written: 2\nshutdown: context deadline exceeded\nsettlements still running: 3\n"

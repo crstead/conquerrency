@@ -1,0 +1,6 @@
+id = "room-holds"
+title = "Testing when a meeting room is given up"
+kind = "construction"
+concept = "synctest-time"
+difficulty = 2
+claims = []
