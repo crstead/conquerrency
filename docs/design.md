@@ -80,7 +80,7 @@ Exercises combine primitives and patterns into increasingly complex problems, ev
 
 ### Drill format
 
-One directory per Drill under `content/testdata/katas/`, listed in order in `katas.toml`: `kata.toml` (id, title, Concept tags, check overrides), `spec.md` (what to write), `starter/` (stubs only), `tests/` (hidden), `canonical/` (the Canonical version) and `notes.md`. `conq selftest` verifies each: the Canonical version passes and the starter fails. Wherever the app shows a Drill's title (its card, the Tutor popup, Rep results, `/reference`, `/next`'s note on what holds a Concept back, the exit summary), its id follows in brackets, as in `Start N goroutines and wait for them (wait-for-all)`, so the ids `/map` lists can be matched to it.
+One directory per Drill under `content/testdata/katas/`, listed in order in `katas.toml`: `kata.toml` (id, title, Concept tags, check overrides), `spec.md` (what to write), `starter/` (stubs only), `tests/` (hidden), `canonical/` (the Canonical version) and `notes.md`. `conq selftest` verifies each: the Canonical version passes and the starter fails. Wherever the app shows a Drill's title (its card, the Tutor popup, Rep results, `/reference`, `/next`'s hint about the next Concept's Drills, the exit summary), its id follows in brackets, as in `Start N goroutines and wait for them (wait-for-all)`, so the ids `/map` lists can be matched to it.
 
 ### First batch
 

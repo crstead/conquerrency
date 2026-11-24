@@ -69,10 +69,11 @@ type Exercise struct {
 // ConceptExercises is a Concept with its exercises.
 type ConceptExercises struct {
 	ID        string
+	Requires  []string // its Prerequisites, each earlier in the curriculum
 	Exercises []Exercise
 }
 
-// Curriculum lists Concepts in curriculum order: prerequisites first.
+// Curriculum lists Concepts in curriculum order: Prerequisites first.
 type Curriculum []ConceptExercises
 
 // Reason says why an exercise was picked.
@@ -82,6 +83,9 @@ const (
 	DueReview  Reason = "review"
 	NewConcept Reason = "new concept"
 	Practice   Reason = "practice" // chosen by the learner, not yet due
+	// UnmetPrerequisite: nothing is due and no new Concept qualifies, so a
+	// Prerequisite without a pass comes back.
+	UnmetPrerequisite Reason = "unmet prerequisite"
 )
 
 // Pick is the exercise to practise next.
@@ -89,11 +93,90 @@ type Pick struct {
 	Exercise string
 	Concept  string
 	Reason   Reason
+	For      string // UnmetPrerequisite only: the first Concept waiting on it
 }
 
-// Next picks what to practise at time now. ok is false when nothing is due
-// and every Concept has been started.
+// Met is the set of Concepts that have had a pass Verdict since their
+// latest Reset: Prerequisites they are of are met.
+func Met(history []attempts.Attempt) map[string]bool {
+	out := map[string]bool{}
+	for _, a := range history {
+		switch a.Outcome {
+		case attempts.Reset:
+			delete(out, a.Concept)
+		case attempts.Pass:
+			out[a.Concept] = true
+		}
+	}
+	return out
+}
+
+// unmet lists c's Prerequisites that aren't met, in its order. One with
+// no exercises can't be passed, so it counts as met.
+func (cur Curriculum) unmet(c ConceptExercises, met map[string]bool) []string {
+	var out []string
+	for _, r := range c.Requires {
+		i := slices.IndexFunc(cur, func(k ConceptExercises) bool { return k.ID == r })
+		if !met[r] && i >= 0 && len(cur[i].Exercises) > 0 {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// Unmet lists the Prerequisites of the Concept id that haven't had a pass
+// since their latest Reset.
+func Unmet(cur Curriculum, history []attempts.Attempt, id string) []string {
+	i := slices.IndexFunc(cur, func(k ConceptExercises) bool { return k.ID == id })
+	if i < 0 {
+		return nil
+	}
+	return cur.unmet(cur[i], Met(history))
+}
+
+// NextNew is the new Concept Next offers once no Review is due: the first
+// not started, in curriculum order, whose Prerequisites are all met.
+func NextNew(cur Curriculum, history []attempts.Attempt) (string, bool) {
+	masteries, met := Masteries(history), Met(history)
+	for _, c := range cur {
+		if _, started := masteries[c.ID]; !started && len(c.Exercises) > 0 && len(cur.unmet(c, met)) == 0 {
+			return c.ID, true
+		}
+	}
+	return "", false
+}
+
+// Next picks what to practise at time now: the most overdue Review, then
+// NextNew, then the first unmet Prerequisite again. ok is false when
+// nothing is due and every Concept has been started and has its
+// Prerequisites met.
 func Next(cur Curriculum, history []attempts.Attempt, now time.Time) (p Pick, ok bool) {
+	if p, ok := next(cur, history, now, false); ok {
+		return p, true
+	}
+	masteries, met := Masteries(history), Met(history)
+	waiting := map[string]string{} // unmet Prerequisite → the first Concept waiting on it
+	for _, c := range cur {
+		if _, started := masteries[c.ID]; started || len(c.Exercises) == 0 {
+			continue
+		}
+		for _, r := range cur.unmet(c, met) {
+			if _, ok := waiting[r]; !ok {
+				waiting[r] = c.ID
+			}
+		}
+	}
+	for _, c := range cur {
+		if w, ok := waiting[c.ID]; ok {
+			return Pick{Exercise: choose(c, max(masteries[c.ID].Mastery, 1), history), Concept: c.ID, Reason: UnmetPrerequisite, For: w}, true
+		}
+	}
+	return Pick{}, false
+}
+
+// next is Next without the fallback to an unmet Prerequisite; open
+// ignores Prerequisites altogether, for /practice.
+func next(cur Curriculum, history []attempts.Attempt, now time.Time, open bool) (p Pick, ok bool) {
 	masteries := Masteries(history)
 	var review *ConceptExercises
 	var reviewDue time.Time
@@ -110,16 +193,18 @@ func Next(cur Curriculum, history []attempts.Attempt, now time.Time) (p Pick, ok
 	if review != nil {
 		return Pick{Exercise: choose(*review, masteries[review.ID].Mastery, history), Concept: review.ID, Reason: DueReview}, true
 	}
+	met := Met(history)
 	for _, c := range cur {
-		if _, started := masteries[c.ID]; !started && len(c.Exercises) > 0 {
+		if _, started := masteries[c.ID]; !started && len(c.Exercises) > 0 && (open || len(cur.unmet(c, met)) == 0) {
 			return Pick{Exercise: choose(c, 1, history), Concept: c.ID, Reason: NewConcept}, true
 		}
 	}
 	return Pick{}, false
 }
 
-// NextIn is Next restricted to the given Concepts, for /practice. When
-// none of them is due or new, it picks the soonest due anyway.
+// NextIn is Next restricted to the given Concepts, for /practice, which
+// overrides Prerequisites. When none of them is due or new, it picks the
+// soonest due anyway.
 func NextIn(cur Curriculum, history []attempts.Attempt, now time.Time, concepts []string) (Pick, bool) {
 	var sub Curriculum
 	for _, c := range cur {
@@ -127,7 +212,7 @@ func NextIn(cur Curriculum, history []attempts.Attempt, now time.Time, concepts 
 			sub = append(sub, c)
 		}
 	}
-	if p, ok := Next(sub, history, now); ok {
+	if p, ok := next(sub, history, now, true); ok {
 		return p, true
 	}
 	up := Upcoming(sub, history, now.Location())

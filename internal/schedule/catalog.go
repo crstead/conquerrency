@@ -6,7 +6,7 @@ import "github.com/crstead/conquerrency/internal/exercise"
 func FromCatalog(c *exercise.Catalog) Curriculum {
 	var cur Curriculum
 	for _, k := range c.Concepts {
-		ce := ConceptExercises{ID: k.ID}
+		ce := ConceptExercises{ID: k.ID, Requires: k.Requires}
 		for _, e := range c.ForConcept(k.ID) {
 			ce.Exercises = append(ce.Exercises, Exercise{ID: e.ID, Difficulty: e.Difficulty})
 		}

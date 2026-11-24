@@ -232,26 +232,6 @@ func TestRepResumesInNewSession(t *testing.T) {
 	e.must("/check", "Passed, not clean", "Rep 2 of 2") // the failed /check counts after resuming
 }
 
-func TestNextHoldsBackConceptsUntilTheirDrillsAreFluent(t *testing.T) {
-	e := drillEnv(t)
-	e.do("/next") // enqueue-all: its Concept isn't tagged
-	e.do("/giveup")
-	e.must("/next", "WaitGroup fan-in with close waits until its Drills are fluent",
-		"Start N goroutines and wait for them (wait-for-all); Start N goroutines and wait, with WaitGroup.Go (wait-for-all-go)", "/drill")
-	if e.s.active != nil {
-		t.Fatal("started a held-back Concept")
-	}
-	e.must("/practice waitgroup-fan-in", "Ping every host") // /practice ignores holds
-	e.abandon()
-	// Fluent Drills release the Concept.
-	e.do("/drill")
-	e.solve()
-	e.do("/check")
-	e.solve()
-	e.do("/check")
-	e.must("/next", "Ping every host")
-}
-
 func TestDrillSessionHintOnTheDaysFirstSession(t *testing.T) {
 	e := drillEnv(t) // this session was the day's first
 	var b strings.Builder

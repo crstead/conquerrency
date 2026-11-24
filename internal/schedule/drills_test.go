@@ -226,26 +226,12 @@ func TestHeldConcepts(t *testing.T) {
 	}
 }
 
-func TestNextUnheld(t *testing.T) {
-	held := map[string][]string{"c1": {"k1"}}
-	p, ok, heldBack := NextUnheld(cur, nil, on(0), held)
-	if !ok || p.Concept != "c2" || heldBack != "c1" {
-		t.Fatalf("got %+v %v, held back %q; want c2 with c1 held back", p, ok, heldBack)
+func TestUnfluentTagged(t *testing.T) {
+	states := DrillStates(drills, reps(rep{0, 0, "k1", pass, true}), time.UTC)
+	if got := UnfluentTagged(drills, states, "c2"); !slices.Equal(got, []string{"k3"}) {
+		t.Fatalf("UnfluentTagged = %v, want k3: k1 is fluent", got)
 	}
-	// A started Concept's Reviews aren't held.
-	history := []attempts.Attempt{at(0, "c1", "c1-b", fail)}
-	p, _, heldBack = NextUnheld(cur, history, on(1), held)
-	if p.Concept != "c1" || p.Reason != DueReview || heldBack != "" {
-		t.Fatalf("got %+v, held back %q; want a c1 Review", p, heldBack)
-	}
-	// Nothing else to start.
-	_, ok, heldBack = NextUnheld(cur[:1], nil, on(0), held)
-	if ok || heldBack != "c1" {
-		t.Fatalf("ok %v, held back %q; want nothing, with c1 held back", ok, heldBack)
-	}
-	// Nothing held.
-	p, _, heldBack = NextUnheld(cur, nil, on(0), nil)
-	if p.Concept != "c1" || heldBack != "" {
-		t.Fatalf("got %+v, held back %q", p, heldBack)
+	if got := UnfluentTagged(drills, states, "c1"); len(got) != 0 {
+		t.Fatalf("UnfluentTagged(c1) = %v, want none", got)
 	}
 }

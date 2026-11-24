@@ -195,6 +195,18 @@ func DrillSession(states []DrillState, now time.Time) []RepPick {
 	return out
 }
 
+// UnfluentTagged lists the Drills tagged with the Concept that aren't
+// Fluent, in list order. Tags only hint (ADR 0007): /next names these.
+func UnfluentTagged(drills []Drill, states []DrillState, concept string) []string {
+	var out []string
+	for i, d := range drills {
+		if states[i].Status != DrillFluent && slices.Contains(d.Concepts, concept) {
+			out = append(out, d.ID)
+		}
+	}
+	return out
+}
+
 // HeldConcepts maps each Concept with a tagged Drill that isn't Fluent to
 // those Drills, in list order. /next doesn't start such a Concept yet.
 func HeldConcepts(drills []Drill, states []DrillState) map[string][]string {
@@ -208,24 +220,4 @@ func HeldConcepts(drills []Drill, states []DrillState) map[string][]string {
 		}
 	}
 	return out
-}
-
-// NextUnheld is Next, except that a Concept not started yet is held back
-// while it's in held. held is the Concept that would have been picked
-// instead, if one was held back.
-func NextUnheld(cur Curriculum, history []attempts.Attempt, now time.Time, held map[string][]string) (p Pick, ok bool, heldBack string) {
-	p, ok = Next(cur, history, now)
-	if !ok || p.Reason != NewConcept || len(held[p.Concept]) == 0 {
-		return p, ok, ""
-	}
-	masteries := Masteries(history)
-	var sub Curriculum
-	for _, c := range cur {
-		if _, started := masteries[c.ID]; started || len(held[c.ID]) == 0 {
-			sub = append(sub, c)
-		}
-	}
-	heldBack = p.Concept
-	p, ok = Next(sub, history, now)
-	return p, ok, heldBack
 }
