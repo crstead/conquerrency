@@ -15,7 +15,7 @@ import (
 
 // The roadmap's glyphs: a Concept at the top Mastery, started, the
 // current one (the next to start), in line after it, and locked (held back
-// by Katas not yet fluent). The lock is
+// by Drills not yet fluent). The lock is
 // two cells wide, so the glyph column is padded to that.
 const (
 	glyphTop    = "✔"
@@ -81,7 +81,7 @@ func (s *Session) MapChoice() (id string, locked bool) {
 	return s.mapState.selected, s.mapState.locked[s.mapState.selected]
 }
 
-// roadmap shows where you are: Katas on top, then each level of Concepts
+// roadmap shows where you are: Drills on top, then each level of Concepts
 // with its Mastery, when it's due, and what unlocks the highlighted one.
 func (s *Session) roadmap(out io.Writer) {
 	h, ok := s.history(out)
@@ -103,17 +103,17 @@ func (s *Session) roadmap(out io.Writer) {
 
 	masteries := schedule.Masteries(h)
 	var held map[string][]string
-	kataStatus := map[string]schedule.KataStatus{}
-	if len(s.katas) > 0 {
-		states, ok := s.kataStates(out)
+	drillStatus := map[string]schedule.DrillStatus{}
+	if len(s.drills) > 0 {
+		states, ok := s.drillStates(out)
 		if !ok {
 			return
 		}
-		held = schedule.HeldConcepts(s.katas, states)
-		for i, k := range s.katas {
-			kataStatus[k.ID] = states[i].Status
+		held = schedule.HeldConcepts(s.drills, states)
+		for i, k := range s.drills {
+			drillStatus[k.ID] = states[i].Status
 		}
-		fmt.Fprintln(out, s.kataBar(states, width))
+		fmt.Fprintln(out, s.drillBar(states, width))
 		fmt.Fprintln(out)
 	}
 
@@ -136,19 +136,19 @@ func (s *Session) roadmap(out io.Writer) {
 				r.note, r.noteStyle = mastery+"review "+strings.TrimSuffix(strings.Replace(due, " (in ", " · in ", 1), ")"), mutedStyle
 			}
 		} else {
-			// Only Katas lock a Concept, as only they hold back /next;
+			// Only Drills lock a Concept, as only they hold back /next;
 			// prerequisites are kept by the curriculum order.
-			// The Katas go by title with the id after it, as their cards
-			// show them; the Katas bar points to /warmup, once.
-			if katas := held[k.ID]; len(katas) > 0 {
-				r.unlock = []string{"unlocks when these Katas are fluent:"}
-				for _, id := range katas {
+			// The Drills go by title with the id after it, as their cards
+			// show them; the Drills bar points to /drill, once.
+			if drills := held[k.ID]; len(drills) > 0 {
+				r.unlock = []string{"unlocks when these Drills are fluent:"}
+				for _, id := range drills {
 					name := id
-					if kt, ok := s.catalog.Kata(id); ok {
-						name = kataName(kt)
+					if kt, ok := s.catalog.Drill(id); ok {
+						name = drillName(kt)
 					}
 					status := "not started"
-					if kataStatus[id] == schedule.KataLearning {
+					if drillStatus[id] == schedule.DrillLearning {
 						status = "learning"
 					}
 					r.unlock = append(r.unlock, "  • "+name+" · "+status)
@@ -288,17 +288,17 @@ func wrapWords(text string, width int) []string {
 	return append(lines, ansi.Truncate(line, width, "…"))
 }
 
-// kataBar summarises the Katas as a progress bar of Fluent ones.
-func (s *Session) kataBar(states []schedule.KataState, width int) string {
+// drillBar summarises the Drills as a progress bar of Fluent ones.
+func (s *Session) drillBar(states []schedule.DrillState, width int) string {
 	var fluent, learning, due int
 	for _, st := range states {
 		switch st.Status {
-		case schedule.KataFluent:
+		case schedule.DrillFluent:
 			fluent++
 			if st.DueAt(s.now()) {
 				due++
 			}
-		case schedule.KataLearning:
+		case schedule.DrillLearning:
 			learning++
 		}
 	}
@@ -313,15 +313,15 @@ func (s *Session) kataBar(states []schedule.KataState, width int) string {
 		text += fmt.Sprintf(" · %d due", due)
 	}
 	if fluent < n || due > 0 {
-		text += " · /warmup drills them"
+		text += " · /drill practises them"
 	}
 	if !s.text.styled.Load() {
-		return " KATAS  [" + strings.Repeat("#", filled) + strings.Repeat("-", barW-filled) + "]  " + text
+		return " DRILLS  [" + strings.Repeat("#", filled) + strings.Repeat("-", barW-filled) + "]  " + text
 	}
-	return " " + levelStyle.Render("KATAS") + "  " + goodStyle.Render(strings.Repeat("█", filled)) + ruleStyle.Render(strings.Repeat("░", barW-filled)) + "  " + mutedStyle.Render(text)
+	return " " + levelStyle.Render("DRILLS") + "  " + goodStyle.Render(strings.Repeat("█", filled)) + ruleStyle.Render(strings.Repeat("░", barW-filled)) + "  " + mutedStyle.Render(text)
 }
 
-// plural is "1 Kata", "2 Katas" and so on.
+// plural is "1 Drill", "2 Drills" and so on.
 func plural(n int, noun string) string {
 	if n == 1 {
 		return "1 " + noun

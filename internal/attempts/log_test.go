@@ -100,13 +100,13 @@ func TestCorruptLineInTheMiddleIsAnError(t *testing.T) {
 
 func TestRepsAndAttemptsShareTheLog(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "attempts.jsonl")
-	// A log written before Katas existed: Attempts only, no type field.
+	// A log written before Drills existed: Attempts only, no type field.
 	old := `{"exercise":"enqueue-all","concept":"buffered-vs-unbuffered","outcome":"pass","started":"2026-11-17T09:00:00Z","ended":"2026-11-17T09:10:00Z"}` + "\n"
 	if err := os.WriteFile(path, []byte(old), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	log, _ := Open(path)
-	rep := Rep{Kata: "wait-for-all", Outcome: Pass, Clean: true, Maintenance: true, Checks: 1, Started: t0, Ended: t0.Add(time.Minute)}
+	rep := Rep{Drill: "wait-for-all", Outcome: Pass, Clean: true, Maintenance: true, Checks: 1, Started: t0, Ended: t0.Add(time.Minute)}
 	if err := log.AppendRep(rep); err != nil {
 		t.Fatal(err)
 	}

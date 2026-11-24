@@ -12,12 +12,12 @@ import (
 	"github.com/crstead/conquerrency/internal/check"
 )
 
-// katasDir holds the Katas, next to exercisesDir:
+// drillsDir holds the Drills, next to exercisesDir:
 //
-//	katas/katas.toml       the Kata ids, in the order they're introduced
-//	katas/<id>/kata.toml   metadata (see KataMeta)
+//	katas/katas.toml       the Drill ids, in the order they're introduced
+//	katas/<id>/kata.toml   metadata (see DrillMeta)
 //	katas/<id>/spec.md     what to write, shown under "Your task" on the
-//	                       Kata card, with no headings of its own; the app
+//	                       Drill card, with no headings of its own; the app
 //	                       adds "How to finish", so the spec doesn't say it
 //	katas/<id>/starter/    stubs copied to the workspace: signatures and doc
 //	                       comments, bodies empty (but compiling); no tests
@@ -25,19 +25,19 @@ import (
 //	katas/<id>/canonical/  the Canonical version, overlaid on starter/
 //	katas/<id>/notes.md    brief notes on why the Canonical version is shaped
 //	                       that way and how it usually goes wrong
-const katasDir = "katas"
+const drillsDir = "katas"
 
-// KataMeta is the content of kata.toml.
-type KataMeta struct {
+// DrillMeta is the content of kata.toml.
+type DrillMeta struct {
 	ID       string         `toml:"id"`
 	Title    string         `toml:"title"`
 	Concepts []string       `toml:"concepts"` // optional Concept tags
 	Check    CheckOverrides `toml:"check"`
 }
 
-// Kata is one fully loaded Kata.
-type Kata struct {
-	KataMeta
+// Drill is one fully loaded Drill.
+type Drill struct {
+	DrillMeta
 	Settings  check.Settings
 	Spec      string
 	Notes     string
@@ -47,39 +47,39 @@ type Kata struct {
 }
 
 // CanonicalFiles returns the starter overlaid with the Canonical version.
-func (k *Kata) CanonicalFiles() check.Files {
+func (k *Drill) CanonicalFiles() check.Files {
 	return check.Merge(k.Starter, k.Canonical)
 }
 
-// Kata returns the Kata with the given id.
-func (c *Catalog) Kata(id string) (*Kata, bool) {
-	k, ok := c.katas[id]
+// Drill returns the Drill with the given id.
+func (c *Catalog) Drill(id string) (*Drill, bool) {
+	k, ok := c.drills[id]
 	return k, ok
 }
 
-// KataIDs lists the Kata ids in katas.toml order.
-func (c *Catalog) KataIDs() []string {
-	ids := make([]string, len(c.Katas))
-	for i, k := range c.Katas {
+// DrillIDs lists the Drill ids in katas.toml order.
+func (c *Catalog) DrillIDs() []string {
+	ids := make([]string, len(c.Drills))
+	for i, k := range c.Drills {
 		ids[i] = k.ID
 	}
 	return ids
 }
 
-// loadKatas loads katas/ into c, if there is one. Every Kata directory
+// loadDrills loads katas/ into c, if there is one. Every Drill directory
 // must be listed in katas.toml, and every listed id must have one.
-func loadKatas(fsys fs.FS, c *Catalog) []error {
+func loadDrills(fsys fs.FS, c *Catalog) []error {
 	var errs []error
 	fail := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
-	if _, err := fs.Stat(fsys, katasDir); errors.Is(err, fs.ErrNotExist) {
+	if _, err := fs.Stat(fsys, drillsDir); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	data, err := fs.ReadFile(fsys, path.Join(katasDir, "katas.toml"))
+	data, err := fs.ReadFile(fsys, path.Join(drillsDir, "katas.toml"))
 	if err != nil {
 		return []error{err}
 	}
 	var list struct {
-		Katas []string `toml:"katas"`
+		Drills []string `toml:"katas"`
 	}
 	md, err := toml.Decode(string(data), &list)
 	if err != nil {
@@ -89,13 +89,13 @@ func loadKatas(fsys fs.FS, c *Catalog) []error {
 		fail("katas/katas.toml: unknown keys %v", und)
 	}
 	listed := map[string]bool{}
-	for _, id := range list.Katas {
+	for _, id := range list.Drills {
 		if listed[id] {
 			fail("katas/katas.toml: %q is listed twice", id)
 		}
 		listed[id] = true
 	}
-	entries, err := fs.ReadDir(fsys, katasDir)
+	entries, err := fs.ReadDir(fsys, drillsDir)
 	if err != nil {
 		return []error{err}
 	}
@@ -104,8 +104,8 @@ func loadKatas(fsys fs.FS, c *Catalog) []error {
 			fail("katas/%s isn't listed in katas/katas.toml", d.Name())
 		}
 	}
-	for _, id := range list.Katas {
-		dir := path.Join(katasDir, id)
+	for _, id := range list.Drills {
+		dir := path.Join(drillsDir, id)
 		sub, err := fs.Sub(fsys, dir)
 		if err == nil {
 			_, err = fs.Stat(sub, ".")
@@ -114,18 +114,18 @@ func loadKatas(fsys fs.FS, c *Catalog) []error {
 			fail("katas/katas.toml lists %q, but there's no katas/%s/", id, id)
 			continue
 		}
-		k, err := loadKata(sub, id, c)
+		k, err := loadDrill(sub, id, c)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", dir, err))
 			continue
 		}
-		c.Katas = append(c.Katas, k)
-		c.katas[k.ID] = k
+		c.Drills = append(c.Drills, k)
+		c.drills[k.ID] = k
 	}
 	return errs
 }
 
-func loadKata(fsys fs.FS, dir string, c *Catalog) (*Kata, error) {
+func loadDrill(fsys fs.FS, dir string, c *Catalog) (*Drill, error) {
 	var errs []error
 	fail := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
 
@@ -133,8 +133,8 @@ func loadKata(fsys fs.FS, dir string, c *Catalog) (*Kata, error) {
 	if err != nil {
 		return nil, err
 	}
-	k := &Kata{}
-	md, err := toml.Decode(string(data), &k.KataMeta)
+	k := &Drill{}
+	md, err := toml.Decode(string(data), &k.DrillMeta)
 	if err != nil {
 		return nil, fmt.Errorf("kata.toml: %w", err)
 	}
@@ -197,7 +197,7 @@ func loadKata(fsys fs.FS, dir string, c *Catalog) (*Kata, error) {
 	k.Canonical = files("canonical")
 	for name := range k.Starter {
 		if strings.HasSuffix(name, "_test.go") {
-			fail("starter/%s: Katas have no visible tests", name)
+			fail("starter/%s: Drills have no visible tests", name)
 		}
 	}
 	for name := range k.Canonical {

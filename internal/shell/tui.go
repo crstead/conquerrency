@@ -380,11 +380,11 @@ func (m *model) newPage() {
 }
 
 // startsCard are the commands that can start an exercise or a Rep: /skip
-// moves a Warm-up on to its next Rep. They open on the card only if one
+// moves a Drill session on to its next Rep. They open on the card only if one
 // did start (see doneMsg). /giveup and /check can start the next Rep too,
 // but they show what you need to read first: the Canonical version, the
 // check results.
-var startsCard = map[string]bool{"/next": true, "/practice": true, "/warmup": true, "/skip": true}
+var startsCard = map[string]bool{"/next": true, "/practice": true, "/drill": true, "/skip": true}
 
 // openOnCard makes the page start at the card a command just started:
 // without the echo of the command, scrolled to the top.
@@ -659,7 +659,7 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		}
 		if msg.String() == "ctrl+t" {
 			if !m.openChat() {
-				m.notice("No chat yet. /next starts an exercise, /warmup a Kata.")
+				m.notice("No chat yet. /next starts an exercise, /drill a Drill.")
 			}
 			return nil
 		}
@@ -756,7 +756,7 @@ func (m *model) overlayKey(msg tea.KeyPressMsg) tea.Cmd {
 			m.moveMap(1)
 			return nil
 		case "enter":
-			// A locked Concept too: /practice overrides the Kata hold.
+			// A locked Concept too: /practice overrides the Drill hold.
 			id, _ := m.s.MapChoice()
 			if id == "" {
 				return nil
@@ -849,7 +849,7 @@ func (m *model) busyLabel(line string) string {
 		return "working on the Verdict"
 	case "/run":
 		return "running your code"
-	case "/next", "/practice", "/warmup":
+	case "/next", "/practice", "/drill":
 		return "preparing the workspace"
 	}
 	return "working"

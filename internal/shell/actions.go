@@ -34,15 +34,15 @@ const (
 var commands = []command{
 	{name: "/next", desc: "start the next exercise", group: groupPractice},
 	{name: "/practice", arg: "<topic|concept>", desc: "start an exercise from a specific Topic or Concept", group: groupPractice},
-	{name: "/warmup", desc: "a Warm-up: 2 Kata Reps, one after the other", group: groupPractice},
-	{name: "/check", desc: "Standard checks and hidden tests (Construction, Kata)", group: groupWorking},
+	{name: "/drill", desc: "a Drill session: 2 Drill Reps, one after the other", group: groupPractice},
+	{name: "/check", desc: "Standard checks and hidden tests (Construction, Drill)", group: groupWorking},
 	{name: "/run", desc: "run the code to see its behaviour", group: groupWorking},
 	{name: "/verdict", desc: "end the Attempt and get the Verdict", group: groupWorking},
 	{name: "/skip", desc: "abandon without penalty and move on to the next", group: groupWorking},
 	{name: "/giveup", desc: "the Reference solution or Canonical version (a fail)", group: groupWorking},
-	{name: "/reference", desc: "the last Kata's Canonical version, once seen", group: groupWorking},
+	{name: "/reference", desc: "the last Drill's Canonical version, once seen", group: groupWorking},
 	{name: "/map", desc: "the roadmap: where you are and what's left", group: groupProgress},
-	{name: "/stats", desc: "Mastery, upcoming Reviews, most missed, Katas", group: groupProgress},
+	{name: "/stats", desc: "Mastery, upcoming Reviews, most missed, Drills", group: groupProgress},
 	{name: "/reset", arg: "<concept>", desc: "start a Concept over; your history is kept", group: groupProgress},
 	{name: "/edit", desc: "write a long message in $EDITOR", group: groupShell},
 	{name: "/tutor", arg: "[codex|claude|none]", desc: "show or switch the Tutor (saved)", group: groupShell},
@@ -59,7 +59,7 @@ var helpKeys = [][2]string{
 	{"/", "matching commands"},
 	{"PgUp/PgDn, wheel", "scroll"},
 	{"Ctrl+Home/Ctrl+End", "jump to the top or bottom"},
-	{"Esc", "back to the exercise or Kata; closes a full-screen view"},
+	{"Esc", "back to the exercise or Drill; closes a full-screen view"},
 	{"Ctrl+T", "the Tutor chat"},
 	{"Shift+drag", "select text with the mouse"},
 }
@@ -134,16 +134,16 @@ func (s *Session) matchCommands(prefix string) []command {
 	switch {
 	case s.rep != nil:
 		first = []string{"/check", "/run", "/skip", "/giveup"}
-		last = []string{"/next", "/practice", "/warmup", "/verdict"}
+		last = []string{"/next", "/practice", "/drill", "/verdict"}
 	case s.active != nil:
 		first = []string{"/check", "/run", "/verdict", "/skip", "/giveup"}
-		last = []string{"/next", "/practice", "/warmup"}
+		last = []string{"/next", "/practice", "/drill"}
 		if s.active.ex.Kind != exercise.Construction {
 			first = first[1:]
 			last = append(last, "/check")
 		}
 	default:
-		first = []string{"/next", "/warmup", "/practice", "/map", "/stats"}
+		first = []string{"/next", "/drill", "/practice", "/map", "/stats"}
 		last = []string{"/check", "/run", "/verdict", "/skip", "/giveup"}
 	}
 	rank := func(c command) int {
@@ -213,8 +213,8 @@ func (s *Session) Actions() []Action {
 		)
 	}
 	var a []Action
-	if s.katasReady() > 0 {
-		a = append(a, Action{Label: "Warm-up", Line: "/warmup"})
+	if s.drillsReady() > 0 {
+		a = append(a, Action{Label: "Drill session", Line: "/drill"})
 	}
 	return append(a, []Action{
 		{Label: "Next exercise", Line: "/next"},

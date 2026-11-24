@@ -283,9 +283,9 @@ func TestStatsWhenSparse(t *testing.T) {
 			}
 		}
 	}
-	e := kataEnv(t)
+	e := drillEnv(t)
 	out := e.must("/stats", fmt.Sprintf("No Concepts started yet (%d to go).", len(e.cat.Concepts)),
-		"/next starts your first exercise.", fmt.Sprintf("Katas: none started yet (%d to make fluent). /warmup drills them.", len(e.cat.Katas)))
+		"/next starts your first exercise.", fmt.Sprintf("Drills: none started yet (%d to make fluent). /drill practises them.", len(e.cat.Drills)))
 	lacks(t, out, "Concepts by Mastery", "Not started:", "0 fluent", "Upcoming Reviews", "Most missed")
 
 	e.do("/next")
@@ -459,8 +459,8 @@ func TestCardShowsTheWorkspaceRelative(t *testing.T) {
 	e.do("/next")
 	e.mustCard("`workspace/")
 
-	k := kataEnv(t)
+	k := drillEnv(t)
 	t.Chdir(filepath.Dir(k.root))
-	k.do("/warmup")
+	k.do("/drill")
 	k.mustCard("`workspace/")
 }

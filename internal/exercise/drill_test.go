@@ -6,7 +6,7 @@ import (
 	"testing/fstest"
 )
 
-func withKatas() fstest.MapFS {
+func withDrills() fstest.MapFS {
 	fsys := validConstruction()
 	add := func(name, data string) { fsys[name] = &fstest.MapFile{Data: []byte(data)} }
 	add("katas/katas.toml", "# In order.\nkatas = [\"second\", \"first\"]\n")
@@ -21,20 +21,20 @@ func withKatas() fstest.MapFS {
 	return fsys
 }
 
-func TestLoadKatas(t *testing.T) {
-	c, err := Load(withKatas())
+func TestLoadDrills(t *testing.T) {
+	c, err := Load(withDrills())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(c.KataIDs(), ","); got != "second,first" {
-		t.Fatalf("Kata order = %s, want katas.toml order", got)
+	if got := strings.Join(c.DrillIDs(), ","); got != "second,first" {
+		t.Fatalf("Drill order = %s, want katas.toml order", got)
 	}
-	k, ok := c.Kata("first")
+	k, ok := c.Drill("first")
 	if !ok {
-		t.Fatal("Kata not found")
+		t.Fatal("Drill not found")
 	}
 	if k.Settings.Count != 2 || k.Settings.CPU != "1,2,4" || k.Concepts[0] != "blocking" {
-		t.Errorf("unexpected Kata: %+v", k)
+		t.Errorf("unexpected Drill: %+v", k)
 	}
 	if string(k.CanonicalFiles()["k.go"]) != "package k // done\n" {
 		t.Errorf("canonical files = %v", k.CanonicalFiles())
@@ -44,14 +44,14 @@ func TestLoadKatas(t *testing.T) {
 	}
 }
 
-func TestLoadWithoutKatas(t *testing.T) {
+func TestLoadWithoutDrills(t *testing.T) {
 	c, err := Load(validConstruction())
-	if err != nil || len(c.Katas) != 0 {
-		t.Fatalf("katas = %v, err %v", c.Katas, err)
+	if err != nil || len(c.Drills) != 0 {
+		t.Fatalf("drills = %v, err %v", c.Drills, err)
 	}
 }
 
-func TestKataValidation(t *testing.T) {
+func TestDrillValidation(t *testing.T) {
 	for _, tt := range []struct {
 		name    string
 		change  func(fstest.MapFS)
@@ -105,7 +105,7 @@ func TestKataValidation(t *testing.T) {
 		}, "also an exercise id"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			fsys := withKatas()
+			fsys := withDrills()
 			tt.change(fsys)
 			_, err := Load(fsys)
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {

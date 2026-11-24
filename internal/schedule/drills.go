@@ -7,26 +7,26 @@ import (
 	"github.com/crstead/conquerrency/internal/attempts"
 )
 
-// Kata is what the scheduler needs to know about a Kata.
-type Kata struct {
+// Drill is what the scheduler needs to know about a Drill.
+type Drill struct {
 	ID       string
 	Concepts []string // Concept tags
 }
 
-// KataStatus is where a Kata stands.
-type KataStatus int
+// DrillStatus is where a Drill stands.
+type DrillStatus int
 
 const (
-	KataNotStarted KataStatus = iota
-	KataLearning              // being learned: offered in Warm-ups until Fluent
-	KataFluent                // learned: back only for maintenance
+	DrillNotStarted DrillStatus = iota
+	DrillLearning               // being learned: offered in Drill sessions until Fluent
+	DrillFluent                 // learned: back only for maintenance
 )
 
-func (s KataStatus) String() string {
+func (s DrillStatus) String() string {
 	switch s {
-	case KataLearning:
+	case DrillLearning:
 		return "learning"
-	case KataFluent:
+	case DrillFluent:
 		return "fluent"
 	}
 	return "not started"
@@ -35,7 +35,7 @@ func (s KataStatus) String() string {
 const (
 	// FluentDays is how many different days need a Clean rep for Fluency.
 	FluentDays = 3
-	// MaxLearning is how many non-fluent Katas are introduced at once.
+	// MaxLearning is how many non-fluent Drills are introduced at once.
 	MaxLearning = 2
 )
 
@@ -44,15 +44,15 @@ const (
 // last one repeats.
 var MaintenanceIntervals = []int{7, 21, 60}
 
-// KataState is a Kata's state, derived from its Reps. Skips count for
+// DrillState is a Drill's state, derived from its Reps. Skips count for
 // nothing at all.
-type KataState struct {
+type DrillState struct {
 	ID     string
-	Status KataStatus
+	Status DrillStatus
 	Reps   int       // Reps that weren't skipped
 	Last   time.Time // end of the last Rep that wasn't skipped
 	// CleanDays is the number of different days with a Clean rep since the
-	// Kata last went into play.
+	// Drill last went into play.
 	CleanDays int
 	Passed    bool // passed at least once
 	Seen      bool // passed or given up at least once: its Canonical version was shown
@@ -64,31 +64,31 @@ type KataState struct {
 	level int // index into MaintenanceIntervals
 }
 
-// DueAt reports whether a Fluent Kata is due for maintenance at now.
-func (s KataState) DueAt(now time.Time) bool {
-	return s.Status == KataFluent && !now.Before(s.Due)
+// DueAt reports whether a Fluent Drill is due for maintenance at now.
+func (s DrillState) DueAt(now time.Time) bool {
+	return s.Status == DrillFluent && !now.Before(s.Due)
 }
 
-// KataStates replays the Reps into a state per Kata, in the given order
+// DrillStates replays the Reps into a state per Drill, in the given order
 // (katas.toml order). Calendar days are in loc.
 //
-// A Kata is Fluent after Clean reps on FluentDays different days, or at
+// A Drill is Fluent after Clean reps on FluentDays different days, or at
 // once if its very first Rep is clean. A maintenance Rep (any Rep of a
-// Fluent Kata) that's clean moves the next one further out; one that isn't
-// returns the Kata to play, where it needs Clean reps on FluentDays days
-// again. Started Katas that aren't Fluent are learning; then, while fewer
-// than MaxLearning are, the first Katas not started yet are learning too.
-func KataStates(katas []Kata, reps []attempts.Rep, loc *time.Location) []KataState {
-	byID := map[string]*KataState{}
+// Fluent Drill) that's clean moves the next one further out; one that isn't
+// returns the Drill to play, where it needs Clean reps on FluentDays days
+// again. Started Drills that aren't Fluent are learning; then, while fewer
+// than MaxLearning are, the first Drills not started yet are learning too.
+func DrillStates(drills []Drill, reps []attempts.Rep, loc *time.Location) []DrillState {
+	byID := map[string]*DrillState{}
 	days := map[string]map[time.Time]bool{} // clean days since going into play
 	for _, r := range reps {
 		if r.Outcome == attempts.Skip {
 			continue
 		}
-		s := byID[r.Kata]
+		s := byID[r.Drill]
 		if s == nil {
-			s = &KataState{ID: r.Kata}
-			byID[r.Kata] = s
+			s = &DrillState{ID: r.Drill}
+			byID[r.Drill] = s
 		}
 		first := s.Reps == 0
 		s.Reps++
@@ -97,42 +97,42 @@ func KataStates(katas []Kata, reps []attempts.Rep, loc *time.Location) []KataSta
 		s.Seen = s.Seen || r.Outcome == attempts.Pass || r.Outcome == attempts.GiveUp
 		clean := r.Clean && r.Outcome == attempts.Pass
 
-		if s.Status == KataFluent {
+		if s.Status == DrillFluent {
 			if clean {
 				s.level = min(s.level+1, len(MaintenanceIntervals)-1)
 				s.Since = r.Ended
 			} else {
-				s.Status, s.level, s.Since, s.CleanDays = KataLearning, 0, time.Time{}, 0
-				days[r.Kata] = nil
+				s.Status, s.level, s.Since, s.CleanDays = DrillLearning, 0, time.Time{}, 0
+				days[r.Drill] = nil
 			}
 			continue
 		}
-		s.Status = KataLearning
+		s.Status = DrillLearning
 		if clean {
-			if days[r.Kata] == nil {
-				days[r.Kata] = map[time.Time]bool{}
+			if days[r.Drill] == nil {
+				days[r.Drill] = map[time.Time]bool{}
 			}
-			days[r.Kata][startOfDay(r.Ended, loc)] = true
+			days[r.Drill][startOfDay(r.Ended, loc)] = true
 		}
-		s.CleanDays = len(days[r.Kata])
+		s.CleanDays = len(days[r.Drill])
 		if first && clean || s.CleanDays >= FluentDays {
-			s.Status, s.level, s.Since = KataFluent, 0, r.Ended
+			s.Status, s.level, s.Since = DrillFluent, 0, r.Ended
 		}
 	}
 
-	out := make([]KataState, len(katas))
+	out := make([]DrillState, len(drills))
 	learning := 0
-	for i, k := range katas {
+	for i, k := range drills {
 		if s := byID[k.ID]; s != nil {
 			out[i] = *s
 		} else {
-			out[i] = KataState{ID: k.ID}
+			out[i] = DrillState{ID: k.ID}
 		}
 		switch out[i].Status {
-		case KataFluent:
+		case DrillFluent:
 			out[i].CleanDays = 0
 			out[i].Due = startOfDay(out[i].Since, loc).AddDate(0, 0, MaintenanceIntervals[out[i].level])
-		case KataLearning:
+		case DrillLearning:
 			learning++
 		}
 	}
@@ -140,8 +140,8 @@ func KataStates(katas []Kata, reps []attempts.Rep, loc *time.Location) []KataSta
 		if learning >= MaxLearning {
 			break
 		}
-		if out[i].Status == KataNotStarted {
-			out[i].Status = KataLearning
+		if out[i].Status == DrillNotStarted {
+			out[i].Status = DrillLearning
 			learning++
 		}
 	}
@@ -153,54 +153,54 @@ func startOfDay(t time.Time, loc *time.Location) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, loc)
 }
 
-// RepPick is a Kata for a Rep in a Warm-up.
+// RepPick is a Drill for a Rep in a Drill session.
 type RepPick struct {
-	Kata        string
-	Maintenance bool // a Fluent Kata due for maintenance
+	Drill       string
+	Maintenance bool // a Fluent Drill due for maintenance
 }
 
-// WarmUpSize is how many Reps a Warm-up has.
-const WarmUpSize = 2
+// DrillSessionSize is how many Reps a Drill session has.
+const DrillSessionSize = 2
 
-// WarmUp picks the Reps of a Warm-up at now, in the order to do them: an
-// in-play Kata, then a Fluent one due for maintenance; failing that, other
-// in-play Katas, then other due ones; fewer if there are fewer. In-play
-// Katas go least recently practised first, due ones most overdue first,
+// DrillSession picks the Reps of a Drill session at now, in the order to do them: an
+// in-play Drill, then a Fluent one due for maintenance; failing that, other
+// in-play Drills, then other due ones; fewer if there are fewer. In-play
+// Drills go least recently practised first, due ones most overdue first,
 // ties in list order.
-func WarmUp(states []KataState, now time.Time) []RepPick {
-	var play, due []KataState
+func DrillSession(states []DrillState, now time.Time) []RepPick {
+	var play, due []DrillState
 	for _, s := range states {
 		switch {
-		case s.Status == KataLearning:
+		case s.Status == DrillLearning:
 			play = append(play, s)
 		case s.DueAt(now):
 			due = append(due, s)
 		}
 	}
-	slices.SortStableFunc(play, func(a, b KataState) int { return a.Last.Compare(b.Last) })
-	slices.SortStableFunc(due, func(a, b KataState) int { return a.Due.Compare(b.Due) })
+	slices.SortStableFunc(play, func(a, b DrillState) int { return a.Last.Compare(b.Last) })
+	slices.SortStableFunc(due, func(a, b DrillState) int { return a.Due.Compare(b.Due) })
 
 	var out []RepPick
-	add := func(ss []KataState, n int) []KataState {
-		for len(out) < WarmUpSize && n > 0 && len(ss) > 0 {
-			out = append(out, RepPick{Kata: ss[0].ID, Maintenance: ss[0].Status == KataFluent})
+	add := func(ss []DrillState, n int) []DrillState {
+		for len(out) < DrillSessionSize && n > 0 && len(ss) > 0 {
+			out = append(out, RepPick{Drill: ss[0].ID, Maintenance: ss[0].Status == DrillFluent})
 			ss, n = ss[1:], n-1
 		}
 		return ss
 	}
 	play = add(play, 1)
 	due = add(due, 1)
-	add(play, WarmUpSize)
-	add(due, WarmUpSize)
+	add(play, DrillSessionSize)
+	add(due, DrillSessionSize)
 	return out
 }
 
-// HeldConcepts maps each Concept with a tagged Kata that isn't Fluent to
-// those Katas, in list order. /next doesn't start such a Concept yet.
-func HeldConcepts(katas []Kata, states []KataState) map[string][]string {
+// HeldConcepts maps each Concept with a tagged Drill that isn't Fluent to
+// those Drills, in list order. /next doesn't start such a Concept yet.
+func HeldConcepts(drills []Drill, states []DrillState) map[string][]string {
 	out := map[string][]string{}
-	for i, k := range katas {
-		if states[i].Status == KataFluent {
+	for i, k := range drills {
+		if states[i].Status == DrillFluent {
 			continue
 		}
 		for _, c := range k.Concepts {

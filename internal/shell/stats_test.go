@@ -6,15 +6,15 @@ import (
 	"time"
 )
 
-// /stats gives an overview, your activity, outcomes, Kata progress, due
+// /stats gives an overview, your activity, outcomes, Drill progress, due
 // Reviews and the Concepts you miss most.
 func TestStatsSections(t *testing.T) {
-	e := kataEnv(t)
+	e := drillEnv(t)
 	e.do("/practice channels")
 	e.now = e.now.Add(20 * time.Minute)
 	e.do("/giveup")
 	// A Rep that isn't clean: the first /check fails.
-	e.do("/warmup")
+	e.do("/drill")
 	e.do("/check")
 	e.solve()
 	e.now = e.now.Add(10 * time.Minute)
@@ -24,7 +24,7 @@ func TestStatsSections(t *testing.T) {
 	out := e.must("/stats",
 		"Overview",
 		"Concepts   1 of 22 started · Primitives 1/6 · Patterns 0/8 · Composition 0/8",
-		"Katas      0 fluent · 2 learning",
+		"Drills      0 fluent · 2 learning",
 		"Exercises  1 of 3 seen",
 		"Activity",
 		"·············▪  today",
@@ -33,7 +33,7 @@ func TestStatsSections(t *testing.T) {
 		"Outcomes",
 		"last 30 days",
 		"give up",
-		"Katas learning",
+		"Drills learning",
 		"Start N goroutines and wait for them (wait-for-all)", "0 of 3 clean days",
 		"Most missed Concepts",
 		"last: give up",

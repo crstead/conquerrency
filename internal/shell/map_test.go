@@ -87,30 +87,30 @@ func TestMapChoose(t *testing.T) {
 	}
 }
 
-// A Concept held back by Katas is locked: highlighted, it says which, and
+// A Concept held back by Drills is locked: highlighted, it says which, and
 // Enter still practises it, as /practice overrides the hold.
-func TestMapKataLock(t *testing.T) {
-	e := kataEnv(t)
+func TestMapDrillLock(t *testing.T) {
+	e := drillEnv(t)
 	u := newTUI(t, e)
 	u.update(tea.WindowSizeMsg{Width: 120, Height: 60})
 	u.send("/map")
 	for range len(e.s.catalog.Concepts) {
 		if l := u.mapLine(" ▸ "); strings.Contains(l, "🔒") {
-			if !strings.Contains(l, "unlocks when these Katas are fluent:") || strings.Contains(l, "unlocks after") || strings.Contains(l, "/warmup") {
+			if !strings.Contains(l, "unlocks when these Drills are fluent:") || strings.Contains(l, "unlocks after") || strings.Contains(l, "/drill") {
 				t.Errorf("highlighted locked Concept: %q", l)
 			}
-			// The Katas go by title with the id after it, as cards show
+			// The Drills go by title with the id after it, as cards show
 			// them, one to a line with where it stands.
 			id, _ := e.s.MapChoice()
-			for _, kid := range schedule.HeldConcepts(e.s.katas, e.kataStates())[id] {
-				k, _ := e.s.catalog.Kata(kid)
+			for _, kid := range schedule.HeldConcepts(e.s.drills, e.drillStates())[id] {
+				k, _ := e.s.catalog.Drill(kid)
 				if !strings.Contains(l, "• "+k.Title+" ("+kid+") · ") {
-					t.Errorf("doesn't name Kata %s as Title (id): %q", kid, l)
+					t.Errorf("doesn't name Drill %s as Title (id): %q", kid, l)
 				}
 			}
-			// /warmup is pointed to once on the page, in the Katas bar.
-			if n := strings.Count(ansi.Strip(u.m.ov.GetContent()), "/warmup"); n != 1 {
-				t.Errorf("/warmup is on the page %d times:\n%s", n, ansi.Strip(u.m.ov.GetContent()))
+			// /drill is pointed to once on the page, in the Drills bar.
+			if n := strings.Count(ansi.Strip(u.m.ov.GetContent()), "/drill"); n != 1 {
+				t.Errorf("/drill is on the page %d times:\n%s", n, ansi.Strip(u.m.ov.GetContent()))
 			}
 			if !strings.Contains(u.screen(), "enter practise anyway") {
 				t.Errorf("hint bar on a locked Concept:\n%s", u.screen())
@@ -123,7 +123,7 @@ func TestMapKataLock(t *testing.T) {
 		}
 		u.key(tea.KeyPressMsg{Code: tea.KeyDown})
 	}
-	t.Errorf("no Concept locked by its Katas:\n%s", ansi.Strip(u.m.ov.GetContent()))
+	t.Errorf("no Concept locked by its Drills:\n%s", ansi.Strip(u.m.ov.GetContent()))
 }
 
 // On a short screen the highlight stays in view.
@@ -142,8 +142,8 @@ func TestMapFollowsHighlight(t *testing.T) {
 // The notes line up in a column with room to read, and no row is wider
 // than the screen.
 func TestMapNotesColumn(t *testing.T) {
-	notes := []string{"in line", "current Concept", "Mastery ", " Kata to make", " Katas to make"}
-	for _, env := range []*env{newEnv(t), kataEnv(t)} {
+	notes := []string{"in line", "current Concept", "Mastery ", " Drill to make", " Drills to make"}
+	for _, env := range []*env{newEnv(t), drillEnv(t)} {
 		for _, width := range []int{50, 64, 100} {
 			u := newTUI(t, env)
 			u.update(tea.WindowSizeMsg{Width: width, Height: 40})
@@ -162,7 +162,7 @@ func TestMapNotesColumn(t *testing.T) {
 					if j := strings.Index(l, n); j >= 0 && (at < 0 || j < at) {
 						at = j
 						if n[0] == ' ' {
-							at = j - 1 // the count before " Katas"
+							at = j - 1 // the count before " Drills"
 						}
 					}
 				}
@@ -178,27 +178,27 @@ func TestMapNotesColumn(t *testing.T) {
 					t.Errorf("width %d: line %d leaves the note %d columns", width, i, room)
 				}
 			}
-			if strings.Contains(u.m.ov.GetContent(), "katas") {
-				t.Errorf("width %d: a lowercase \"katas\"", width)
+			if strings.Contains(strings.ToLower(u.m.ov.GetContent()), "kata") {
+				t.Errorf("width %d: the map still says Kata", width)
 			}
 		}
 	}
 }
 
 func TestPlural(t *testing.T) {
-	if got := plural(1, "Kata"); got != "1 Kata" {
+	if got := plural(1, "Drill"); got != "1 Drill" {
 		t.Errorf("plural(1) = %q", got)
 	}
-	if got := plural(2, "Kata"); got != "2 Katas" {
+	if got := plural(2, "Drill"); got != "2 Drills" {
 		t.Errorf("plural(2) = %q", got)
 	}
 }
 
-// kataStates is where each of the session's Katas stands.
-func (e *env) kataStates() []schedule.KataState {
+// drillStates is where each of the session's Drills stands.
+func (e *env) drillStates() []schedule.DrillState {
 	e.t.Helper()
 	var b strings.Builder
-	states, ok := e.s.kataStates(&b)
+	states, ok := e.s.drillStates(&b)
 	if !ok {
 		e.t.Fatal(b.String())
 	}

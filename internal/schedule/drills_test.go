@@ -10,13 +10,13 @@ import (
 	"github.com/crstead/conquerrency/internal/attempts"
 )
 
-var katas = []Kata{{ID: "k1", Concepts: []string{"c2"}}, {ID: "k2"}, {ID: "k3", Concepts: []string{"c2"}}, {ID: "k4"}}
+var drills = []Drill{{ID: "k1", Concepts: []string{"c2"}}, {ID: "k2"}, {ID: "k3", Concepts: []string{"c2"}}, {ID: "k4"}}
 
-// rep is a Rep of kata ending the given number of hours after 09:00 on
+// rep is a Rep of drill ending the given number of hours after 09:00 on
 // the given day.
 type rep struct {
 	day, hour int
-	kata      string
+	drill     string
 	o         attempts.Outcome
 	clean     bool
 }
@@ -25,7 +25,7 @@ func reps(rs ...rep) []attempts.Rep {
 	var out []attempts.Rep
 	for _, r := range rs {
 		at := day0.AddDate(0, 0, r.day).Add(time.Duration(r.hour) * time.Hour)
-		out = append(out, attempts.Rep{Kata: r.kata, Outcome: r.o, Clean: r.clean, Started: at, Ended: at})
+		out = append(out, attempts.Rep{Drill: r.drill, Outcome: r.o, Clean: r.clean, Started: at, Ended: at})
 	}
 	return out
 }
@@ -35,28 +35,28 @@ func dayStart(day int) time.Time {
 	return time.Date(2026, 11, 17+day, 0, 0, 0, 0, time.UTC)
 }
 
-func stateOf(t *testing.T, rs []attempts.Rep, id string) KataState {
+func stateOf(t *testing.T, rs []attempts.Rep, id string) DrillState {
 	t.Helper()
-	for _, s := range KataStates(katas, rs, time.UTC) {
+	for _, s := range DrillStates(drills, rs, time.UTC) {
 		if s.ID == id {
 			return s
 		}
 	}
 	t.Fatalf("no state for %s", id)
-	return KataState{}
+	return DrillState{}
 }
 
-func TestKataStatus(t *testing.T) {
+func TestDrillStatus(t *testing.T) {
 	const (
-		in    = KataLearning
-		fl    = KataFluent
+		in    = DrillLearning
+		fl    = DrillFluent
 		clean = true
 		dirty = false
 	)
 	tests := []struct {
 		name      string
 		reps      []rep
-		want      KataStatus
+		want      DrillStatus
 		cleanDays int
 		due       int // Fluent: day maintenance falls due
 	}{
@@ -103,11 +103,11 @@ func TestKataStatus(t *testing.T) {
 			if s.Status != tt.want || s.CleanDays != tt.cleanDays {
 				t.Fatalf("status %v with %d clean days, want %v with %d", s.Status, s.CleanDays, tt.want, tt.cleanDays)
 			}
-			if tt.want == KataFluent && !s.Due.Equal(dayStart(tt.due)) {
+			if tt.want == DrillFluent && !s.Due.Equal(dayStart(tt.due)) {
 				t.Fatalf("due %s, want %s", s.Due, dayStart(tt.due))
 			}
-			if tt.want != KataFluent && !s.Due.IsZero() {
-				t.Fatalf("due %s for a Kata that isn't fluent", s.Due)
+			if tt.want != DrillFluent && !s.Due.IsZero() {
+				t.Fatalf("due %s for a Drill that isn't fluent", s.Due)
 			}
 		})
 	}
@@ -123,9 +123,9 @@ func TestDueAtIsByCalendarDay(t *testing.T) {
 	}
 }
 
-func statuses(rs []attempts.Rep) []KataStatus {
-	var out []KataStatus
-	for _, s := range KataStates(katas, rs, time.UTC) {
+func statuses(rs []attempts.Rep) []DrillStatus {
+	var out []DrillStatus
+	for _, s := range DrillStates(drills, rs, time.UTC) {
 		out = append(out, s.Status)
 	}
 	return out
@@ -133,25 +133,25 @@ func statuses(rs []attempts.Rep) []KataStatus {
 
 func TestAtMostTwoLearningInListOrder(t *testing.T) {
 	const (
-		ns = KataNotStarted
-		in = KataLearning
-		fl = KataFluent
+		ns = DrillNotStarted
+		in = DrillLearning
+		fl = DrillFluent
 	)
 	tests := []struct {
 		name string
 		reps []rep
-		want []KataStatus
+		want []DrillStatus
 	}{
-		{"fresh: the first two", nil, []KataStatus{in, in, ns, ns}},
-		{"first fluent: the third comes in", []rep{{0, 0, "k1", pass, true}}, []KataStatus{fl, in, in, ns}},
-		{"a skipped Kata isn't started but stays learning", []rep{{0, 0, "k2", skip, false}}, []KataStatus{in, in, ns, ns}},
-		{"started out of order still counts", []rep{{0, 0, "k4", pass, false}}, []KataStatus{in, ns, ns, in}},
+		{"fresh: the first two", nil, []DrillStatus{in, in, ns, ns}},
+		{"first fluent: the third comes in", []rep{{0, 0, "k1", pass, true}}, []DrillStatus{fl, in, in, ns}},
+		{"a skipped Drill isn't started but stays learning", []rep{{0, 0, "k2", skip, false}}, []DrillStatus{in, in, ns, ns}},
+		{"started out of order still counts", []rep{{0, 0, "k4", pass, false}}, []DrillStatus{in, ns, ns, in}},
 		{"back from maintenance can make three", []rep{
 			{0, 0, "k1", pass, true}, {0, 1, "k2", pass, false}, {0, 2, "k3", pass, false}, {7, 0, "k1", pass, false},
-		}, []KataStatus{in, in, in, ns}},
+		}, []DrillStatus{in, in, in, ns}},
 		{"all fluent", []rep{
 			{0, 0, "k1", pass, true}, {0, 0, "k2", pass, true}, {0, 0, "k3", pass, true}, {0, 0, "k4", pass, true},
-		}, []KataStatus{fl, fl, fl, fl}},
+		}, []DrillStatus{fl, fl, fl, fl}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -177,7 +177,7 @@ func TestSeenAndPassed(t *testing.T) {
 	}
 }
 
-func TestWarmUp(t *testing.T) {
+func TestDrillSession(t *testing.T) {
 	type p = RepPick
 	tests := []struct {
 		name string
@@ -207,22 +207,22 @@ func TestWarmUp(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := WarmUp(KataStates(katas, reps(tt.reps...), time.UTC), dayStart(tt.day).Add(10*time.Hour))
+			got := DrillSession(DrillStates(drills, reps(tt.reps...), time.UTC), dayStart(tt.day).Add(10*time.Hour))
 			if !reflect.DeepEqual(got, tt.want) {
-				t.Fatalf("WarmUp = %v, want %v", got, tt.want)
+				t.Fatalf("DrillSession = %v, want %v", got, tt.want)
 			}
 		})
 	}
 }
 
 func TestHeldConcepts(t *testing.T) {
-	held := HeldConcepts(katas, KataStates(katas, reps(rep{0, 0, "k1", pass, true}), time.UTC))
+	held := HeldConcepts(drills, DrillStates(drills, reps(rep{0, 0, "k1", pass, true}), time.UTC))
 	if got := slices.Collect(maps.Keys(held)); !slices.Equal(got, []string{"c2"}) || !slices.Equal(held["c2"], []string{"k3"}) {
 		t.Fatalf("held = %v, want c2 held by k3", held)
 	}
 	all := reps(rep{0, 0, "k1", pass, true}, rep{0, 0, "k3", pass, true})
-	if held := HeldConcepts(katas, KataStates(katas, all, time.UTC)); len(held) != 0 {
-		t.Fatalf("held = %v once every tagged Kata is fluent", held)
+	if held := HeldConcepts(drills, DrillStates(drills, all, time.UTC)); len(held) != 0 {
+		t.Fatalf("held = %v once every tagged Drill is fluent", held)
 	}
 }
 

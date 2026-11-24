@@ -194,9 +194,9 @@ func TestVerdictRejectsRubricMismatch(t *testing.T) {
 	}
 }
 
-func TestSayDuringAKataRep(t *testing.T) {
+func TestSayDuringADrillRep(t *testing.T) {
 	f := &fake{name: "claude", replies: []string{"Where does Add go?"}}
-	k := &exercise.Kata{
+	k := &exercise.Drill{
 		Spec:      "Write RunAll.",
 		Notes:     "Add before go.",
 		Starter:   check.Files{"runall.go": []byte("package runall // STUB")},
@@ -204,13 +204,13 @@ func TestSayDuringAKataRep(t *testing.T) {
 		Tests:     check.Files{"runall_hidden_test.go": []byte("package runall // HIDDEN")},
 	}
 	k.ID, k.Title = "wait-for-all", "Start N goroutines and wait"
-	in := Input{Kata: k, ConceptTitle: "WaitGroup fan-in with close", Code: check.Files{"runall.go": []byte("package runall // MINE")}}
+	in := Input{Drill: k, ConceptTitle: "WaitGroup fan-in with close", Code: check.Files{"runall.go": []byte("package runall // MINE")}}
 	var c Conversation
 	if _, err := New(f).Say(context.Background(), &c, in, "help"); err != nil {
 		t.Fatal(err)
 	}
 	r := f.last()
-	for _, want := range []string{"Kata", "Start N goroutines and wait", "WaitGroup fan-in with close", "Write RunAll.", "// STUB", "// CANONICAL", "Add before go.", "// HIDDEN", "unless the learner asks for it outright"} {
+	for _, want := range []string{"Drill", "Start N goroutines and wait", "WaitGroup fan-in with close", "Write RunAll.", "// STUB", "// CANONICAL", "Add before go.", "// HIDDEN", "unless the learner asks for it outright"} {
 		if !strings.Contains(r.System, want) {
 			t.Errorf("system prompt lacks %q", want)
 		}

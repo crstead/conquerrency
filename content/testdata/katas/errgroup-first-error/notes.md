@@ -1,4 +1,4 @@
 - `errgroup.WithContext` returns a group and a derived `ctx` that's cancelled when the first function returns an error (or when `Wait` returns). `Wait` waits for all of them and returns that first error.
 - Pass the derived `ctx` to the work, not the caller's: shadowing it (`g, ctx := errgroup.WithContext(ctx)`) makes that the natural choice. With the caller's `ctx`, nothing gets cancelled.
 - Cancellation is only a request: a `fetch` that ignores `ctx` still runs to the end, and `Wait` waits for it.
-- Results go into their own slots, as in the slots Kata, and are read only after `Wait`; a plain `errgroup.Group` (no context) collects the first error but cancels nothing.
+- Results go into their own slots, as in the slots Drill, and are read only after `Wait`; a plain `errgroup.Group` (no context) collects the first error but cancels nothing.

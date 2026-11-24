@@ -30,12 +30,12 @@ type textFormat struct {
 // The palette, in 256-colour terms; lipgloss degrades it on smaller
 // terminals.
 var (
-	accent    = lipgloss.Color("111") // soft blue: titles, section labels
-	callout   = lipgloss.Color("215") // orange: what's required of you
-	muted     = lipgloss.Color("246")
-	good      = lipgloss.Color("114")
-	bad       = lipgloss.Color("210")
-	kataColor = lipgloss.Color("141") // violet: Katas
+	accent     = lipgloss.Color("111") // soft blue: titles, section labels
+	callout    = lipgloss.Color("215") // orange: what's required of you
+	muted      = lipgloss.Color("246")
+	good       = lipgloss.Color("114")
+	bad        = lipgloss.Color("210")
+	drillColor = lipgloss.Color("141") // violet: Drills
 
 	boldStyle      = lipgloss.NewStyle().Bold(true)
 	codeStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("116"))
@@ -296,8 +296,8 @@ var (
 	// firstAttempt marks your first Attempt on a Concept, so it can't be
 	// mistaken for a Review.
 	firstAttempt = badge{"✦ FIRST ATTEMPT", "First Attempt", callout}
-	// kataBadge marks a Kata, so a Rep can't be mistaken for an exercise.
-	kataBadge = badge{"◆ KATA", "Kata", kataColor}
+	// drillBadge marks a Drill, so a Rep can't be mistaken for an exercise.
+	drillBadge = badge{"◆ DRILL", "Drill", drillColor}
 )
 
 // card renders a header card: a bold title over muted lines, in a rounded

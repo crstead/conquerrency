@@ -6,10 +6,10 @@
 
 **Conquerrency** (command `conq`) is a terminal tool for practising Go concurrency. It checks your work by running it, and brings what you've practised back at growing intervals so it sticks.
 
-- **Katas** drill the parts: one primitive or pattern (wait for N goroutines, a mutex-guarded map, a worker pool…) to the same spec every time, until writing it is automatic.
+- **Drills** drill the parts: one primitive or pattern (wait for N goroutines, a mutex-guarded map, a worker pool…) to the same spec every time, until writing it is automatic.
 - **Exercises** combine the parts into harder problems: bugs to fix, code to write, programs to analyse. A Tutor (an LLM) judges your reasoning as well as your code.
 
-Today there are 63 Katas and 132 Exercises across 22 Concepts. Level 1, Primitives: buffered vs unbuffered blocking, closing and ranging over channels, `select` with `default` and nil channels, WaitGroup fan-in with close, a goroutine leak on an abandoned send, and a data race on a shared map or counter. Level 2, Patterns: propagating cancellation, pipelines that shut down on cancel, worker pools, keeping input order, first error cancels the rest, an owner goroutine, timer and ticker lifetimes, and deadlock from lock order. Level 3, Composition: rate limiting, retry with backoff, circuit breakers, pub-sub, single-flight, batching, graceful shutdown, and testing time-dependent code with `testing/synctest`. Level 4 is planned.
+Today there are 63 Drills and 132 Exercises across 22 Concepts. Level 1, Primitives: buffered vs unbuffered blocking, closing and ranging over channels, `select` with `default` and nil channels, WaitGroup fan-in with close, a goroutine leak on an abandoned send, and a data race on a shared map or counter. Level 2, Patterns: propagating cancellation, pipelines that shut down on cancel, worker pools, keeping input order, first error cancels the rest, an owner goroutine, timer and ticker lifetimes, and deadlock from lock order. Level 3, Composition: rate limiting, retry with backoff, circuit breakers, pub-sub, single-flight, batching, graceful shutdown, and testing time-dependent code with `testing/synctest`. Level 4 is planned.
 
 ## Install
 
@@ -55,21 +55,21 @@ Each Concept has a **Mastery** from 1 to 5, which sets when its next **Review** 
 
 `/next` gives the most overdue Review, else the next Concept you haven't started.
 
-### Katas
+### Drills
 
-`/warmup` starts a **Warm-up** of 2 **Reps**, usually one Kata you're learning and one due for maintenance. It's suggested once a day, never forced.
+`/drill` starts a **Drill session** of 2 **Reps**, usually one Drill you're learning and one due for maintenance. It's suggested once a day, never forced.
 
 - You get stubs and a spec but no tests: your first `/check` is the real test, and a pass ends the Rep. No Verdict, no timer, no effect on Mastery.
-- A **Clean rep** passes on the first `/check` without the Tutor's help. A Kata is **Fluent** after Clean reps on three different days, or at once if your first Rep is clean.
-- At most 2 non-Fluent Katas are learning, in a fixed order. Fluent ones return after 7, 21, then every 60 days; a Rep that isn't clean puts the Kata back to learning.
+- A **Clean rep** passes on the first `/check` without the Tutor's help. A Drill is **Fluent** after Clean reps on three different days, or at once if your first Rep is clean.
+- At most 2 non-Fluent Drills are learning, in a fixed order. Fluent ones return after 7, 21, then every 60 days; a Rep that isn't clean puts the Drill back to learning.
 - The **Canonical version** appears after your first pass or on `/giveup`; `/reference` shows it again.
-- `/next` won't start a Concept until the Katas tagged with it are Fluent; it offers those Katas instead.
+- `/next` won't start a Concept until the Drills tagged with it are Fluent; it offers those Drills instead.
 
 ## Commands
 
 | | |
 |---|---|
-| Start | `/next`, `/practice <topic\|concept>`, `/warmup` |
+| Start | `/next`, `/practice <topic\|concept>`, `/drill` |
 | During a task | `/check`, `/run`, `/verdict`, `/skip`, `/giveup`, `/edit` (long message in `$EDITOR`) |
 | Any time | `/map`, `/stats`, `/reference`, `/tutor [codex\|claude\|none]`, `/help`, `/quit` (work resumes next time) |
 
@@ -84,8 +84,8 @@ The optional config file, `~/.config/conquerrency/config.toml`, sets the Tutor a
 ```sh
 make test       # go test -race ./...
 make vet
-make selftest   # every Exercise and Kata: broken code fails, answers pass
+make selftest   # every Exercise and Drill: broken code fails, answers pass
 conq selftest -tutor [-backend codex|claude]   # Tutor Verdicts against scripted chats
 ```
 
-Exercises live in `content/testdata/exercises/`, Katas in `content/testdata/katas/` (ordered in `katas.toml`). See [GLOSSARY.md](GLOSSARY.md) for terms, [docs/design.md](docs/design.md) for the design and formats, [docs/plan.md](docs/plan.md) for the build order and [docs/adr/](docs/adr/) for decisions.
+Exercises live in `content/testdata/exercises/`, Drills in `content/testdata/katas/` (ordered in `katas.toml`). See [GLOSSARY.md](GLOSSARY.md) for terms, [docs/design.md](docs/design.md) for the design and formats, [docs/plan.md](docs/plan.md) for the build order and [docs/adr/](docs/adr/) for decisions.

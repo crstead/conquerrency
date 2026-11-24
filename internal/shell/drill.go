@@ -19,30 +19,30 @@ import (
 	"github.com/crstead/conquerrency/internal/workspace"
 )
 
-// rep is the Kata Rep in progress, one of a Warm-up.
+// rep is the Drill Rep in progress, one of a Drill session.
 type rep struct {
-	k         *exercise.Kata
+	k         *exercise.Drill
 	dir       string
 	st        workspace.State
 	lastCheck *check.Outcome
 	lastRun   string
 }
 
-// kataStates replays the Reps into a state per Kata, in list order.
-func (s *Session) kataStates(out io.Writer) ([]schedule.KataState, bool) {
+// drillStates replays the Reps into a state per Drill, in list order.
+func (s *Session) drillStates(out io.Writer) ([]schedule.DrillState, bool) {
 	reps, err := s.log.Reps()
 	if err != nil {
 		fmt.Fprintln(out, "Can't read the Rep log:", err)
 		return nil, false
 	}
-	return schedule.KataStates(s.katas, reps, s.now().Location()), true
+	return schedule.DrillStates(s.drills, reps, s.now().Location()), true
 }
 
-// kataState is the state of one Kata.
-func kataState(states []schedule.KataState, id string) schedule.KataState {
-	i := slices.IndexFunc(states, func(st schedule.KataState) bool { return st.ID == id })
+// drillState is the state of one Drill.
+func drillState(states []schedule.DrillState, id string) schedule.DrillState {
+	i := slices.IndexFunc(states, func(st schedule.DrillState) bool { return st.ID == id })
 	if i < 0 {
-		return schedule.KataState{ID: id}
+		return schedule.DrillState{ID: id}
 	}
 	return states[i]
 }
@@ -64,35 +64,35 @@ func (s *Session) handleRep(ctx context.Context, cmd, line, msg string, out io.W
 	case "/giveup":
 		s.endRep(attempts.GiveUp, out)
 	case "/verdict":
-		fmt.Fprintln(out, "Katas have no Verdict: a passing /check ends the Rep.")
+		fmt.Fprintln(out, "Drills have no Verdict: a passing /check ends the Rep.")
 	case "/next", "/practice":
-		fmt.Fprintf(out, "The Warm-up comes first: finish %s with /check, or /skip or /giveup to move on.\n", s.rep.k.ID)
-	case "/warmup":
-		fmt.Fprintf(out, "You're in a Warm-up already: %s is active.\n", s.rep.k.ID)
+		fmt.Fprintf(out, "The Drill session comes first: finish %s with /check, or /skip or /giveup to move on.\n", s.rep.k.ID)
+	case "/drill":
+		fmt.Fprintf(out, "You're in a Drill session already: %s is active.\n", s.rep.k.ID)
 	default:
 		return false
 	}
 	return true
 }
 
-// warmup starts a Warm-up: up to schedule.WarmUpSize Reps, one after the
+// drillSession starts a Drill session: up to schedule.DrillSessionSize Reps, one after the
 // other.
-func (s *Session) warmup(out io.Writer) {
+func (s *Session) drillSession(out io.Writer) {
 	if s.active != nil {
-		fmt.Fprintf(out, "%s is still active: finish it with /verdict, /skip or /giveup first. A Warm-up comes before your main practice.\n", s.active.ex.ID)
+		fmt.Fprintf(out, "%s is still active: finish it with /verdict, /skip or /giveup first. A Drill session comes before your main practice.\n", s.active.ex.ID)
 		return
 	}
-	if len(s.katas) == 0 {
-		fmt.Fprintln(out, "There are no Katas yet.")
+	if len(s.drills) == 0 {
+		fmt.Fprintln(out, "There are no Drills yet.")
 		return
 	}
-	states, ok := s.kataStates(out)
+	states, ok := s.drillStates(out)
 	if !ok {
 		return
 	}
-	picks := schedule.WarmUp(states, s.now())
+	picks := schedule.DrillSession(states, s.now())
 	if len(picks) == 0 {
-		fmt.Fprint(out, "No Katas ready: every Kata is fluent and none is due for maintenance.")
+		fmt.Fprint(out, "No Drills ready: every Drill is fluent and none is due for maintenance.")
 		if due := nextMaintenance(states); !due.IsZero() {
 			fmt.Fprintf(out, " Next maintenance: %s.", s.when(due))
 		}
@@ -101,32 +101,32 @@ func (s *Session) warmup(out io.Writer) {
 	}
 	var queue []string
 	for _, p := range picks[1:] {
-		queue = append(queue, p.Kata)
+		queue = append(queue, p.Drill)
 	}
-	s.startRep(picks[0].Kata, 0, queue, states, out)
+	s.startRep(picks[0].Drill, 0, queue, states, out)
 }
 
 // nextMaintenance is the soonest maintenance due date, zero if none.
-func nextMaintenance(states []schedule.KataState) time.Time {
+func nextMaintenance(states []schedule.DrillState) time.Time {
 	var next time.Time
 	for _, st := range states {
-		if st.Status == schedule.KataFluent && (next.IsZero() || st.Due.Before(next)) {
+		if st.Status == schedule.DrillFluent && (next.IsZero() || st.Due.Before(next)) {
 			next = st.Due
 		}
 	}
 	return next
 }
 
-// startRep starts a Rep of the Kata id; done Reps of the Warm-up came
+// startRep starts a Rep of the Drill id; done Reps of the Drill session came
 // before it and queue follows.
-func (s *Session) startRep(id string, done int, queue []string, states []schedule.KataState, out io.Writer) {
-	k, ok := s.catalog.Kata(id)
+func (s *Session) startRep(id string, done int, queue []string, states []schedule.DrillState, out io.Writer) {
+	k, ok := s.catalog.Drill(id)
 	if !ok {
-		fmt.Fprintf(out, "No Kata %q.\n", id)
+		fmt.Fprintf(out, "No Drill %q.\n", id)
 		return
 	}
-	st := workspace.State{Kata: id, Started: s.now(), Rep: workspace.RepState{
-		Maintenance: kataState(states, id).Status == schedule.KataFluent,
+	st := workspace.State{Drill: id, Started: s.now(), Rep: workspace.RepState{
+		Maintenance: drillState(states, id).Status == schedule.DrillFluent,
 		Done:        done,
 		Queue:       queue,
 	}}
@@ -136,40 +136,40 @@ func (s *Session) startRep(id string, done int, queue []string, states []schedul
 		return
 	}
 	s.rep = &rep{k: k, dir: dir, st: st}
-	s.beginChat(kataName(k), nil)
-	s.describeKata("", out)
+	s.beginChat(drillName(k), nil)
+	s.describeDrill("", out)
 }
 
-// describeKata shows the active Kata as a card, its spec and a generated
+// describeDrill shows the active Drill as a card, its spec and a generated
 // "How to finish". note says why it's showing, if anything.
-func (s *Session) describeKata(note string, out io.Writer) {
+func (s *Session) describeDrill(note string, out io.Writer) {
 	r := s.rep
 	n := r.st.Rep.Done + 1
-	first := fmt.Sprintf("Warm-up · Rep %d of %d", n, n+len(r.st.Rep.Queue))
+	first := fmt.Sprintf("Drill session · Rep %d of %d", n, n+len(r.st.Rep.Queue))
 	if note != "" {
 		first = note + " · " + first
 	}
 	lines := []string{first}
-	if states, ok := s.kataStates(io.Discard); ok {
-		lines = append(lines, repStanding(kataState(states, r.k.ID), r.st.Rep.Maintenance))
+	if states, ok := s.drillStates(io.Discard); ok {
+		lines = append(lines, repStanding(drillState(states, r.k.ID), r.st.Rep.Maintenance))
 	}
 	if len(r.k.Concepts) > 0 {
-		lines = append(lines, "Drills: "+s.conceptTitles(r.k.Concepts))
+		lines = append(lines, "Concepts: "+s.conceptTitles(r.k.Concepts))
 	}
-	title, body := kataName(r.k), "## Your task\n"+strings.TrimSpace(r.k.Spec)+"\n\n## How to finish\n"+s.kataHowToFinish()
+	title, body := drillName(r.k), "## Your task\n"+strings.TrimSpace(r.k.Spec)+"\n\n## How to finish\n"+s.drillHowToFinish()
 	block(out, func() string {
-		return s.text.card(title, lines, kataBadge) + "\n\n" + s.text.md(body, 0) + "\n"
+		return s.text.card(title, lines, drillBadge) + "\n\n" + s.text.md(body, 0) + "\n"
 	})
 }
 
-// kataName is how a Kata shows: its title, then its id in brackets, so
+// drillName is how a Drill shows: its title, then its id in brackets, so
 // the ids /map lists can be matched to it.
-func kataName(k *exercise.Kata) string {
+func drillName(k *exercise.Drill) string {
 	return k.Title + " (" + k.ID + ")"
 }
 
-// repStanding describes where the Kata stands, for its card.
-func repStanding(st schedule.KataState, maintenance bool) string {
+// repStanding describes where the Drill stands, for its card.
+func repStanding(st schedule.DrillState, maintenance bool) string {
 	switch {
 	case maintenance:
 		return "Fluent · maintenance Rep: a clean one keeps it fluent"
@@ -189,8 +189,8 @@ func (s *Session) conceptTitles(ids []string) string {
 	return strings.Join(titles, "; ")
 }
 
-// kataHowToFinish is the numbered checklist for the active Rep.
-func (s *Session) kataHowToFinish() string {
+// drillHowToFinish is the numbered checklist for the active Rep.
+func (s *Session) drillHowToFinish() string {
 	r := s.rep
 	var edit []string
 	for _, name := range slices.Sorted(maps.Keys(r.k.Starter)) {
@@ -198,13 +198,13 @@ func (s *Session) kataHowToFinish() string {
 	}
 	return strings.Join([]string{
 		"1. Edit " + strings.Join(edit, ", ") + " in `" + displayPath(r.dir) + "/` to the spec. No tests are provided; `/run` builds your code and runs any tests you add yourself.",
-		"2. `/check` runs " + s.checksDescription(s.kataSettings(r.k)) + ". A pass ends the Rep.",
+		"2. `/check` runs " + s.checksDescription(s.drillSettings(r.k)) + ". A pass ends the Rep.",
 		"3. It's a Clean rep if your first `/check` passes and you don't ask the Tutor. `/skip` moves on without counting; `/giveup` shows the Canonical version.",
 	}, "\n")
 }
 
-// kataSettings are the configured defaults with the Kata's own overrides.
-func (s *Session) kataSettings(k *exercise.Kata) check.Settings {
+// drillSettings are the configured defaults with the Drill's own overrides.
+func (s *Session) drillSettings(k *exercise.Drill) check.Settings {
 	return s.settingsFor(k.Check, k.Settings)
 }
 
@@ -222,7 +222,7 @@ func (s *Session) repCheck(ctx context.Context, out io.Writer) {
 		fmt.Fprintln(out, "Can't read the workspace:", err)
 		return
 	}
-	o, log, ok := s.runCheck(ctx, r.dir, code, r.k.Tests, s.kataSettings(r.k), out)
+	o, log, ok := s.runCheck(ctx, r.dir, code, r.k.Tests, s.drillSettings(r.k), out)
 	if !ok {
 		return
 	}
@@ -260,7 +260,7 @@ func (s *Session) repRun(ctx context.Context, out io.Writer) {
 		return
 	}
 	fmt.Fprintln(out, "Running your tests once with -race…")
-	o, err := check.Run(ctx, code, check.Settings{CPU: "4", Count: 1, Timeout: s.kataSettings(r.k).Timeout})
+	o, err := check.Run(ctx, code, check.Settings{CPU: "4", Count: 1, Timeout: s.drillSettings(r.k).Timeout})
 	if err != nil {
 		fmt.Fprintln(out, "Couldn't run:", err)
 		return
@@ -300,7 +300,7 @@ func (s *Session) repChat(ctx context.Context, text string, out io.Writer) {
 func (s *Session) repTutorInput() tutor.Input {
 	r := s.rep
 	code, _ := workspace.Code(r.dir)
-	in := tutor.Input{Kata: r.k, ConceptTitle: s.conceptTitles(r.k.Concepts), Code: code, Run: r.lastRun, Transcript: r.st.Transcript}
+	in := tutor.Input{Drill: r.k, ConceptTitle: s.conceptTitles(r.k.Concepts), Code: code, Run: r.lastRun, Transcript: r.st.Transcript}
 	if r.lastCheck != nil {
 		in.Check = checkText(r.lastCheck, tutorLines, "")
 	}
@@ -308,16 +308,16 @@ func (s *Session) repTutorInput() tutor.Input {
 }
 
 // endRep records the Rep, shows what's due, deletes the workspace and
-// starts the next Rep of the Warm-up, if any.
+// starts the next Rep of the Drill session, if any.
 func (s *Session) endRep(o attempts.Outcome, out io.Writer) {
 	r := s.rep
-	before, ok := s.kataStates(out)
+	before, ok := s.drillStates(out)
 	if !ok {
 		return
 	}
 	rs := r.st.Rep
 	rec := attempts.Rep{
-		Kata:        r.k.ID,
+		Drill:       r.k.ID,
 		Outcome:     o,
 		Clean:       o == attempts.Pass && rs.FailedChecks == 0 && !rs.Tutored && !rs.Reference,
 		Maintenance: rs.Maintenance,
@@ -336,8 +336,8 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer) {
 	case attempts.Pass:
 		headline := repHeadline(rec, rs)
 		block(out, func() string { return "\n" + s.text.verdict(headline, rec.Clean) + "\n" })
-		if !kataState(before, r.k.ID).Passed {
-			fmt.Fprintln(out, "\nYour first pass of this Kata: here's the Canonical version.")
+		if !drillState(before, r.k.ID).Passed {
+			fmt.Fprintln(out, "\nYour first pass of this Drill: here's the Canonical version.")
 			s.mdBlock(out, canonical(r.k))
 		}
 	case attempts.GiveUp:
@@ -347,9 +347,9 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer) {
 		fmt.Fprintln(out, "Couldn't delete the workspace:", err)
 	}
 	s.rep = nil
-	s.lastKata = r.k.ID
+	s.lastDrill = r.k.ID
 
-	after, ok := s.kataStates(out)
+	after, ok := s.drillStates(out)
 	if !ok {
 		return
 	}
@@ -357,7 +357,7 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer) {
 	// says you've moved on, and /skip never counts.
 	switch {
 	case o != attempts.Skip:
-		fmt.Fprintf(out, "\nRecorded. %s: %s.\n", kataName(r.k), s.standing(kataState(before, r.k.ID), kataState(after, r.k.ID)))
+		fmt.Fprintf(out, "\nRecorded. %s: %s.\n", drillName(r.k), s.standing(drillState(before, r.k.ID), drillState(after, r.k.ID)))
 	case len(rs.Queue) == 0:
 		fmt.Fprintln(out, "Skipped; it doesn't count either way.")
 	}
@@ -375,7 +375,7 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer) {
 		}
 		return
 	}
-	fmt.Fprintln(out, "Warm-up done. /next for an exercise.")
+	fmt.Fprintln(out, "Drill session done. /next for an exercise.")
 }
 
 // repHeadline says how a passing Rep went.
@@ -396,21 +396,21 @@ func repHeadline(rec attempts.Rep, rs workspace.RepState) string {
 	return "Passed, not clean: " + strings.Join(why, "; ")
 }
 
-// standing describes a Kata's state after a Rep, given the state before.
-func (s *Session) standing(before, after schedule.KataState) string {
+// standing describes a Drill's state after a Rep, given the state before.
+func (s *Session) standing(before, after schedule.DrillState) string {
 	switch {
-	case after.Status == schedule.KataFluent && before.Status != schedule.KataFluent:
+	case after.Status == schedule.DrillFluent && before.Status != schedule.DrillFluent:
 		return "fluent now; maintenance " + s.when(after.Due)
-	case after.Status == schedule.KataFluent:
+	case after.Status == schedule.DrillFluent:
 		return "still fluent; next maintenance " + s.when(after.Due)
-	case before.Status == schedule.KataFluent:
+	case before.Status == schedule.DrillFluent:
 		return fmt.Sprintf("back to learning; it needs clean Reps on %d days to be fluent again", schedule.FluentDays)
 	}
 	return fmt.Sprintf("learning, clean on %d of %d days", after.CleanDays, schedule.FluentDays)
 }
 
 // canonical is the Canonical version and its notes, as markdown.
-func canonical(k *exercise.Kata) string {
+func canonical(k *exercise.Drill) string {
 	md := "## Canonical version\n"
 	for _, name := range slices.Sorted(maps.Keys(k.Canonical)) {
 		md += "`" + name + "`\n```go\n" + strings.TrimRight(string(k.Canonical[name]), "\n") + "\n```\n\n"
@@ -418,28 +418,28 @@ func canonical(k *exercise.Kata) string {
 	return md + "## Notes\n" + strings.TrimSpace(k.Notes)
 }
 
-// reference shows the Canonical version of the active or last Kata, once
+// reference shows the Canonical version of the active or last Drill, once
 // you've passed it or given up (ADR 0003).
 func (s *Session) reference(out io.Writer) {
-	states, ok := s.kataStates(out)
+	states, ok := s.drillStates(out)
 	if !ok {
 		return
 	}
-	id := s.lastKata
+	id := s.lastDrill
 	if s.rep != nil {
 		id = s.rep.k.ID
 	} else if id == "" {
 		if reps, err := s.log.Reps(); err == nil && len(reps) > 0 {
-			id = reps[len(reps)-1].Kata
+			id = reps[len(reps)-1].Drill
 		}
 	}
-	k, found := s.catalog.Kata(id)
+	k, found := s.catalog.Drill(id)
 	if !found {
-		fmt.Fprintln(out, "No Kata to show yet: /reference shows the active or last Kata's Canonical version.")
+		fmt.Fprintln(out, "No Drill to show yet: /reference shows the active or last Drill's Canonical version.")
 		return
 	}
-	if !kataState(states, id).Seen {
-		fmt.Fprintf(out, "The Canonical version of %s shows once you've passed it or given up.\n", kataName(k))
+	if !drillState(states, id).Seen {
+		fmt.Fprintf(out, "The Canonical version of %s shows once you've passed it or given up.\n", drillName(k))
 		return
 	}
 	if s.rep != nil && !s.rep.st.Rep.Reference {
@@ -447,57 +447,57 @@ func (s *Session) reference(out io.Writer) {
 		s.saveRep(out)
 		fmt.Fprintln(out, s.text.muted("Looking at the Canonical version means this Rep won't be clean."))
 	}
-	fmt.Fprintln(out, kataName(k))
+	fmt.Fprintln(out, drillName(k))
 	s.mdBlock(out, canonical(k))
 }
 
-// katasReady is the number of Reps a Warm-up would have now.
-func (s *Session) katasReady() int {
-	if len(s.katas) == 0 {
+// drillsReady is the number of Reps a Drill session would have now.
+func (s *Session) drillsReady() int {
+	if len(s.drills) == 0 {
 		return 0
 	}
-	states, ok := s.kataStates(io.Discard)
+	states, ok := s.drillStates(io.Discard)
 	if !ok {
 		return 0
 	}
-	return len(schedule.WarmUp(states, s.now()))
+	return len(schedule.DrillSession(states, s.now()))
 }
 
-// warmupHint suggests a Warm-up, at the start of the day's first session.
-func (s *Session) warmupHint() string {
+// drillHint suggests a Drill session, at the start of the day's first session.
+func (s *Session) drillHint() string {
 	if !s.firstToday || s.active != nil || s.rep != nil {
 		return ""
 	}
-	switch n := s.katasReady(); n {
+	switch n := s.drillsReady(); n {
 	case 0:
 		return ""
 	case 1:
-		return "1 Kata ready · /warmup"
+		return "1 Drill ready · /drill"
 	default:
-		return fmt.Sprintf("%d Katas ready · /warmup", n)
+		return fmt.Sprintf("%d Drills ready · /drill", n)
 	}
 }
 
-// kataSummary is the /stats line for Katas.
-func (s *Session) kataSummary(states []schedule.KataState) string {
+// drillSummary is the /stats line for Drills.
+func (s *Session) drillSummary(states []schedule.DrillState) string {
 	var fluent, learning, notStarted, due int
 	for _, st := range states {
 		switch st.Status {
-		case schedule.KataFluent:
+		case schedule.DrillFluent:
 			fluent++
 			if st.DueAt(s.now()) {
 				due++
 			}
-		case schedule.KataLearning:
+		case schedule.DrillLearning:
 			learning++
 		default:
 			notStarted++
 		}
 	}
 	if reps, err := s.log.Reps(); err == nil && len(reps) == 0 {
-		return fmt.Sprintf("Katas: none started yet (%d to make fluent). /warmup drills them.", len(states))
+		return fmt.Sprintf("Drills: none started yet (%d to make fluent). /drill practises them.", len(states))
 	}
-	return fmt.Sprintf("Katas: %d fluent · %d learning · %d not started · %d due for maintenance", fluent, learning, notStarted, due)
+	return fmt.Sprintf("Drills: %d fluent · %d learning · %d not started · %d due for maintenance", fluent, learning, notStarted, due)
 }
 
 // firstSessionToday reports whether no session has started today, by the

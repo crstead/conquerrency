@@ -15,11 +15,11 @@ func FromCatalog(c *exercise.Catalog) Curriculum {
 	return cur
 }
 
-// KatasFromCatalog lists the Katas in katas.toml order.
-func KatasFromCatalog(c *exercise.Catalog) []Kata {
-	out := make([]Kata, len(c.Katas))
-	for i, k := range c.Katas {
-		out[i] = Kata{ID: k.ID, Concepts: k.Concepts}
+// DrillsFromCatalog lists the Drills in katas.toml order.
+func DrillsFromCatalog(c *exercise.Catalog) []Drill {
+	out := make([]Drill, len(c.Drills))
+	for i, k := range c.Drills {
+		out[i] = Drill{ID: k.ID, Concepts: k.Concepts}
 	}
 	return out
 }

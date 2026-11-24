@@ -1,9 +1,9 @@
-// Package attempts stores Attempts and Kata Reps in an append-only JSONL
+// Package attempts stores Attempts and Drill Reps in an append-only JSONL
 // log. Mastery and Fluency are never stored; they're derived by replaying
 // the log (ADR 0002).
 //
 // Each line is one record. Rep records carry "type": "rep"; Attempt
-// records have no type (so logs written before Katas existed read as they
+// records have no type (so logs written before Drills existed read as they
 // are).
 package attempts
 
@@ -69,13 +69,13 @@ type Attempt struct {
 	Ended         time.Time         `json:"ended"`
 }
 
-// Rep is one recorded go at a Kata.
+// Rep is one recorded go at a Drill.
 type Rep struct {
-	Kata    string  `json:"kata"`
+	Drill   string  `json:"kata"`
 	Outcome Outcome `json:"outcome"` // Pass, Skip or GiveUp
 	// Clean: the first /check passed and no message went to the Tutor.
 	Clean bool `json:"clean"`
-	// Maintenance: the Kata was Fluent and due for maintenance.
+	// Maintenance: the Drill was Fluent and due for maintenance.
 	Maintenance bool      `json:"maintenance,omitempty"`
 	Checks      int       `json:"checks,omitempty"`  // /check runs during the Rep
 	Tutored     bool      `json:"tutored,omitempty"` // a message went to the Tutor

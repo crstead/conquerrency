@@ -58,12 +58,12 @@ type Conversation struct {
 	Run   string `json:"run,omitempty"`
 }
 
-// Input is the state of the Attempt, or of the Kata Rep, at the time of a
+// Input is the state of the Attempt, or of the Drill Rep, at the time of a
 // message.
 type Input struct {
 	Exercise     *exercise.Exercise // nil during a Rep
-	Kata         *exercise.Kata     // set during a Rep
-	ConceptTitle string             // for a Kata, its Concept tags' titles, if any
+	Drill        *exercise.Drill    // set during a Rep
+	ConceptTitle string             // for a Drill, its Concept tags' titles, if any
 	Code         check.Files        // the learner's current workspace code
 	Check        string             // latest check results, if any
 	Run          string             // latest /run output, if any
@@ -158,10 +158,10 @@ func filesText(fs check.Files) string {
 	return b.String()
 }
 
-// systemPrompt is the instructions for the exercise or Kata.
+// systemPrompt is the instructions for the exercise or Drill.
 func systemPrompt(in Input) (string, error) {
-	if k := in.Kata; k != nil {
-		return render("kata.md", map[string]any{
+	if k := in.Drill; k != nil {
+		return render("drill.md", map[string]any{
 			"Title": k.Title, "Concept": in.ConceptTitle, "Spec": strings.TrimSpace(k.Spec),
 			"Given": sortedFiles(k.Starter), "Canonical": sortedFiles(k.Canonical),
 			"Notes": strings.TrimSpace(k.Notes), "Tests": sortedFiles(k.Tests),

@@ -84,24 +84,24 @@ func TestSlashMenuOrderFollowsTheContext(t *testing.T) {
 		}
 	}
 
-	e := kataEnv(t)
+	e := drillEnv(t)
 	all := e.s.matchCommands("/")
 	if len(all) != len(commands) {
 		t.Fatalf("idle: %d commands, want all %d", len(all), len(commands))
 	}
-	starts(t, names(all), "/next", "/warmup", "/practice", "/map", "/stats")
+	starts(t, names(all), "/next", "/drill", "/practice", "/map", "/stats")
 	ends(t, names(all), "/check", "/run", "/verdict", "/skip", "/giveup")
 	if got := names(e.s.matchCommands("/s")); !slices.Equal(got, []string{"/stats", "/skip"}) {
 		t.Errorf("idle /s: %v", got)
 	}
 
-	e.do("/warmup")
+	e.do("/drill")
 	if e.s.rep == nil {
 		t.Fatal("no Rep")
 	}
 	rep := names(e.s.matchCommands("/"))
 	starts(t, rep, "/check", "/run", "/skip", "/giveup")
-	ends(t, rep, "/next", "/practice", "/warmup", "/verdict")
+	ends(t, rep, "/next", "/practice", "/drill", "/verdict")
 	if rep[len(rep)-1] != "/verdict" {
 		t.Errorf("in a Rep, /verdict should be last: %v", rep)
 	}
@@ -119,5 +119,5 @@ func TestSlashMenuOrderFollowsTheContext(t *testing.T) {
 	}
 	ex := names(e.s.matchCommands("/"))
 	starts(t, ex, "/check", "/run", "/verdict", "/skip", "/giveup")
-	ends(t, ex, "/next", "/practice", "/warmup")
+	ends(t, ex, "/next", "/practice", "/drill")
 }

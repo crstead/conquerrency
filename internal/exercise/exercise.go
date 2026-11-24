@@ -1,7 +1,7 @@
 // Package exercise loads and validates the embedded exercises and the
 // curriculum.
 //
-// Exercises live under exercises/<id>/, Katas under katas/ (see kata.go),
+// Exercises live under exercises/<id>/, Drills under katas/ (see drill.go),
 // both next to curriculum.toml. Layout of one exercise directory:
 //
 //	exercise.toml    metadata (see Meta)
@@ -57,7 +57,7 @@ type Meta struct {
 	Check      CheckOverrides `toml:"check"`
 }
 
-// CheckOverrides are the optional [check] settings of an exercise or Kata;
+// CheckOverrides are the optional [check] settings of an exercise or Drill;
 // zero fields keep the defaults.
 type CheckOverrides struct {
 	CPU     string `toml:"cpu"`
@@ -132,15 +132,15 @@ type Concept struct {
 // Levels names the roadmap's levels, from 1: each builds on the last.
 var Levels = []string{"Primitives", "Patterns", "Composition", "Systems"}
 
-// Catalog is the loaded curriculum, exercises and Katas.
+// Catalog is the loaded curriculum, exercises and Drills.
 type Catalog struct {
 	Topics    []Topic
 	Concepts  []Concept // in curriculum order
 	Exercises []*Exercise
-	Katas     []*Kata // in katas.toml order
+	Drills    []*Drill // in katas.toml order
 	byID      map[string]*Exercise
 	concepts  map[string]Concept
-	katas     map[string]*Kata
+	drills    map[string]*Drill
 }
 
 // Exercise returns the exercise with the given id.
@@ -169,14 +169,14 @@ func (c *Catalog) ForConcept(id string) []*Exercise {
 var idPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // exercisesDir holds one directory per exercise, next to curriculum.toml
-// and katasDir.
+// and drillsDir.
 const exercisesDir = "exercises"
 
 // Load reads curriculum.toml and every exercise directory from fsys. It
 // returns all validation problems found, joined, rather than stopping at
 // the first.
 func Load(fsys fs.FS) (*Catalog, error) {
-	c := &Catalog{byID: map[string]*Exercise{}, concepts: map[string]Concept{}, katas: map[string]*Kata{}}
+	c := &Catalog{byID: map[string]*Exercise{}, concepts: map[string]Concept{}, drills: map[string]*Drill{}}
 	var errs []error
 	fail := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
 
@@ -237,8 +237,8 @@ func Load(fsys fs.FS) (*Catalog, error) {
 		return nil, err
 	}
 	for _, d := range top {
-		if n := d.Name(); n != "curriculum.toml" && n != exercisesDir && n != katasDir {
-			fail("%s: unexpected at the top level; exercises go in %s/, Katas in %s/", n, exercisesDir, katasDir)
+		if n := d.Name(); n != "curriculum.toml" && n != exercisesDir && n != drillsDir {
+			fail("%s: unexpected at the top level; exercises go in %s/, Drills in %s/", n, exercisesDir, drillsDir)
 		}
 	}
 
@@ -263,7 +263,7 @@ func Load(fsys fs.FS) (*Catalog, error) {
 		c.byID[e.ID] = e
 	}
 	sort.Slice(c.Exercises, func(i, j int) bool { return c.Exercises[i].ID < c.Exercises[j].ID })
-	errs = append(errs, loadKatas(fsys, c)...)
+	errs = append(errs, loadDrills(fsys, c)...)
 	if len(errs) > 0 {
 		return nil, errors.Join(errs...)
 	}
