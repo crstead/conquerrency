@@ -1,0 +1,5 @@
+id = "order-book-feed"
+title = "Order book updates for trading terminals"
+kind = "construction"
+concept = "pub-sub-fanout"
+difficulty = 2

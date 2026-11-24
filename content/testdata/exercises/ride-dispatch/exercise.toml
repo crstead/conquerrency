@@ -1,0 +1,6 @@
+id = "ride-dispatch"
+title = "Ride offers for drivers on shift"
+kind = "analysis"
+concept = "pub-sub-fanout"
+difficulty = 3
+claims = ["deadlock"]

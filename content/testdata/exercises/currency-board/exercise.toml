@@ -1,0 +1,9 @@
+id = "currency-board"
+title = "Exchange rates on branch displays"
+kind = "construction"
+concept = "pub-sub-fanout"
+difficulty = 1
+claims = ["deadlock"]
+
+[check]
+timeout = "10s"

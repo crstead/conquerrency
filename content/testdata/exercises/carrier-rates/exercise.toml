@@ -1,0 +1,8 @@
+id = "carrier-rates"
+title = "Shipping rates from several carriers"
+kind = "construction"
+concept = "circuit-breaker-state"
+difficulty = 1
+
+[check]
+timeout = "5s"

@@ -1,0 +1,6 @@
+id = "recs-model"
+title = "Recommendations on product pages"
+kind = "analysis"
+concept = "circuit-breaker-state"
+difficulty = 2
+output = "calls to the model while it warmed up: 8\n"

@@ -1,0 +1,6 @@
+id = "sms-provider"
+title = "Appointment reminders by SMS"
+kind = "analysis"
+concept = "circuit-breaker-state"
+difficulty = 1
+output = "after 3 failures: open\nafter the long reminder was sent: closed\n"
