@@ -29,8 +29,8 @@ var (
 	goodStyle     = lipgloss.NewStyle().Foreground(good)
 	dueStyle      = lipgloss.NewStyle().Foreground(callout)
 	levelStyle    = lipgloss.NewStyle().Foreground(headingColor).Bold(true)
-	ruleStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("239"))
-	faintStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
+	ruleStyle     = lipgloss.NewStyle().Foreground(rule)
+	faintStyle    = lipgloss.NewStyle().Foreground(faint)
 	selectedStyle = lipgloss.NewStyle().Bold(true).Reverse(true)
 )
 

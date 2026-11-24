@@ -253,13 +253,13 @@ type editorMsg struct {
 }
 
 var (
-	promptStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("6")).Bold(true)
-	echoStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("252"))
-	busyStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
-	menuStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("250"))
-	menuSelStyle = lipgloss.NewStyle().Background(lipgloss.Color("111")).Foreground(lipgloss.Color("234")).Bold(true)
-	hintStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("244"))
-	unseenStyle  = lipgloss.NewStyle().Background(lipgloss.Color("3")).Foreground(lipgloss.Color("234"))
+	promptStyle  = lipgloss.NewStyle().Foreground(accent).Bold(true)
+	echoStyle    = lipgloss.NewStyle().Foreground(bright)
+	busyStyle    = lipgloss.NewStyle().Foreground(callout)
+	menuStyle    = lipgloss.NewStyle().Foreground(soft)
+	menuSelStyle = lipgloss.NewStyle().Background(accent).Foreground(lipgloss.Color("234")).Bold(true)
+	hintStyle    = lipgloss.NewStyle().Foreground(muted)
+	unseenStyle  = lipgloss.NewStyle().Background(callout).Foreground(lipgloss.Color("234"))
 )
 
 func newModel(ctx context.Context, s *Session, mouse bool) *model {

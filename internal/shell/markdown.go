@@ -30,17 +30,21 @@ type textFormat struct {
 // The palette, in 256-colour terms; lipgloss degrades it on smaller
 // terminals.
 var (
-	accent     = lipgloss.Color("111") // soft blue: titles, section labels
-	callout    = lipgloss.Color("215") // orange: what's required of you
-	muted      = lipgloss.Color("246")
-	good       = lipgloss.Color("114")
-	bad        = lipgloss.Color("210")
-	drillColor = lipgloss.Color("141") // violet: Drills
+	accent  = lipgloss.Color("80")  // teal, as the gopher: headings, labels, badges, borders
+	callout = lipgloss.Color("222") // soft gold: what needs you (the task, what's due, a miss)
+	good    = lipgloss.Color("114") // outcomes only
+	bad     = lipgloss.Color("210")
+	// One grey scale, darkest first.
+	rule   = lipgloss.Color("239")
+	faint  = lipgloss.Color("240")
+	muted  = lipgloss.Color("246")
+	soft   = lipgloss.Color("250")
+	bright = lipgloss.Color("252")
 
 	boldStyle      = lipgloss.NewStyle().Bold(true)
 	codeStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("116"))
 	codeBlockStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("152"))
-	labelStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("176")).Bold(true)
+	labelStyle     = lipgloss.NewStyle().Foreground(accent).Bold(true)
 	markerStyle    = lipgloss.NewStyle().Foreground(muted)
 	mutedStyle     = lipgloss.NewStyle().Foreground(muted)
 	titleStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("231")).Bold(true)
@@ -147,12 +151,12 @@ func (f *textFormat) md(s string, indent int) string {
 }
 
 // callouts are the sections that say what's required of the learner, with
-// the colour that makes them stand out: orange for the task itself, blue
+// the colour that makes them stand out: gold for the task itself, teal
 // for the checklist.
 var callouts = map[string]color.Color{"your task": callout, "questions": callout, "how to finish": accent}
 
 // heading is the colour of section labels that aren't callouts.
-var headingColor = lipgloss.Color("80") // teal
+var headingColor = accent
 
 // sectionLabel renders a section heading: plain capitals off a terminal; on
 // one, coloured capitals behind a marker, followed by a faint rule to the
@@ -175,7 +179,7 @@ func (f *textFormat) sectionLabel(name string, indent int) string {
 		w = 60
 	}
 	if n := w - ansi.StringWidth(mark+label) - 1; n > 0 {
-		head += " " + lipgloss.NewStyle().Foreground(lipgloss.Color("239")).Render(strings.Repeat("─", n))
+		head += " " + lipgloss.NewStyle().Foreground(rule).Render(strings.Repeat("─", n))
 	}
 	return head
 }
@@ -297,7 +301,7 @@ var (
 	// mistaken for a Review.
 	firstAttempt = badge{"✦ FIRST ATTEMPT", "First Attempt", callout}
 	// drillBadge marks a Drill, so a Rep can't be mistaken for an exercise.
-	drillBadge = badge{"◆ DRILL", "Drill", drillColor}
+	drillBadge = badge{"◆ DRILL", "Drill", accent}
 )
 
 // card renders a header card: a bold title over muted lines, in a rounded
@@ -344,7 +348,7 @@ func (f *textFormat) muted(s string) string {
 	return mutedStyle.Render(s)
 }
 
-// verdict renders a Verdict headline, green for a pass and orange
+// verdict renders a Verdict headline, green for a pass and gold
 // otherwise.
 func (f *textFormat) verdict(text string, pass bool) string {
 	if !f.styled.Load() {
