@@ -1,0 +1,6 @@
+id = "shipping-sms"
+title = "Texting customers when their parcel ships"
+kind = "construction"
+concept = "rate-limiting"
+difficulty = 1
+claims = []

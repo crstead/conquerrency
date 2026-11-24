@@ -1,0 +1,6 @@
+id = "site-crawler"
+title = "Crawling shops for a price-comparison site"
+kind = "construction"
+concept = "rate-limiting"
+difficulty = 3
+claims = []

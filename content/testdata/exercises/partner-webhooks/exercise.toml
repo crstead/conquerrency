@@ -1,0 +1,6 @@
+id = "partner-webhooks"
+title = "Webhooks to a partner hotel chain"
+kind = "construction"
+concept = "rate-limiting"
+difficulty = 2
+claims = []

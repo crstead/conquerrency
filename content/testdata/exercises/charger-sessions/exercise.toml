@@ -1,0 +1,6 @@
+id = "charger-sessions"
+title = "Charging points reporting to a redeployed backend"
+kind = "analysis"
+concept = "retry-with-backoff"
+difficulty = 2
+claims = []

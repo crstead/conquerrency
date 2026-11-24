@@ -1,0 +1,6 @@
+id = "search-suggest"
+title = "Search suggestions from a paid API"
+kind = "analysis"
+concept = "rate-limiting"
+difficulty = 2
+claims = []
