@@ -22,6 +22,10 @@ _Avoid_: Reasoning exercise, reading exercise, quiz
 One specific idea, pattern, or failure mode to internalise (e.g. "fan-in closes the output once all senders finish"), or a composition of earlier Concepts (e.g. "drain a pipeline on shutdown without losing work"); progress is tracked per concept, and several varied exercises cover each one.
 _Avoid_: Skill, pattern, card
 
+**Prerequisite**:
+A Concept that must have had a pass Verdict before `/next` offers a Concept that requires it; the only thing that locks a Concept (ADR 0007).
+_Avoid_: Requirement, dependency
+
 **Topic**:
 A broad area of Go concurrency that groups concepts (e.g. channels, the memory model, goroutine leaks).
 _Avoid_: Category, chapter, module
@@ -50,14 +54,14 @@ _Avoid_: Default tests, harness
 A hidden test written for one exercise that checks its specific criteria (e.g. "at most 3 in flight").
 _Avoid_: Custom test, hidden test
 
-### Katas
+### Drills
 
-**Kata**:
-A short practice form, identical every time, in which you write one concurrency primitive or pattern from given signatures to a fixed spec, judged by the checks alone; repeated until writing it is automatic. Katas drill the parts that Exercises combine.
-_Avoid_: Drill, gym, warm-up exercise
+**Drill**:
+A short practice form, identical every time, in which you write one concurrency primitive or pattern from given signatures to a fixed spec, judged by the checks alone; repeated until writing it is automatic. Drills train the parts that Exercises combine. They lock nothing (ADR 0007).
+_Avoid_: Kata (the old name), primitive (that's a kind of Drill, and a batch of Concepts), gym
 
 **Rep**:
-One go at a Kata, from start until the checks pass or you Skip or Give up.
+One go at a Drill, from start until the checks pass or you Skip or Give up.
 _Avoid_: Run (that's `/run`), attempt (that's for exercises), round
 
 **Clean rep**:
@@ -65,16 +69,16 @@ A Rep whose checks pass the first time. Reps aren't timed.
 _Avoid_: Clean run, perfect run
 
 **Fluent**:
-Said of a Kata you've had a Clean rep of on three different days, or whose very first Rep was clean: writing it has become automatic.
+Said of a Drill you've had a Clean rep of on three different days, or whose very first Rep was clean: writing it has become automatic.
 _Avoid_: Mastered (Mastery belongs to Concepts), learned
 
 **Canonical version**:
-The idiomatic way to write a Kata, with brief notes on why it's shaped that way and how it usually goes wrong.
+The idiomatic way to write a Drill, with brief notes on why it's shaped that way and how it usually goes wrong.
 _Avoid_: Reference solution (that's for exercises), model answer
 
-**Warm-up**:
-A few Reps of different Katas before your main practice.
-_Avoid_: Gym session, drill set
+**Drill session**:
+Reps of different Drills, one after another, started with `/drill`; it goes on until you do something else.
+_Avoid_: Warm-up (the old name), gym session, drill set
 
 ### Tutoring
 
@@ -109,9 +113,9 @@ Starting a Concept over: from a Reset on, the Concept counts as not started and 
 _Avoid_: Clear, wipe, forget
 
 **Skip**:
-Abandoning the active Exercise or Kata without penalty; recorded but not counted as a fail.
+Abandoning the active Exercise or Drill without penalty; recorded but not counted as a fail.
 _Avoid_: Abandon, pass (in the card-game sense)
 
 **Give up**:
-Ending the active Exercise by revealing the Reference solution, which counts as a fail; or the active Kata by revealing the Canonical version, so the Rep isn't clean.
+Ending the active Exercise by revealing the Reference solution, which counts as a fail; or the active Drill by revealing the Canonical version, so the Rep isn't clean.
 _Avoid_: Forfeit, reveal

@@ -114,7 +114,14 @@ Left for level 3: rate limiter, retry with backoff, circuit breaker, pub-sub, si
 7. graceful shutdown: stop intake, drain in-flight work, enforce a deadline (new Kata graceful-shutdown)
 8. testing time-dependent code deterministically with `testing/synctest` (new Topic, Testing; new Kata synctest-timeout)
 
-Dropped: debounce/throttle, which repeats timer-lifetimes. Next, a smaller primitives batch: Once and lazy setup, atomics and the memory model, sync.Cond, RWMutex/sync.Map, closed-channel misuse, livelock/starvation.
+Dropped: debounce/throttle, which repeats timer-lifetimes. After phase 12, a smaller primitives batch: Once and lazy setup, atomics and the memory model, sync.Cond, RWMutex/sync.Map, closed-channel misuse, livelock/starvation.
+
+### 12. Prerequisites are Concepts; Katas become Drills (ADR 0007)
+1. Rename Kata → Drill and Warm-up → Drill session (`/drill` replaces `/warmup`) wherever the learner reads it, and in code and docs; content paths and stored log fields keep `kata`.
+2. Prerequisites: `/next` offers a new Concept only once every `requires` Concept has had a pass Verdict since its latest Reset; otherwise the next one that qualifies, or the first unmet Prerequisite. Drill tags stop holding Concepts back; `/next` mentions a next Concept's non-fluent tagged Drills and suggests `/drill`.
+3. `/map`: 🔒 means an unmet Prerequisite; the highlighted Concept's details move to a fixed panel below the list (status, `Needs: … ✓ · … ✗`), so rows never shift.
+4. Drill sessions are open-ended (maintenance due, then learning not done today, then new: tagged with the next Concept first, then list order); no limit of two learning Drills.
+5. Then revisit `/stats` (too bare; "clean days" unclear) and whether Fluency is needed at all.
 
 ## Under discussion
 
