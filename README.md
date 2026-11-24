@@ -2,82 +2,67 @@
   <img src="docs/logo.png" alt="conquerrency: a knight gopher with sword and fan-in shield" width="320">
 </p>
 
-<h3 align="center">Practice for Go concurrency, until it's in long-term memory.</h3>
+<h3 align="center">Practice Go concurrency until it's second nature.</h3>
 
-**Conquerrency** (command `conq`) is a terminal tool for practising Go concurrency. It checks your work by running it, and brings what you've practised back at growing intervals so it sticks.
+**Conquerrency** (`conq`) is a terminal trainer for Go concurrency. Concurrent code that looks right often isn't, and an ordinary test run rarely shows it. `conq` gives you problems where the bugs are real, checks your answers by running them hard, and brings each idea back just before you'd forget it.
 
-- **Drills** drill the parts: one primitive or pattern (wait for N goroutines, a mutex-guarded map, a worker pool…) to the same spec every time, until writing it is automatic.
-- **Exercises** combine the parts into harder problems: bugs to fix, code to write, programs to analyse. A Tutor (an LLM) judges your reasoning as well as your code.
+## What you get
 
-Today there are 63 Drills and 132 Exercises across 22 Concepts. Level 1, Primitives: buffered vs unbuffered blocking, closing and ranging over channels, `select` with `default` and nil channels, WaitGroup fan-in with close, a goroutine leak on an abandoned send, and a data race on a shared map or counter. Level 2, Patterns: propagating cancellation, pipelines that shut down on cancel, worker pools, keeping input order, first error cancels the rest, an owner goroutine, timer and ticker lifetimes, and deadlock from lock order. Level 3, Composition: rate limiting, retry with backoff, circuit breakers, pub-sub, single-flight, batching, graceful shutdown, and testing time-dependent code with `testing/synctest`. Level 4 is planned.
+- **Checks that catch real bugs.** Your code runs under `-race`, many times over on 1, 2 and 4 CPUs, with goroutine-leak and deadlock detection and hidden tests that reject the tempting wrong fix.
+- **Two ways to practise.** *Exercises* are new problems each time: code to write or fix, and programs to analyse (will it deadlock? where's the race?). *Drills* are short, fixed forms (a worker pool, a `sync.Once` setup, a select loop) that you repeat until you write them without thinking.
+- **A Tutor that asks for your reasoning.** An LLM (the Codex or Claude CLI you already use) gives hints, never the fix, and grades your explanation as well as your code. You can also run without one and grade yourself.
+- **Spaced repetition.** Each Concept has a Mastery from 1 to 5. A pass pushes its next Review further out (1, 3, 7, 16, 35 days), and a fail brings it back tomorrow.
+- **A path you can see.** `/map` shows the roadmap and what each Concept builds on. `/stats` shows your progress, streak and weak spots.
+- **Runs locally, works offline.** It's a single binary with the content embedded. Your work stays in your own editor.
+
+## The curriculum
+
+132 Exercises across 22 Concepts, plus 63 Drills.
+
+| Level | Concepts |
+|---|---|
+| 1 · Primitives | buffered vs unbuffered blocking · closing and ranging over channels · `select` with `default` and nil channels · WaitGroup fan-in · goroutine leaks · data races |
+| 2 · Patterns | cancellation through every blocking step · pipelines that shut down cleanly · worker pools · keeping input order · first error cancels the rest · an owner goroutine · timer and ticker lifetimes · deadlock from lock order |
+| 3 · Composition | rate limiting · retry with backoff · circuit breakers · pub-sub · single-flight · batching · graceful shutdown · testing time with `testing/synctest` |
+
+More are planned: Once and lazy setup, atomics and the memory model, livelock and starvation.
 
 ## Install
 
-Needs **Go 1.26+** and a C toolchain for `go test -race` (on Linux, `gcc`). For the Tutor, optionally the [Codex CLI](https://github.com/openai/codex) or [Claude Code](https://claude.com/claude-code), logged in; without one, you grade yourself.
+You need **Go 1.26+** and a C toolchain for `-race` (on Linux, `gcc`). The Tutor is optional: the [Codex CLI](https://github.com/openai/codex) or [Claude Code](https://claude.com/claude-code), logged in.
 
 ```sh
-git clone git@github.com:crstead/conquerrency.git   # private: use SSH
-cd conquerrency && go install ./cmd/conq             # or: make build → ./bin/conq
-conq selftest                                        # optional: verify it all works here (a few minutes)
+git clone git@github.com:crstead/conquerrency.git   # private repo: use SSH
+cd conquerrency && go install ./cmd/conq
+conq selftest                                        # optional: checks every Exercise and Drill here (a few minutes)
 ```
 
-It works offline: the content is embedded and the leak checker is vendored.
+## Usage
 
-## Quick start
+Start it in a practice directory, ideally in a terminal pane beside your editor:
 
 ```sh
 mkdir -p ~/go-practice && cd ~/go-practice && conq
 ```
 
-Type `/next`, or press **Tab** for a menu of what makes sense now. The task appears as a card, and its files go in `./workspace/<id>/` for your editor. Plain text goes to the Tutor; **Enter** sends, **Shift+Enter** adds a line, and typing **/** lists commands. Paste code straight in (a long paste shows as `[pasted N lines]` and is sent in full), or press **Ctrl+G** to write the message in `$EDITOR`.
+A typical session:
 
-`conq` takes over the terminal, as Neovim does, and on exit notes what's in progress and what's due. It shows one thing at a time: each command replaces the screen, and **Esc** brings the task back. **Ctrl+T** opens the Tutor chat (it opens by itself when you message the Tutor), and **Esc** closes them (`/map`, `/stats` and `/help` open full-screen too); **PgUp/PgDn** or the mouse wheel scroll. Hold **Shift** to select text, or set `mouse = false` in the config.
-
-## How it works
-
-### Exercises
-
-- **Construction**: fix or write code. `/check` runs it under `-race`, many times on 1, 2 and 4 CPUs, with leak and deadlock checks and hidden tests that reject tempting wrong fixes.
-- **Analysis**: answer questions about a program. Afterwards, `/run` shows what it really does.
-
-Explain your reasoning in the chat; the Tutor gives hints but not the fix. `/verdict` ends the Attempt: the Tutor grades it against a Rubric, then shows the Reference solution. A pass needs passing checks **and** reasoning you stated yourself; leaning on the Tutor caps it at partly correct.
-
-### Mastery
-
-Each Concept has a **Mastery** from 1 to 5, which sets when its next **Review** is due: after 1, 3, 7, 16 or 35 days.
-
-| Result | Mastery |
-|---|---|
-| Pass | up one |
-| Partly correct | unchanged |
-| Fail or give up | back to 1 |
-| Skip | unchanged; schedule untouched |
-
-`/next` gives the most overdue Review, else the next Concept you haven't started whose **Prerequisites** (the Concepts it builds on) have each had a pass. If none qualifies, it brings back a Prerequisite you haven't passed yet. `/practice` lets you pick anything.
-
-### Drills
-
-`/drill` starts a **Drill session**: **Reps** one after another, until you do something else (`/next` or `/practice` leave it, the Rep in progress counting as skipped). Drills due for maintenance come first, then ones you're learning, then new ones, those for your next Concept first. A Drill is offered once a day, and `/skip` moves straight on. It's suggested once a day, never forced.
-
-- You get stubs and a spec but no tests: your first `/check` is the real test, and a pass ends the Rep. No Verdict, no timer, no effect on Mastery.
-- A **Clean rep** passes on the first `/check` without the Tutor's help. A Drill is **Fluent** after Clean reps on three different days, or at once if your first Rep is clean.
-- Any number of Drills can be learning. Fluent ones return after 7, 21, then every 60 days; a Rep that isn't clean puts the Drill back to learning.
-- The **Canonical version** appears after your first pass or on `/giveup`; `/reference` shows it again.
-- Drills lock nothing. When the next new Concept has tagged Drills that aren't Fluent, `/next` names them and suggests `/drill`.
-
-## Commands
+1. `/drill` to warm up with a few Drills (suggested once a day).
+2. `/next` for the next Exercise: a due Review, or a new Concept once its prerequisites are passed.
+3. Edit the files in `./workspace/<id>/` in your editor, and run `/check` (or `/run` to watch what the program does).
+4. Explain your reasoning to the Tutor in the chat, then `/verdict`.
 
 | | |
 |---|---|
-| Start | `/next`, `/practice <topic\|concept>`, `/drill` |
-| During a task | `/check`, `/run`, `/verdict`, `/skip`, `/giveup`, `/edit` (long message in `$EDITOR`) |
-| Any time | `/map`, `/stats`, `/reference`, `/tutor [codex\|claude\|none]`, `/help`, `/quit` (work resumes next time) |
+| Start | `/next` · `/practice <topic\|concept>` · `/drill` |
+| During a task | `/check` · `/run` · `/verdict` · `/skip` · `/giveup` |
+| Any time | `/map` · `/stats` · `/reference` · `/tutor [codex\|claude\|none]` · `/help` · `/quit` |
 
-## Tutor and configuration
+Type text to talk to the Tutor, **/** to list commands, or **Tab** for what makes sense right now. **Esc** returns to the task, and **Ctrl+G** writes a long message in `$EDITOR`. If you quit mid-task, it resumes next time.
 
-The Tutor is the `codex` or `claude` CLI you already use, on your own subscription: codex if it's on your `PATH`, else claude. `/tutor` switches (and saves) at any time; with `none`, you grade yourself against the Rubric.
+## Configuration
 
-The optional config file, `~/.config/conquerrency/config.toml`, sets the Tutor and model, check defaults and mouse capture; `conq config` prints an example. Your history is an append-only log in `~/.local/share/conquerrency/`.
+Everything works without a config. The optional `~/.config/conquerrency/config.toml` sets the Tutor and model, check defaults and mouse capture, and `conq config` prints an example. Your history is an append-only log in `~/.local/share/conquerrency/`.
 
 ## Development
 
@@ -85,7 +70,6 @@ The optional config file, `~/.config/conquerrency/config.toml`, sets the Tutor a
 make test       # go test -race ./...
 make vet
 make selftest   # every Exercise and Drill: broken code fails, answers pass
-conq selftest -tutor [-backend codex|claude]   # Tutor Verdicts against scripted chats
 ```
 
-Exercises live in `content/testdata/exercises/`, Drills in `content/testdata/katas/` (ordered in `katas.toml`). See [GLOSSARY.md](GLOSSARY.md) for terms, [docs/design.md](docs/design.md) for the design and formats, [docs/plan.md](docs/plan.md) for the build order and [docs/adr/](docs/adr/) for decisions.
+The content lives in `content/testdata/`. See [GLOSSARY.md](GLOSSARY.md) for terms, [docs/design.md](docs/design.md) for the full design, and [docs/adr/](docs/adr/) for the decisions behind it.
