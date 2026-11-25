@@ -284,3 +284,33 @@ func TestWhatIfFailureFallsBackToSelfGrading(t *testing.T) {
 	b.err = fmt.Errorf("codex: not logged in")
 	e.must("/verdict", "couldn't pose a What-if", "not logged in", "RUBRIC", "[c] partly correct")
 }
+
+// While a Review is hidden, "Needs work" names no Concept: one that failed
+// lately comes back for Review soon, so it would hint at the hidden one.
+func TestHiddenReviewNeedsWorkNamesNoConcept(t *testing.T) {
+	e := statsEnv(t)
+	e.addAt("buffered-vs-unbuffered", attempts.Pass, 6)
+	e.addAt("buffered-vs-unbuffered", attempts.Fail, 3) // a drop, and due now
+	e.addAt("close-and-range", attempts.Fail, 2)
+	failed := []string{"buffered-vs-unbuffered", "close-and-range"}
+	before := section(t, e.do("/stats"), "NEEDS WORK")
+	for _, id := range failed {
+		if !strings.Contains(before, e.title(id)) {
+			t.Fatalf("before the Review, Needs work doesn't name %s", id)
+		}
+	}
+	e.must("/next", "Concept revealed at the Verdict")
+
+	w := section(t, e.do("/stats"), "NEEDS WORK")
+	has(t, w, "2 Concepts", "named again after the Verdict")
+	for _, id := range failed {
+		if strings.Contains(w, e.title(id)) {
+			t.Errorf("Needs work names %s", id)
+		}
+	}
+
+	e.do("/giveup")
+	if w := section(t, e.do("/stats"), "NEEDS WORK"); strings.Contains(w, "named again") {
+		t.Error("Needs work doesn't name Concepts after the Review")
+	}
+}

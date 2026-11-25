@@ -591,6 +591,12 @@ func (p *statsPage) needsWork() {
 		return
 	}
 	p.section("Needs work")
+	if a := p.s.active; a != nil && a.hidden() {
+		// A Concept that failed lately comes back for Review soon, so its
+		// name would hint at the Review's (ADR 0008).
+		p.line("%s", plural(len(ids), "Concept")+" · "+p.s.text.muted("named again after the Verdict."))
+		return
+	}
 	for _, id := range ids {
 		p.line("%s", truncate(p.title(id), statsWidth-2))
 		for _, d := range details[id] {
