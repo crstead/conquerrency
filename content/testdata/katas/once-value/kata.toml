@@ -1,4 +1,4 @@
 id = "once-value"
-title = "Compute a value and its error once with sync.OnceValues"
+title = "Compute a value and error once"
 group = "primitive"
 concepts = ["once-lazy-setup"]

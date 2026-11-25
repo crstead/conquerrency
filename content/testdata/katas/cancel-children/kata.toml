@@ -1,3 +1,3 @@
 id = "cancel-children"
-title = "Cancelling a parent context stops its children"
+title = "Cancel a parent, stop its children"
 group = "primitive"

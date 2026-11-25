@@ -1,4 +1,4 @@
 id = "try-send"
-title = "Non-blocking send and receive with default"
+title = "Non-blocking send and receive"
 group = "primitive"
 concepts = ["select-default-nil"]

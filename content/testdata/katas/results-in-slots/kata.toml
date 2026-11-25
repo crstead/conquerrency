@@ -1,4 +1,4 @@
 id = "results-in-slots"
-title = "Parallel results into their own slice slots"
+title = "Parallel results into slice slots"
 group = "primitive"
 concepts = ["race-shared-state", "ordered-results"]

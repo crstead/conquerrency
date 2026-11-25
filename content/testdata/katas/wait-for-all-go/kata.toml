@@ -1,4 +1,4 @@
 id = "wait-for-all-go"
-title = "Start N goroutines and wait, with WaitGroup.Go"
+title = "Wait for N goroutines with WaitGroup.Go"
 group = "primitive"
 concepts = ["waitgroup-fan-in"]

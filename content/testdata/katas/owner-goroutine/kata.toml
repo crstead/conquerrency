@@ -1,3 +1,3 @@
 id = "owner-goroutine"
-title = "An owner goroutine behind request/reply channels"
+title = "An owner goroutine with request/reply"
 group = "pattern"

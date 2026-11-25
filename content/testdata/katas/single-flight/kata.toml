@@ -1,4 +1,4 @@
 id = "single-flight"
 concepts = ["single-flight-sharing"]
-title = "Single-flight: concurrent calls share one fetch"
+title = "Single-flight: share one fetch"
 group = "pattern"

@@ -57,7 +57,7 @@ title = "Cancellation"
   id = "ctx-propagation"
   level = 2
   requires = ["leak-abandoned-send"]
-  title = "Propagating cancellation through every blocking step"
+  title = "Propagating cancellation to every step"
 
 [[topic]]
 id = "channels"
@@ -66,7 +66,7 @@ id = "channels"
   id = "pipeline-cancel"
   level = 2
   requires = ["close-and-range", "ctx-propagation"]
-  title = "Pipeline stages that shut down cleanly on cancel"
+  title = "Pipelines that shut down on cancel"
 
 [[topic]]
 id = "coordination"
@@ -75,7 +75,7 @@ id = "coordination"
   id = "worker-pool"
   level = 2
   requires = ["waitgroup-fan-in"]
-  title = "Bounded worker pool with fan-in of results"
+  title = "Bounded worker pool with fan-in"
 
   [[topic.concept]]
   id = "ordered-results"
@@ -108,7 +108,7 @@ id = "cancellation"
   id = "timer-lifetimes"
   level = 2
   requires = ["select-default-nil"]
-  title = "Timers and tickers that stop and reset correctly"
+  title = "Stopping and resetting timers"
 
 [[topic]]
 id = "failure-modes"
@@ -123,7 +123,7 @@ id = "failure-modes"
   id = "deadlock-lock-order"
   level = 2
   requires = ["race-shared-state"]
-  title = "Deadlock from lock order, or a lock held across a blocking call"
+  title = "Deadlock from lock order or blocking"
 
   [[topic.concept]]
   id = "livelock-starvation"
@@ -141,19 +141,19 @@ title = "Resilience"
   id = "rate-limiting"
   level = 3
   requires = ["timer-lifetimes", "ctx-propagation"]
-  title = "Rate limiting that waits instead of bursting"
+  title = "Rate limiting without bursts"
 
   [[topic.concept]]
   id = "retry-with-backoff"
   level = 3
   requires = ["timer-lifetimes", "ctx-propagation"]
-  title = "Retry with backoff and jitter that stops on cancel"
+  title = "Retry with backoff and jitter"
 
   [[topic.concept]]
   id = "circuit-breaker-state"
   level = 3
   requires = ["race-shared-state", "owner-goroutine"]
-  title = "Circuit breaker state changes without check-then-act races"
+  title = "Circuit breaker state without races"
 
 [[topic]]
 id = "channels"
@@ -162,7 +162,7 @@ id = "channels"
   id = "pub-sub-fanout"
   level = 3
   requires = ["pipeline-cancel", "owner-goroutine"]
-  title = "Pub-sub where a slow or departing subscriber can't block the rest"
+  title = "Pub-sub safe from slow subscribers"
 
 [[topic]]
 id = "coordination"
@@ -171,7 +171,7 @@ id = "coordination"
   id = "single-flight-sharing"
   level = 3
   requires = ["errgroup-first-error"]
-  title = "Single-flight: duplicate calls share one result, including errors and cancels"
+  title = "Single-flight: callers share one result"
 
 [[topic]]
 id = "channels"
@@ -180,7 +180,7 @@ id = "channels"
   id = "batching-flush"
   level = 3
   requires = ["timer-lifetimes", "close-and-range"]
-  title = "Batching that flushes on size or timeout and never loses the tail"
+  title = "Batching on size or timeout"
 
 [[topic]]
 id = "cancellation"
@@ -189,7 +189,7 @@ id = "cancellation"
   id = "graceful-shutdown"
   level = 3
   requires = ["worker-pool", "ctx-propagation"]
-  title = "Graceful shutdown: stop intake, drain in-flight work, enforce a deadline"
+  title = "Graceful shutdown with a deadline"
 
 [[topic]]
 id = "testing"
@@ -199,4 +199,4 @@ title = "Testing"
   id = "synctest-time"
   level = 3
   requires = ["timer-lifetimes"]
-  title = "Testing time-dependent code deterministically with testing/synctest"
+  title = "Testing time with testing/synctest"

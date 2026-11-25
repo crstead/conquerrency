@@ -1,3 +1,3 @@
 id = "broadcast-close"
-title = "Release every waiter at once by closing a channel"
+title = "Release every waiter by closing"
 group = "primitive"

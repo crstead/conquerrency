@@ -53,13 +53,24 @@ func (e *env) panelOf(out string) string {
 // drillLine is the row of the Drill on the Drills tab, by its id.
 func drillLine(t *testing.T, out string, id string) string {
 	t.Helper()
+	title := drillTitle(t, id)
 	for _, l := range strings.Split(out, "\n") {
-		if strings.Contains(l, "("+id+")") && !strings.HasPrefix(ansi.Strip(l), "Now:") && strings.HasPrefix(ansi.Strip(l), " ") {
+		if p := ansi.Strip(l); strings.Contains(p, " "+title+"  ") && strings.HasPrefix(p, " ") {
 			return l
 		}
 	}
 	t.Fatalf("no row for %s:\n%s", id, out)
 	return ""
+}
+
+// drillTitle is the Drill's title in the catalog.
+func drillTitle(t *testing.T, id string) string {
+	t.Helper()
+	k, ok := catalogOf(t, "katas/").Drill(id)
+	if !ok {
+		t.Fatalf("no Drill %s", id)
+	}
+	return k.Title
 }
 
 // Idle, the map's top line is the Drills bar; during a Rep it says which
@@ -73,7 +84,7 @@ func TestMapNowLine(t *testing.T) {
 	}
 	e.do("/drill")
 	out = e.openMap()
-	if first := strings.Split(out, "\n")[0]; !strings.HasPrefix(first, "Now: Drill "+e.s.rep.k.Title[:12]) || !strings.HasSuffix(first, " ("+e.s.rep.k.ID+") · Esc returns to it") {
+	if first := strings.Split(out, "\n")[0]; first != "Now: Drill "+e.s.rep.k.Title+" · Esc returns to it" {
 		t.Errorf("top line during a Rep: %q", first)
 	}
 	if strings.Contains(out, "DRILLS  [") {
@@ -118,7 +129,7 @@ func TestMapTabs(t *testing.T) {
 	if !strings.Contains(out, "[Drills]") {
 		t.Errorf("the map doesn't open on Drills during a Rep:\n%s", out)
 	}
-	if l := drillLine(t, out, e.s.rep.k.ID); !strings.HasPrefix(l, " ▸ ") || !strings.Contains(l, "now") {
+	if l := drillLine(t, out, e.s.rep.k.ID); !strings.HasPrefix(l, " ▸ ") || !strings.Contains(out, "In progress now") {
 		t.Errorf("the active Drill's row: %q", l)
 	}
 	if line, _ := e.s.MapChoice(); line != "/drill "+e.s.rep.k.ID {
@@ -143,7 +154,7 @@ func TestMapDrillsGrouped(t *testing.T) {
 	}
 	last := map[string]int{}
 	for _, k := range e.cat.Drills {
-		i := strings.Index(out, "("+k.ID+")")
+		i := strings.Index(out, " "+k.Title+"  ")
 		if i < 0 {
 			t.Errorf("%s isn't listed", k.ID)
 			continue
@@ -179,11 +190,11 @@ func TestMapDrillNotes(t *testing.T) {
 	e.s.MapTab(1)
 	out := e.do("/map")
 	for id, want := range map[string][]string{
-		"wait-for-all":   {"✔", "fluent · maintenance in 5 days"},
-		"ping-pong":      {"●", "passed first try on 1 of 3 days"},
+		"wait-for-all":   {"✔", "maintenance in 5 days"},
+		"ping-pong":      {"●", "clean on 1 of 3 days"},
 		"generator":      {"↻", "due for maintenance"},
-		"detect-closed":  {"●", "passed first try on 0 of 3 days · today"},
-		"fan-in":         {"✔", "fluent · maintenance", "· today"},
+		"detect-closed":  {"●", "clean on 0 of 3 days · today"},
+		"fan-in":         {"✔", "maintenance", "· today"},
 		"buffered-queue": {"○", "new"},
 	} {
 		l := drillLine(t, out, id)
@@ -275,7 +286,7 @@ func TestMapTabKeys(t *testing.T) {
 	u.key(keyDown)
 	concept, _ := e.s.MapChoice()
 	u.key(keyRight)
-	if !strings.Contains(u.m.ov.GetContent(), "(wait-for-all)") {
+	if !strings.Contains(ansi.Strip(u.m.ov.GetContent()), " "+drillTitle(t, "wait-for-all")+"  ") {
 		t.Fatal("→ didn't open the Drills tab")
 	}
 	u.key(keyDown)

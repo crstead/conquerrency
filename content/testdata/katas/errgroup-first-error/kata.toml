@@ -1,3 +1,3 @@
 id = "errgroup-first-error"
-title = "errgroup: the first error cancels the rest"
+title = "errgroup: first error cancels the rest"
 group = "pattern"

@@ -1,4 +1,4 @@
 id = "generator"
-title = "A generator that sends and closes, ranged over"
+title = "A generator that sends and closes"
 group = "primitive"
 concepts = ["close-and-range"]

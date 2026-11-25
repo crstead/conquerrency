@@ -613,7 +613,7 @@ func TestNextRepWaitsBehindEsc(t *testing.T) {
 	if !u.m.home || u.m.vp.YOffset() != 0 {
 		t.Fatal("Esc didn't open the next card at its top")
 	}
-	if first := strings.TrimSpace(u.screenLines()[0]); !strings.Contains(first, "Drill · Start N goroutines and wait, with WaitGroup.Go (wait-for-all-go)") || !strings.Contains(u.screen(), "Drill session · Rep 2") {
+	if first := strings.TrimSpace(u.screenLines()[0]); !strings.Contains(first, "Drill · Wait for N goroutines with WaitGroup.Go (wait-for-all-go)") || !strings.Contains(u.screen(), "Drill session · Rep 2") {
 		t.Errorf("the next card isn't at the top: %q", first)
 	}
 }

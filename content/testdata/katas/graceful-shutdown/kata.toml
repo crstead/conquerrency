@@ -1,4 +1,4 @@
 id = "graceful-shutdown"
 concepts = ["graceful-shutdown"]
-title = "Shut down a worker pool: stop intake, drain, then a deadline"
+title = "Shut down a worker pool with a deadline"
 group = "pattern"

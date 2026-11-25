@@ -1,4 +1,4 @@
 id = "synctest-timeout"
 concepts = ["synctest-time"]
-title = "Test a timeout exactly on synctest's fake clock"
+title = "Test a timeout on synctest's clock"
 group = "primitive"

@@ -219,7 +219,7 @@ func (s *Session) roadmap(out io.Writer) {
 	top := ""
 	switch {
 	case s.rep != nil:
-		top = nowLine("Drill ", s.rep.k.Title, " ("+s.rep.k.ID+")", width, st)
+		top = nowLine("Drill ", s.rep.k.Title, "", width, st)
 	case s.active != nil && s.active.hidden():
 		// Its Concept is named at the Verdict, and till then so are those
 		// with Reviews due: the map gives only their count.
@@ -328,6 +328,8 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, width int, st
 				r.note, r.noteStyle = mastery+"review "+s.whenNote(due), mutedStyle
 			}
 			r.status, r.statusStyle = r.note, r.noteStyle
+			// The row gives the date alone; the panel adds how far off it is.
+			r.note, _, _ = strings.Cut(r.note, " · in ")
 		} else {
 			r.status, r.statusStyle = "Not started", mutedStyle
 			switch {
@@ -472,13 +474,13 @@ func (s *Session) drillsTab(out io.Writer, states []schedule.DrillState, width i
 				r.more = "Next maintenance: due now"
 			case ds.Status == schedule.DrillFluent:
 				r.glyph = st(goodStyle, glyphTop)
-				r.note = "fluent · maintenance " + s.shortWhen(ds.Due)
+				r.note = "maintenance " + s.shortWhen(ds.Due) // ✓ says fluent
 				r.status = "Fluent: writing it has become automatic"
 				r.more = "Next maintenance: " + s.when(ds.Due)
 			case ds.Status == schedule.DrillLearning:
 				r.glyph = st(mutedStyle, glyphActive)
-				r.note = fmt.Sprintf("passed first try on %d of %d days", ds.CleanDays, schedule.FluentDays)
-				r.status = "Learning · " + r.note
+				r.note = fmt.Sprintf("clean on %d of %d days", ds.CleanDays, schedule.FluentDays)
+				r.status = fmt.Sprintf("Learning · passed first try on %d of %d days", ds.CleanDays, schedule.FluentDays)
 			default:
 				r.glyph = st(mutedStyle, glyphReady)
 				r.note, r.noteStyle = "new", faintStyle
@@ -492,7 +494,7 @@ func (s *Session) drillsTab(out io.Writer, states []schedule.DrillState, width i
 				r.status += " · had its Rep today"
 			}
 			if k.ID == active {
-				r.note, r.noteStyle = "now · "+r.note, nowStyle
+				r.noteStyle = nowStyle // the Now line and the panel say so
 				r.status = "In progress now · " + strings.ToLower(r.status[:1]) + r.status[1:]
 			}
 			// Every name here is a row of the Concepts tab.
@@ -566,7 +568,7 @@ func groupHeading(label, summary string, headStyle, sumStyle lipgloss.Style, wid
 func rowColumns(rs []roadmapRow, width, share int) (titleW, noteRoom int) {
 	noteW := 0
 	for _, r := range rs {
-		titleW = max(titleW, ansi.StringWidth(r.title+r.suffix))
+		titleW = max(titleW, ansi.StringWidth(r.title))
 		noteW = max(noteW, ansi.StringWidth(r.note+r.tail))
 	}
 	avail := width - roadmapFixed
@@ -584,13 +586,9 @@ func printRows(out io.Writer, rs []roadmapRow, titleW, noteRoom int, selected st
 		if ansi.StringWidth(note) > noteRoom {
 			note = ansi.Truncate(r.note, max(noteRoom-ansi.StringWidth(r.tail), 1), "…") + r.tail
 		}
-		t := r.title + r.suffix
+		t := r.title // a suffix such as a Drill's id is left to the panel
 		if ansi.StringWidth(t) > titleW {
-			if sw := ansi.StringWidth(r.suffix); titleW-sw >= 8 {
-				t = ansi.Truncate(r.title, titleW-sw, "…") + r.suffix
-			} else {
-				t = ansi.Truncate(t, titleW, "…")
-			}
+			t = ansi.Truncate(t, titleW, "…")
 		}
 		t += strings.Repeat(" ", titleW-ansi.StringWidth(t))
 		lead := "   "

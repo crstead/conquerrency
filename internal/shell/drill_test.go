@@ -106,10 +106,10 @@ func TestDrillSessionEndToEnd(t *testing.T) {
 	out = e.must("/check", "✓ all checks passed", "Passed, not clean: 1 /check(s) failed first",
 		"Your first pass", "CANONICAL VERSION", "NOTES", "learning, clean on 0 of 3 days",
 		"Next: Rep 2. Esc opens it")
-	if strings.Contains(out, "Drill · Start N goroutines and wait, with WaitGroup.Go (wait-for-all-go)") {
+	if strings.Contains(out, "Drill · Wait for N goroutines with WaitGroup.Go (wait-for-all-go)") {
 		t.Error("the next Rep's card follows the results")
 	}
-	e.mustCard("Drill · Start N goroutines and wait, with WaitGroup.Go (wait-for-all-go)", "Rep 2")
+	e.mustCard("Drill · Wait for N goroutines with WaitGroup.Go (wait-for-all-go)", "Rep 2")
 	if _, err := os.Stat(ws); !os.IsNotExist(err) {
 		t.Error("first Rep's workspace not deleted")
 	}
@@ -308,7 +308,7 @@ func TestReference(t *testing.T) {
 	e.do("/next") // leaves the session, skipping the third Rep
 	e.abandon()
 	// A skipped Drill has nothing to show, so the last one is the second.
-	e.must("/reference", "Start N goroutines and wait, with WaitGroup.Go (wait-for-all-go)", "CANONICAL VERSION")
+	e.must("/reference", "Wait for N goroutines with WaitGroup.Go (wait-for-all-go)", "CANONICAL VERSION")
 }
 
 func TestReferenceDuringARepMakesItNotClean(t *testing.T) {
