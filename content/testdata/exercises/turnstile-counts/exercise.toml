@@ -1,0 +1,6 @@
+id = "turnstile-counts"
+title = "Counting visitors at the turnstiles"
+kind = "analysis"
+concept = "atomics-happens-before"
+difficulty = 1
+claims = ["race"]

@@ -1,0 +1,6 @@
+id = "scooter-map"
+title = "Showing hire scooters on the map"
+kind = "analysis"
+concept = "atomics-happens-before"
+difficulty = 3
+claims = ["race"]

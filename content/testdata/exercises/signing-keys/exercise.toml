@@ -1,0 +1,5 @@
+id = "signing-keys"
+title = "Checking login tokens"
+kind = "construction"
+concept = "once-lazy-setup"
+difficulty = 2

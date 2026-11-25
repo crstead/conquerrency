@@ -1,0 +1,6 @@
+id = "holiday-calendar"
+title = "Holidays for the payroll run"
+kind = "analysis"
+concept = "once-lazy-setup"
+difficulty = 1
+output = "workers that failed: 4 of 4\n2026-12-25 holiday: false, error: calendar api: 503 Service Unavailable\n2026-12-28 holiday: false, error: calendar api: 503 Service Unavailable\ncalendar API calls: 1\n"

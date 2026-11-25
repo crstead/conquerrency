@@ -1,0 +1,9 @@
+id = "vending-sales"
+title = "Uploading vending machine sales"
+kind = "construction"
+concept = "once-lazy-setup"
+difficulty = 3
+claims = ["deadlock"]
+
+[check]
+timeout = "5s"

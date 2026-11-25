@@ -1,0 +1,6 @@
+id = "menu-board"
+title = "Changing the menu during service"
+kind = "construction"
+concept = "atomics-happens-before"
+difficulty = 2
+claims = ["race"]
