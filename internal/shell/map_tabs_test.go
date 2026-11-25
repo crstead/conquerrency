@@ -397,3 +397,29 @@ func TestMapGreenMeansPassed(t *testing.T) {
 		t.Errorf("learning Drill: %q", l)
 	}
 }
+
+// The tabs stay at the top of the map, with the line above them, however
+// far the list scrolls.
+func TestMapTabsStayAtTheTop(t *testing.T) {
+	e := drillEnv(t)
+	u := newTUI(t, e)
+	u.send("/map")
+	for _, tab := range []string{"Concepts", "Drills"} {
+		if tab == "Drills" {
+			u.key(keyRight)
+		}
+		for range 80 {
+			u.key(keyDown)
+		}
+		if u.m.ov.YOffset() == 0 {
+			t.Fatalf("%s: the list didn't scroll", tab)
+		}
+		top := strings.Join(u.screenLines()[:4], "\n")
+		if !strings.Contains(top, "Concepts") || !strings.Contains(top, "Drills") {
+			t.Errorf("%s: scrolled, the tabs are gone from the top:\n%s", tab, u.screen())
+		}
+		if c := ansi.Strip(u.m.ov.GetContent()); strings.Contains(c, "[Concepts]") || strings.Contains(c, "[Drills]") {
+			t.Errorf("%s: the tabs scroll with the list", tab)
+		}
+	}
+}

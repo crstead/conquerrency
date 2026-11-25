@@ -203,7 +203,10 @@ type model struct {
 	// ovPanel is pinned between ov and the hint bar: the map's panel, so
 	// it stays in view however the list scrolls.
 	ovPanel []string
-	view    string // the view's command line; "" for the card
+	// ovHead is pinned above ov: the map's Now line and tabs, so they stay
+	// in view as the list scrolls.
+	ovHead []string
+	view   string // the view's command line; "" for the card
 
 	// The Tutor chat, in a popup over the transcript with the input
 	// below it.
@@ -360,7 +363,7 @@ func (m *model) layout() {
 	m.vp.SetWidth(m.width)
 	m.vp.SetHeight(max(1, m.height-lipgloss.Height(m.bottom())))
 	m.ov.SetWidth(m.width)
-	m.ov.SetHeight(max(1, m.height-1-len(m.ovPanel)))
+	m.ov.SetHeight(max(1, m.height-1-len(m.ovHead)-len(m.ovPanel)))
 	// The chat keeps its newest turn in view as the bottom changes height.
 	bw, bh := m.chatBox()
 	atBottom := m.cv.AtBottom()
@@ -565,9 +568,17 @@ const mapListMin = 5
 // setView puts a view's text in the overlay; for the map, its panel goes
 // below it, pinned, when the screen has room.
 func (m *model) setView(text string) {
+	m.ovHead, m.ovPanel = nil, nil
+	if n := m.s.MapHeadLines(); m.view == "/map" && n > 0 {
+		logical := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
+		if n < len(logical) {
+			if head := wrapText(strings.Join(logical[:n], "\n"), m.width); m.height-1-len(head) >= mapListMin {
+				m.ovHead, text = head, strings.Join(logical[n:], "\n")
+			}
+		}
+	}
 	lines := wrapText(text, m.width)
-	m.ovPanel = nil
-	if n := m.s.MapPanelLines(); m.view == "/map" && n > 0 && n < len(lines) && m.height-1-n >= mapListMin {
+	if n := m.s.MapPanelLines(); m.view == "/map" && n > 0 && n < len(lines) && m.height-1-len(m.ovHead)-n >= mapListMin {
 		lines, m.ovPanel = lines[:len(lines)-n], lines[len(lines)-n:]
 	}
 	m.ov.SetContentLines(lines)
@@ -1312,7 +1323,11 @@ func (m *model) View() tea.View {
 		}
 		hint = " " + m.view + " ·" + hint
 		hint = hintStyle.Render(ansi.Truncate(hint, max(m.width-1, 10), "…"))
-		content = m.ov.View() + "\n"
+		content = ""
+		if len(m.ovHead) > 0 {
+			content = strings.Join(m.ovHead, "\n") + "\n"
+		}
+		content += m.ov.View() + "\n"
 		if len(m.ovPanel) > 0 {
 			content += strings.Join(m.ovPanel, "\n") + "\n"
 		}

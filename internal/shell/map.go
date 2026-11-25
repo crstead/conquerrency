@@ -86,6 +86,7 @@ type mapState struct {
 	drills   []string
 	drill    string // "" starts on the active Drill, or the next one
 	panel    int    // the last lines of the last map drawn that are its panel
+	head     int    // the first lines of the last map drawn: the Now line and the tabs
 	confirm  string // a locked Concept Enter was pressed on once
 }
 
@@ -169,6 +170,11 @@ func (s *Session) MapCancel() bool {
 // highlight.
 func (s *Session) MapPanelLines() int { return s.mapState.panel }
 
+// MapHeadLines is how many lines at the start of the last map drawn are
+// its head (the Now line and the tabs), which the full-screen shell pins
+// above the list so they stay in view as it scrolls.
+func (s *Session) MapHeadLines() int { return s.mapState.head }
+
 // mapStyler styles text when the output is styled.
 type mapStyler func(style lipgloss.Style, text string) string
 
@@ -218,9 +224,11 @@ func (s *Session) roadmap(out io.Writer) {
 	case len(s.drills) > 0:
 		top = s.drillBar(states, width)
 	}
+	ms.head = 0
 	if top != "" {
 		fmt.Fprintln(out, top)
 		fmt.Fprintln(out)
+		ms.head += strings.Count(top, "\n") + 2
 	}
 	if s.MapTabs() {
 		var tabs []string
@@ -236,6 +244,7 @@ func (s *Session) roadmap(out io.Writer) {
 		}
 		fmt.Fprintln(out, " "+strings.Join(tabs, " "))
 		fmt.Fprintln(out)
+		ms.head += 2
 	}
 	if ms.tab == tabDrills {
 		s.drillsTab(out, states, width, st)
