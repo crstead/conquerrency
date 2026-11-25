@@ -114,22 +114,19 @@ func (p *statsPage) date(t time.Time) string {
 }
 
 // bar is a Progress bar of total cells' worth: done (passed, or fluent)
-// in green, then the rest started (or learning) in grey, then what's
-// left. Anything at all gets at least one cell; green only for a pass.
-func (p *statsPage) bar(done, started, total int) string {
-	cells := func(n int) int {
-		if total == 0 || n == 0 {
-			return 0
-		}
-		return max(n*barCells/total, 1)
+// in green, the rest faint, so green is the only colour to read; started
+// and learning counts are in the text beside it. Anything done gets at
+// least one cell.
+func (p *statsPage) bar(done, total int) string {
+	d := 0
+	if total > 0 && done > 0 {
+		d = max(done*barCells/total, 1)
 	}
-	d := cells(done)
-	st := max(cells(started), d)
-	full, part, empty := strings.Repeat("█", d), strings.Repeat("▒", st-d), strings.Repeat("░", barCells-st)
+	full, empty := strings.Repeat("█", d), strings.Repeat("░", barCells-d)
 	if p.s.text.styled.Load() {
-		full, part, empty = goodStyle.Render(full), mutedStyle.Render(part), ruleStyle.Render(empty)
+		full, empty = goodStyle.Render(full), ruleStyle.Render(empty)
 	}
-	return full + part + empty
+	return full + empty
 }
 
 // truncate shortens s to n columns, ending it with … if cut.
@@ -167,7 +164,7 @@ func (p *statsPage) progress() {
 			}
 		}
 		if n > 0 {
-			p.line("%-11s  %s  %d of %d Concepts · %d passed", name, p.bar(passed, started, n), started, n, passed)
+			p.line("%-11s  %s  %d of %d Concepts · %d passed", name, p.bar(passed, n), started, n, passed)
 		}
 	}
 	if len(p.states) > 0 {
@@ -180,7 +177,7 @@ func (p *statsPage) progress() {
 				learning++
 			}
 		}
-		p.line("%-11s  %s  %d of %d fluent · %d learning", "Drills", p.bar(fluent, fluent+learning, len(p.states)), fluent, len(p.states), learning)
+		p.line("%-11s  %s  %d of %d fluent · %d learning", "Drills", p.bar(fluent, len(p.states)), fluent, len(p.states), learning)
 	}
 	seen := map[string]bool{}
 	for _, a := range p.h {
@@ -188,7 +185,7 @@ func (p *statsPage) progress() {
 			seen[a.Exercise] = true
 		}
 	}
-	p.line("%s", s.text.muted("█ passed or fluent · ▒ started or learning · ░ not yet"))
+	p.line("%s", s.text.muted("green: passed (Drills: fluent)"))
 	p.line("%-11s  %d of %d seen", "Exercises", len(seen), len(s.catalog.Exercises))
 	if len(p.masteries) == 0 {
 		p.line("No Concepts started yet (%d to go).", len(s.catalog.Concepts))
