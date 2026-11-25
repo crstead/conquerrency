@@ -83,7 +83,7 @@ func TestStatsProgressBeforeAnything(t *testing.T) {
 	p := section(t, out, "PROGRESS")
 	has(t, p,
 		"Primitives   ░░░░░░░░░░░░  0 of 6 Concepts · 0 passed",
-		"Patterns     ░░░░░░░░░░░░  0 of 8 Concepts · 0 passed",
+		"Patterns     ░░░░░░░░░░░░  0 of 11 Concepts · 0 passed",
 		"Composition  ░░░░░░░░░░░░  0 of 8 Concepts · 0 passed",
 		fmt.Sprintf("Drills       ░░░░░░░░░░░░  0 of %d fluent · 0 learning", len(e.cat.Drills)),
 		fmt.Sprintf("Exercises    0 of %d seen", len(e.cat.Exercises)),
@@ -108,7 +108,7 @@ func TestStatsProgressByLevel(t *testing.T) {
 	p := section(t, out, "PROGRESS")
 	has(t, p,
 		"Primitives   ██░░░░░░░░░░  2 of 6 Concepts · 1 passed",
-		"Patterns     ░░░░░░░░░░░░  1 of 8 Concepts · 0 passed",
+		"Patterns     ░░░░░░░░░░░░  1 of 11 Concepts · 0 passed",
 		"Composition  ░░░░░░░░░░░░  0 of 8 Concepts · 0 passed",
 		fmt.Sprintf("1 of %d fluent · 1 learning", len(e.cat.Drills)),
 		fmt.Sprintf("Exercises    4 of %d seen", len(e.cat.Exercises)))
@@ -324,7 +324,11 @@ func TestStatsDrills(t *testing.T) {
 func TestStatsFitsAndKeepsExercisesHidden(t *testing.T) {
 	e := statsEnv(t)
 	for i, k := range e.cat.Concepts {
-		x := e.cat.ForConcept(k.ID)[0]
+		xs := e.cat.ForConcept(k.ID)
+		if len(xs) == 0 { // a Concept whose exercises aren't written yet
+			continue
+		}
+		x := xs[0]
 		e.add(x, attempts.Pass, 20, 10*time.Minute)
 		e.add(x, attempts.Pass, 10, 10*time.Minute)
 		e.add(x, []attempts.Outcome{attempts.Fail, attempts.GiveUp, attempts.Partly}[i%3], i%10, 10*time.Minute)

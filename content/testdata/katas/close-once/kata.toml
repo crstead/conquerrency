@@ -1,3 +1,4 @@
 id = "close-once"
 title = "An idempotent Close with sync.Once"
 group = "primitive"
+concepts = ["once-lazy-setup"]

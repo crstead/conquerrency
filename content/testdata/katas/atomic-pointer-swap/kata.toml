@@ -1,3 +1,4 @@
 id = "atomic-pointer-swap"
 title = "Hot-swap a config with atomic.Pointer"
 group = "primitive"
+concepts = ["atomics-happens-before"]
