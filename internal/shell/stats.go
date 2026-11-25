@@ -457,7 +457,8 @@ func minutes(d time.Duration) string {
 }
 
 // reviews: how many are due now, a forecast for the week from today
-// (today's count includes what's overdue), and the next few.
+// (today's count includes what's overdue), and the next few, unless a
+// hidden Review is open.
 func (p *statsPage) reviews() {
 	up := schedule.Upcoming(p.s.curriculum, p.h, p.now.Location())
 	if len(up) == 0 {
@@ -477,6 +478,11 @@ func (p *statsPage) reviews() {
 		week = append(week, fmt.Sprintf("%s %d", p.today.AddDate(0, 0, i).Weekday().String()[:2], n))
 	}
 	p.line("%-11s  %s", "Next 7 days", strings.Join(week, " · "))
+	if a := p.s.active; a != nil && a.hidden() {
+		// Which Concepts are due would narrow down the Review's (ADR 0008).
+		p.line("%s", p.s.text.muted("Concepts are named again after the Verdict."))
+		return
+	}
 	const whenW = 10 // "Thu 19 Nov"
 	for _, d := range up[:min(len(up), 5)] {
 		when := d.At.Format("Mon 2 Jan")

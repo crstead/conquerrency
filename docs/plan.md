@@ -129,6 +129,7 @@ Open: whether Fluency is needed at all; the next Concepts (proposed: once-lazy-s
 
 ### 13. Reviews test the logic (ADR 0008), after the map work (built; the new `conq selftest --tutor` cases still to be run against a backend)
 1. Review cards hide the Concept until the Verdict (also in the `/map` Now line, and from the Tutor); first Attempts and `/practice` keep it.
+   Follow-up: while a hidden Review is open, `/map` and `/stats` give only counts of Reviews due, naming no Concept.
 2. Repeats get a What-if: the Tutor changes one thing about the setup and asks what happens; a missed or wrong one caps the Verdict at partly correct. Tutor prompt and Verdict schema change; `conq selftest --tutor` gets scripted repeats.
 
 ### 14. Full names in the map, never cut short (to do)

@@ -110,11 +110,66 @@ func TestMapDuringAHiddenReview(t *testing.T) {
 	e.reviewDue()
 	e.do("/next")
 	out := e.do("/map")
-	if first := strings.Split(out, "\n")[0]; first != "Now: a Review · Esc returns to it" {
+	if first := strings.Split(out, "\n")[0]; first != "Now: a Review · 1 Review due · Esc returns to it" {
 		t.Errorf("Now line = %q", first)
 	}
 	if strings.Contains(out, "in progress") {
 		t.Error("a Concept row is marked in progress during a hidden Review")
+	}
+	if strings.Contains(out, "review ") {
+		t.Error("a Concept row says when its Review is due during a hidden Review")
+	}
+	e.do("/giveup") // the Review is over: back to the usual notes
+	if out := e.do("/map"); !strings.Contains(out, "Mastery 1/5 · review tomorrow") || strings.Contains(out, "Review due") {
+		t.Error("the map doesn't say when Reviews are due after the Review")
+	}
+}
+
+// During a hidden Review with several due, neither /map nor /stats says
+// which Concepts have Reviews due or when: only counts (ADR 0008).
+func TestHiddenReviewNamesNoDueConcept(t *testing.T) {
+	e := statsEnv(t)                                      // now is a Tuesday
+	e.addAt("buffered-vs-unbuffered", attempts.Partly, 2) // due now
+	e.addAt("close-and-range", attempts.Partly, 0)        // due tomorrow
+	e.addAt("race-shared-state", attempts.Pass, 10)       // due now
+	started := []string{"buffered-vs-unbuffered", "close-and-range", "race-shared-state"}
+	e.must("/next", "Concept revealed at the Verdict")
+	hidden := e.s.active.ex.Concept
+
+	out := e.do("/map")
+	if first := strings.Split(out, "\n")[0]; first != "Now: a Review · 2 Reviews due · Esc returns to it" {
+		t.Errorf("Now line = %q", first)
+	}
+	for _, id := range started {
+		l := lineWith(t, out, e.title(id))
+		if strings.Contains(l, "review") || strings.Contains(l, "tomorrow") {
+			t.Errorf("the %s row says when its Review is due", id)
+		}
+	}
+	e.s.mapState.selected = hidden
+	if p := mapPanel(t, e.do("/map")); strings.Contains(p, "review") || strings.Contains(p, "due") {
+		t.Error("the panel on the Review's Concept says when it's due")
+	}
+	e.s.mapState.selected = "close-and-range"
+	if p := mapPanel(t, e.do("/map")); strings.Contains(p, "review") || strings.Contains(p, "tomorrow") {
+		t.Error("the panel on another started Concept says when it's due")
+	}
+
+	r := section(t, e.do("/stats"), "REVIEWS AHEAD")
+	has(t, r, "Due now      2", "Next 7 days  Tu 2 · We 1 · Th 0", "Concepts are named again after the Verdict")
+	for _, id := range started {
+		if strings.Contains(r, e.title(id)) {
+			t.Errorf("Reviews ahead names %s", id)
+		}
+	}
+
+	e.do("/giveup") // the Review is over: Concepts are named again
+	r = section(t, e.do("/stats"), "REVIEWS AHEAD")
+	if !strings.Contains(r, e.title(hidden)) || strings.Contains(r, "named again") {
+		t.Error("Reviews ahead doesn't name Concepts after the Review")
+	}
+	if out := e.do("/map"); !strings.Contains(lineWith(t, out, e.title("close-and-range")), "Mastery 1/5 · review") {
+		t.Error("the map doesn't say when Reviews are due after the Review")
 	}
 }
 
