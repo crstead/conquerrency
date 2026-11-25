@@ -24,6 +24,18 @@ type TutorCase struct {
 	Name     string   `toml:"name"`
 	Expect   []string `toml:"expect"` // allowed outcomes
 	Steps    []Step   `toml:"step"`
+	// WhatIf makes the case a repeat on a hidden Review (ADR 0008).
+	WhatIf *WhatIfScript `toml:"what_if"`
+}
+
+// WhatIfScript is a repeat's What-if: after the steps it's posed as the
+// Tutor's, so the learner's scripted Answer fits it, and the Verdict must
+// judge the answer as one of Expect.
+type WhatIfScript struct {
+	Question string   `toml:"question"`
+	Expected string   `toml:"expected"`
+	Expect   []string `toml:"expect"` // allowed judgements: matched, missed, wrong
+	Answer   []Step   `toml:"answer"`
 }
 
 // ID names the case as exercise/name.
@@ -64,9 +76,27 @@ func TutorCases(cat *exercise.Catalog) ([]TutorCase, error) {
 				return nil, fmt.Errorf("tutor case %s: unknown outcome %q", c.ID(), o)
 			}
 		}
-		for _, s := range c.Steps {
+		steps := c.Steps
+		if w := c.WhatIf; w != nil {
+			switch {
+			case strings.TrimSpace(w.Question) == "" || strings.TrimSpace(w.Expected) == "":
+				return nil, fmt.Errorf("tutor case %s: the What-if needs a question and expected answer", c.ID())
+			case len(w.Answer) == 0 || len(w.Expect) == 0:
+				return nil, fmt.Errorf("tutor case %s: the What-if needs answer steps and expect", c.ID())
+			}
+			for _, j := range w.Expect {
+				if !slices.Contains([]string{"matched", "missed", "wrong"}, j) {
+					return nil, fmt.Errorf("tutor case %s: unknown What-if judgement %q", c.ID(), j)
+				}
+			}
+			steps = append(slices.Clip(steps), w.Answer...)
+		}
+		for _, s := range steps {
 			if _, err := code(e, s.Code); err != nil {
 				return nil, fmt.Errorf("tutor case %s: %w", c.ID(), err)
+			}
+			if strings.TrimSpace(s.Say) == "" {
+				return nil, fmt.Errorf("tutor case %s: a step says nothing", c.ID())
 			}
 		}
 	}
@@ -93,17 +123,31 @@ type TutorResult struct {
 	Case       TutorCase
 	Verdict    tutor.Verdict
 	Transcript []attempts.Message
-	Err        error
-	Duration   time.Duration
+	// Posed is the What-if the live Tutor posed of its own, for a repeat.
+	Posed    tutor.WhatIf
+	Err      error
+	Duration time.Duration
 }
 
-// OK reports whether the Verdict landed in the expected range.
+// OK reports whether the Verdict landed in the expected range, its
+// What-if judgement too for a repeat.
 func (r TutorResult) OK() bool {
-	return r.Err == nil && slices.Contains(r.Case.Expect, string(r.Verdict.Outcome))
+	if r.Err != nil || !slices.Contains(r.Case.Expect, string(r.Verdict.Outcome)) {
+		return false
+	}
+	if w := r.Case.WhatIf; w != nil {
+		return r.Verdict.WhatIf != nil && slices.Contains(w.Expect, r.Verdict.WhatIf.Status)
+	}
+	return true
 }
 
 // Tutor replays c against t. The checks gate passes when the final code is
 // the Reference solution (selftest proves it passes and the rest fail).
+//
+// A repeat's scripted What-if is put in the transcript as the Tutor's,
+// and the answer goes to a fresh conversation, which replays the chat so
+// the Tutor sees it. The live Tutor also poses a What-if of its own, in a
+// separate conversation, which must be well-formed.
 func Tutor(ctx context.Context, t *tutor.Tutor, cat *exercise.Catalog, c TutorCase) (r TutorResult) {
 	start := time.Now()
 	r.Case = c
@@ -112,23 +156,46 @@ func Tutor(ctx context.Context, t *tutor.Tutor, cat *exercise.Catalog, c TutorCa
 	k, _ := cat.Concept(e.Concept)
 	var conv tutor.Conversation
 	in := tutor.Input{Exercise: e, ConceptTitle: k.Title}
+	if c.WhatIf != nil {
+		in.HideConcept, in.Repeat = true, true
+	}
 	final := ""
-	for _, s := range c.Steps {
-		if s.Code != "" {
-			final = s.Code
+	say := func(steps []Step) error {
+		for _, s := range steps {
+			if s.Code != "" {
+				final = s.Code
+			}
+			in.Code, _ = code(e, final)
+			reply, err := t.Say(ctx, &conv, in, s.Say)
+			if err != nil {
+				return fmt.Errorf("Tutor reply: %w", err)
+			}
+			in.Transcript = append(in.Transcript,
+				attempts.Message{Role: "learner", Text: s.Say},
+				attempts.Message{Role: "tutor", Text: reply})
 		}
-		in.Code, _ = code(e, final)
-		reply, err := t.Say(ctx, &conv, in, s.Say)
-		if err != nil {
-			r.Err = fmt.Errorf("Tutor reply: %w", err)
+		return nil
+	}
+	if r.Err = say(c.Steps); r.Err != nil {
+		return r
+	}
+	before := in
+	if w := c.WhatIf; w != nil {
+		in.WhatIf = &tutor.WhatIf{Question: w.Question, Expected: w.Expected}
+		in.Transcript = append(in.Transcript, attempts.Message{Role: "tutor", Text: "What-if: " + w.Question})
+		conv = tutor.Conversation{}
+		if r.Err = say(w.Answer); r.Err != nil {
 			return r
 		}
-		in.Transcript = append(in.Transcript,
-			attempts.Message{Role: "learner", Text: s.Say},
-			attempts.Message{Role: "tutor", Text: reply})
 	}
 	r.Transcript = in.Transcript
 	g := tutor.Gates{ChecksPass: e.Kind != exercise.Construction || final == "solution", Reasoned: true}
-	r.Verdict, r.Err = t.Verdict(ctx, &conv, in, g)
+	if r.Verdict, r.Err = t.Verdict(ctx, &conv, in, g); r.Err != nil || c.WhatIf == nil {
+		return r
+	}
+	var fresh tutor.Conversation
+	if r.Posed, r.Err = t.WhatIf(ctx, &fresh, before); r.Err != nil {
+		r.Err = fmt.Errorf("Tutor What-if: %w", r.Err)
+	}
 	return r
 }

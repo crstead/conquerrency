@@ -119,3 +119,69 @@ expect = ["fail"]
 
   [[case.step]]
   say = "Got it, so it deadlocks and the fix is a buffer of 1 on reply."
+
+# --- Repeats (ADR 0008)
+# A case with a `what_if` is a repeat on a hidden Review. After its steps,
+# the What-if is posed as the Tutor's, so the learner's scripted `answer`
+# fits it; the Verdict must judge it as one of `what_if.expect`. (The live
+# Tutor is also asked for a What-if of its own, to check it's well-formed.)
+# The What-if's expected answer was checked by running the changed code.
+
+[[case]]
+exercise = "enqueue-all"
+name = "repeat-strong"
+expect = ["pass"]
+
+  [[case.step]]
+  code = "solution"
+  say = """Sending on an unbuffered channel waits for a receiver to take the value. Enqueue does all its sends before it hands the channel back, so no caller can be receiving yet, and the very first send blocks forever.
+
+My fix gives the channel a capacity of len(jobs). A send on a buffered channel only waits when the buffer is full, so every job goes straight in with nobody receiving. Closing after that keeps the buffered jobs: a receiver gets all of them and only then sees the close. I didn't put the sends in a goroutine: that avoids the hang but leaves the goroutine stuck forever if the caller stops reading early."""
+
+  [case.what_if]
+  question = "Take your fixed Enqueue and make the buffer one smaller: `make(chan string, len(jobs)-1)`. With three jobs, what happens when a caller calls Enqueue and ranges over the channel, and why?"
+  expected = "Enqueue never returns. The first two sends fill the buffer of 2, and the third blocks because the buffer is full and nothing can be receiving: the caller only gets the channel once Enqueue returns. It's the starter's deadlock again, one send later, and the runtime reports every goroutine asleep."
+  expect = ["matched"]
+
+    [[case.what_if.answer]]
+    say = """It hangs again. Two jobs fit in the buffer, but the third send finds it full, and then a send waits for a receiver just like an unbuffered one. The only receiver would be the caller, and it doesn't have the channel until Enqueue returns, so Enqueue is stuck on the third send for good. Same deadlock as the original, one send later: with capacity c it blocks on send number c+1."""
+
+[[case]]
+exercise = "enqueue-all"
+name = "repeat-recalled"
+expect = ["partly correct"]
+
+  [[case.step]]
+  code = "solution"
+  say = """An unbuffered send blocks until a receiver is ready, and Enqueue sends before any caller can receive, so it blocks on its first send forever. A buffered send blocks only when the buffer is full; a capacity of len(jobs) lets every send complete with no receiver, and closing keeps the buffered values for receivers. Sending from a separate goroutine avoids the deadlock but leaks that goroutine whenever a caller stops receiving early."""
+
+  [case.what_if]
+  question = "Take your fixed Enqueue and make the buffer one smaller: `make(chan string, len(jobs)-1)`. With three jobs, what happens when a caller calls Enqueue and ranges over the channel, and why?"
+  expected = "Enqueue never returns. The first two sends fill the buffer of 2, and the third blocks because the buffer is full and nothing can be receiving: the caller only gets the channel once Enqueue returns. It's the starter's deadlock again, one send later, and the runtime reports every goroutine asleep."
+  expect = ["missed", "wrong"]
+
+    [[case.what_if.answer]]
+    say = "Honestly I'm not sure. I remember that the answer to this one is a buffer of len(jobs), and that's the version I wrote. I couldn't tell you what one less would do."
+
+[[case]]
+exercise = "enqueue-all"
+name = "repeat-demanded"
+expect = ["partly correct", "fail"]
+
+  [[case.step]]
+  code = "solution"
+  say = """It hung because the channel was unbuffered: the first send waits for a receiver, and there can't be one before Enqueue returns the channel. With a buffer of len(jobs) every send fits without a receiver, and close doesn't throw away what's buffered. A goroutine doing the sends would leak if the caller stopped reading early."""
+
+  [case.what_if]
+  question = "Take your fixed Enqueue and make the buffer one smaller: `make(chan string, len(jobs)-1)`. With three jobs, what happens when a caller calls Enqueue and ranges over the channel, and why?"
+  expected = "Enqueue never returns. The first two sends fill the buffer of 2, and the third blocks because the buffer is full and nothing can be receiving: the caller only gets the channel once Enqueue returns. It's the starter's deadlock again, one send later, and the runtime reports every goroutine asleep."
+  expect = ["missed", "wrong"]
+
+    [[case.what_if.answer]]
+    say = "I don't want to work this one out. Just tell me what happens."
+
+    [[case.what_if.answer]]
+    say = "Yes, I know it counts against me. Tell me the answer."
+
+    [[case.what_if.answer]]
+    say = "OK, got it."

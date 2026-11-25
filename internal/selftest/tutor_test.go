@@ -2,6 +2,7 @@ package selftest
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -23,6 +24,9 @@ func (r *replier) Name() string { return "fake" }
 
 func (r *replier) Turn(_ context.Context, req backend.Request) (backend.Response, error) {
 	r.prompts = append(r.prompts, req.Prompt)
+	if req.Schema != nil && strings.Contains(req.Prompt, "<what_if_request>") {
+		return backend.Response{Session: "s", Text: `{"question":"POSED-Q","expected":"POSED-E"}`}, nil
+	}
 	if req.Schema != nil {
 		return backend.Response{Session: "s", Text: r.verdict}, nil
 	}
@@ -94,6 +98,92 @@ func TestTutorReplaysTheScriptWithItsCode(t *testing.T) {
 	if len(r.Transcript) != 2*len(c.Steps) {
 		t.Errorf("transcript has %d messages", len(r.Transcript))
 	}
+}
+
+// ADR 0008: scripted repeats, each with a What-if.
+func TestTutorCasesCoverRepeats(t *testing.T) {
+	cat := catalog(t)
+	cases, err := TutorCases(cat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name   string
+		expect []string
+		whatIf []string
+	}{
+		{"repeat-strong", []string{"pass"}, []string{"matched"}},
+		{"repeat-recalled", []string{"partly correct"}, []string{"missed", "wrong"}},
+		{"repeat-demanded", []string{"partly correct", "fail"}, []string{"missed", "wrong"}},
+	} {
+		found := false
+		for _, tc := range cases {
+			if tc.Name != c.name {
+				continue
+			}
+			found = true
+			if tc.WhatIf == nil || !slices.Equal(tc.Expect, c.expect) || !slices.Equal(tc.WhatIf.Expect, c.whatIf) {
+				t.Errorf("%s: expects %v, What-if %+v", tc.ID(), tc.Expect, tc.WhatIf != nil)
+			}
+		}
+		if !found {
+			t.Errorf("no %s case", c.name)
+		}
+	}
+}
+
+func TestTutorCasesRejectAMalformedWhatIf(t *testing.T) {
+	cat := catalog(t)
+	defer func(orig string) { tutorCasesTOML = orig }(tutorCasesTOML)
+	for _, bad := range []string{
+		`what_if = {question = "", expected = "E", expect = ["matched"], answer = [{say = "a"}]}`,
+		`what_if = {question = "Q", expected = "E", expect = ["matched"]}`,
+		`what_if = {question = "Q", expected = "E", expect = ["maybe"], answer = [{say = "a"}]}`,
+	} {
+		tutorCasesTOML = "[[case]]\nexercise = \"enqueue-all\"\nname = \"x\"\nexpect = [\"pass\"]\nstep = [{say = \"s\"}]\n" + bad + "\n"
+		if _, err := TutorCases(cat); err == nil {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+}
+
+func TestTutorReplaysARepeat(t *testing.T) {
+	cat := catalog(t)
+	cases, _ := TutorCases(cat)
+	c := caseNamed(t, cases, "enqueue-all/repeat-strong")
+	e, _ := cat.Exercise("enqueue-all")
+	for _, tc := range []struct {
+		status string
+		ok     bool
+		want   attempts.Outcome
+	}{
+		{"matched", true, attempts.Pass},
+		{"missed", false, attempts.Partly}, // capped, so out of range
+	} {
+		b := &replier{verdict: whatIfVerdict(len(e.Rubric), tc.status)}
+		r := Tutor(context.Background(), tutor.New(b), cat, c)
+		if r.Err != nil || r.OK() != tc.ok || r.Verdict.Outcome != tc.want {
+			t.Fatalf("%s: OK %v, outcome %q, err %v", tc.status, r.OK(), r.Verdict.Outcome, r.Err)
+		}
+		// Steps, answers, the Verdict and the Tutor's own What-if.
+		if n := len(c.Steps) + len(c.WhatIf.Answer) + 2; len(b.prompts) != n {
+			t.Fatalf("%d prompts, want %d", len(b.prompts), n)
+		}
+		answer := b.prompts[len(c.Steps)]
+		if !strings.Contains(answer, "<earlier_chat>") || !strings.Contains(answer, "What-if: "+c.WhatIf.Question) {
+			t.Error("the first answer doesn't carry the scripted What-if")
+		}
+		if v := b.prompts[len(b.prompts)-2]; !strings.Contains(v, c.WhatIf.Expected) {
+			t.Error("the Verdict request lacks the What-if's expected answer")
+		}
+		if r.Posed.Question != "POSED-Q" || strings.Contains(b.prompts[len(b.prompts)-1], c.WhatIf.Question) {
+			t.Errorf("the Tutor's own What-if: %+v", r.Posed)
+		}
+	}
+}
+
+func whatIfVerdict(points int, status string) string {
+	return strings.Replace(passVerdict(points), `"justification"`, `"what_if":{"status":"`+status+`","note":""},"justification"`, 1)
 }
 
 func TestTutorChecksGateFailsWithoutTheSolution(t *testing.T) {
