@@ -782,9 +782,14 @@ func (m *model) overlayKey(msg tea.KeyPressMsg) tea.Cmd {
 			m.switchMapTab(1)
 			return nil
 		case "enter":
-			// A locked Concept too: /practice overrides Prerequisites.
+			// A locked Concept too, on a second Enter: /practice
+			// overrides Prerequisites.
 			line, _ := m.s.MapChoice()
 			if line == "" {
+				return nil
+			}
+			if !m.s.MapConfirm() {
+				m.redrawMap(m.ov.YOffset())
 				return nil
 			}
 			m.overlay = false

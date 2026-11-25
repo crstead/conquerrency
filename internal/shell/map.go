@@ -86,13 +86,14 @@ type mapState struct {
 	drills   []string
 	drill    string // "" starts on the active Drill, or the next one
 	panel    int    // the last lines of the last map drawn that are its panel
+	confirm  string // a locked Concept Enter was pressed on once
 }
 
 // MapReset puts the highlights back where they start, for a newly opened
 // map, which opens on Concepts, or on Drills during a Rep.
 func (s *Session) MapReset() {
 	ms := &s.mapState
-	ms.selected, ms.drill, ms.tab = "", "", tabConcepts
+	ms.selected, ms.drill, ms.tab, ms.confirm = "", "", tabConcepts, ""
 	if s.rep != nil && s.MapTabs() {
 		ms.tab = tabDrills
 	}
@@ -104,6 +105,7 @@ func (s *Session) MapTabs() bool { return len(s.drills) > 0 }
 
 // MapTab moves delta tabs along, stopping at either end.
 func (s *Session) MapTab(delta int) {
+	s.mapState.confirm = ""
 	if s.MapTabs() {
 		s.mapState.tab = min(max(s.mapState.tab+delta, tabConcepts), tabDrills)
 	}
@@ -112,6 +114,7 @@ func (s *Session) MapTab(delta int) {
 // MapMove moves the tab's highlight by delta rows, stopping at either end.
 func (s *Session) MapMove(delta int) {
 	ms := &s.mapState
+	ms.confirm = ""
 	order, sel := ms.order, &ms.selected
 	if ms.tab == tabDrills {
 		order, sel = ms.drills, &ms.drill
@@ -137,6 +140,19 @@ func (s *Session) MapChoice() (line string, locked bool) {
 		return "", false
 	}
 	return "/practice " + ms.selected, ms.locked[ms.selected]
+}
+
+// MapConfirm asks before practising the highlighted locked Concept: the
+// first Enter on it only arms the question, shown in the panel. It
+// reports whether Enter should go ahead.
+func (s *Session) MapConfirm() bool {
+	ms := &s.mapState
+	if ms.tab == tabDrills || !ms.locked[ms.selected] || ms.confirm == ms.selected {
+		ms.confirm = ""
+		return true
+	}
+	ms.confirm = ms.selected
+	return false
 }
 
 // MapPanelLines is how many lines at the end of the last map drawn are
@@ -288,6 +304,9 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, width int, st
 				r.glyph = st(faintStyle, glyphLocked)
 				r.noteStyle = faintStyle
 				r.status = "Not started · locked until every Needs is ✓"
+				if ms.confirm == k.ID {
+					r.status, r.statusStyle = "Enter again to practise anyway, before its Needs are ✓ · Esc cancels", dueStyle
+				}
 			case k.ID == current:
 				r.glyph = st(dueStyle, glyphNext)
 				r.note, r.noteStyle = "current Concept", dueStyle

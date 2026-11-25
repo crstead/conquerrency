@@ -181,9 +181,10 @@ func TestMapPanelIsFixed(t *testing.T) {
 	if n := strings.Count(screen, "/drill"); n != 1 {
 		t.Errorf("/drill is on the screen %d times:\n%s", n, screen)
 	}
+	u.key(tea.KeyPressMsg{Code: tea.KeyEnter}) // asks first
 	u.key(tea.KeyPressMsg{Code: tea.KeyEnter})
 	if u.m.overlay || e.s.active == nil || e.s.active.ex.Concept != "close-and-range" {
-		t.Fatal("Enter didn't practise the locked Concept")
+		t.Fatal("a second Enter didn't practise the locked Concept")
 	}
 }
 
@@ -264,4 +265,35 @@ func (e *env) drillStates() []schedule.DrillState {
 		e.t.Fatal(b.String())
 	}
 	return states
+}
+
+// Enter on a locked Concept asks first: the panel says so and a second
+// Enter practises it; moving away or closing the map cancels.
+func TestMapLockedNeedsSecondEnter(t *testing.T) {
+	e := newEnv(t)
+	u := newTUI(t, e)
+	u.update(tea.WindowSizeMsg{Width: 90, Height: 40})
+	u.send("/map")
+	u.key(tea.KeyPressMsg{Code: tea.KeyDown}) // Closing and ranging over channels, locked
+	if l := u.mapLine("Closing and ranging over channels"); !strings.HasPrefix(l, " ▸ 🔒") {
+		t.Fatalf("not on the locked Concept: %q", l)
+	}
+	const ask = "Enter again to practise anyway, before its Needs are ✓ · Esc cancels"
+	u.key(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if !u.m.overlay || !strings.Contains(u.screen(), ask) {
+		t.Fatalf("first Enter didn't ask:\n%s", u.screen())
+	}
+	if strings.Contains(u.transcript(), "/practice close-and-range") {
+		t.Fatal("first Enter practised the locked Concept")
+	}
+	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
+	u.key(tea.KeyPressMsg{Code: tea.KeyUp})
+	if strings.Contains(u.screen(), ask) {
+		t.Error("moving away didn't cancel the question")
+	}
+	u.key(tea.KeyPressMsg{Code: tea.KeyEnter})
+	u.key(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if u.m.overlay || !strings.Contains(u.transcript(), "/practice close-and-range") {
+		t.Fatal("second Enter didn't practise the locked Concept")
+	}
 }
