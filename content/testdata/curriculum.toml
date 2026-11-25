@@ -95,6 +95,12 @@ id = "coordination"
   requires = ["race-shared-state"]
   title = "Confining state to one owner goroutine"
 
+  [[topic.concept]]
+  id = "once-lazy-setup"
+  level = 2
+  requires = ["race-shared-state"]
+  title = "One-time setup with sync.Once"
+
 [[topic]]
 id = "cancellation"
 
@@ -108,10 +114,22 @@ id = "cancellation"
 id = "failure-modes"
 
   [[topic.concept]]
+  id = "atomics-happens-before"
+  level = 2
+  requires = ["race-shared-state"]
+  title = "Atomics and happens-before"
+
+  [[topic.concept]]
   id = "deadlock-lock-order"
   level = 2
   requires = ["race-shared-state"]
   title = "Deadlock from lock order, or a lock held across a blocking call"
+
+  [[topic.concept]]
+  id = "livelock-starvation"
+  level = 2
+  requires = ["deadlock-lock-order", "select-default-nil"]
+  title = "Livelock and starvation"
 
 # Level 3, Composition.
 

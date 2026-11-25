@@ -1,3 +1,4 @@
 id = "lazy-once"
 title = "Lazy initialisation with sync.Once and sync.OnceValue"
 group = "primitive"
+concepts = ["once-lazy-setup"]

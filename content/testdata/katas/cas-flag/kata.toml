@@ -1,3 +1,4 @@
 id = "cas-flag"
 title = "One at a time with CompareAndSwap"
 group = "primitive"
+concepts = ["atomics-happens-before"]
