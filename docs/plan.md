@@ -127,6 +127,10 @@ Dropped: debounce/throttle, which repeats timer-lifetimes. After phase 12, a sma
 
 Open: whether Fluency is needed at all; the next Concepts (proposed: once-lazy-setup, atomics-happens-before, livelock-starvation, in level 2).
 
+### 13. Reviews test the logic (ADR 0008), after the map work
+1. Review cards hide the Concept until the Verdict (also in the `/map` Now line, and from the Tutor); first Attempts and `/practice` keep it.
+2. Repeats get a What-if: the Tutor changes one thing about the setup and asks what happens; a missed or wrong one caps the Verdict at partly correct. Tutor prompt and Verdict schema change; `conq selftest --tutor` gets scripted repeats.
+
 ## Under discussion
 
 Nothing at the moment.

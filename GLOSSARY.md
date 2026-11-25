@@ -98,6 +98,10 @@ _Avoid_: Grade, score, result
 How much of the reasoning in an Attempt was yours rather than the Tutor's; part of every Verdict.
 _Avoid_: Effort, autonomy, help level
 
+**What-if**:
+On an exercise you've seen before, one question from the Tutor that changes a single thing about the setup and asks what happens now and why. It's judged like a Rubric point, and a miss caps the Verdict at partly correct (ADR 0008).
+_Avoid_: Variant, follow-up, twist
+
 ### Scheduling
 
 **Mastery**:
