@@ -325,7 +325,7 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, width int, st
 				r.status = "Not started · ready: /next comes to it later, Enter starts it now"
 			}
 		}
-		if k.ID == inProgress {
+		if k.ID == inProgress && !r.locked { // a locked one stays just locked
 			r.note, r.noteStyle = "in progress", nowStyle
 		}
 		// Every name here is a row of the map.
