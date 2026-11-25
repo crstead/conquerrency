@@ -1,0 +1,5 @@
+id = "class-bookings"
+title = "Booking places on a cooking class"
+kind = "construction"
+concept = "atomics-happens-before"
+difficulty = 1

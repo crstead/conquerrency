@@ -1,0 +1,6 @@
+id = "postcode-zones"
+title = "Looking up delivery zones"
+kind = "construction"
+concept = "once-lazy-setup"
+difficulty = 1
+claims = ["race"]

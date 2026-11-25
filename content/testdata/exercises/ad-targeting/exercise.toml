@@ -1,0 +1,6 @@
+id = "ad-targeting"
+title = "Choosing which ad to show"
+kind = "analysis"
+concept = "atomics-happens-before"
+difficulty = 2
+claims = ["race"]

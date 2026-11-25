@@ -1,0 +1,6 @@
+id = "shop-translations"
+title = "Translating the shop's pages"
+kind = "analysis"
+concept = "once-lazy-setup"
+difficulty = 2
+output = "Warenkorb Checkout\ntranslation service calls: 402\n"

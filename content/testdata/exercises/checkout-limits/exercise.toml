@@ -1,0 +1,6 @@
+id = "checkout-limits"
+title = "Order limits at checkout"
+kind = "analysis"
+concept = "once-lazy-setup"
+difficulty = 3
+output = "first checkouts: 1 failed, 2 allowed\nGB 6000 allowed: false\nFR 3500 allowed: true\nDE 9000 allowed: true\nNG 900 allowed: true\nrule file fetches: 1\n"

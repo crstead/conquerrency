@@ -1,0 +1,5 @@
+id = "warehouse-transfers"
+title = "Moving stock between warehouses"
+kind = "construction"
+concept = "atomics-happens-before"
+difficulty = 3
