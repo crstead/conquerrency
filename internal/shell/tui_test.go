@@ -617,3 +617,31 @@ func TestNextRepWaitsBehindEsc(t *testing.T) {
 		t.Errorf("the next card isn't at the top: %q", first)
 	}
 }
+
+// /giveup opens its page at the top, however long the Reference solution
+// or Canonical version is, so you read it from the start.
+func TestGiveUpOpensAtTheTop(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		env   func(*testing.T) *env
+		start string
+	}{
+		{"exercise", newEnv, "/next"},
+		{"Drill", drillEnv, "/drill"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			u := newTUI(t, c.env(t))
+			u.send(c.start)
+			u.send("/giveup")
+			if len(u.m.wrapped) <= u.m.vp.Height() {
+				t.Fatalf("the page fits the screen (%d lines), so it can't show the scroll", len(u.m.wrapped))
+			}
+			if u.m.vp.YOffset() != 0 {
+				t.Errorf("the page is scrolled to %d, not the top", u.m.vp.YOffset())
+			}
+			if u.m.follow {
+				t.Error("the page still follows new output to the bottom")
+			}
+		})
+	}
+}

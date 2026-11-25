@@ -193,6 +193,7 @@ type model struct {
 	// A command that may start an exercise or a Rep, and the prompt
 	// before it: when the prompt changes, the page opens on the new card.
 	starting   bool
+	toTop      bool // the command's page opens at its top, not its end
 	lastPrompt string
 
 	// The exercise card or a view (/map, /stats, /help), shown over the
@@ -388,6 +389,10 @@ func (m *model) newPage() {
 // but they show what you need to read first: the Canonical version, the
 // check results.
 var startsCard = map[string]bool{"/next": true, "/practice": true, "/drill": true, "/skip": true}
+
+// opensAtTop are the commands whose page you read from the start, however
+// long: /giveup shows the Reference solution or Canonical version.
+var opensAtTop = map[string]bool{"/giveup": true}
 
 // openOnCard makes the page start at the card a command just started:
 // without the echo of the command, scrolled to the top.
@@ -633,6 +638,11 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			m.openOnCard()
 		}
 		m.starting = false
+		if m.toTop {
+			m.vp.GotoTop()
+			m.scrolled()
+			m.toTop = false
+		}
 		if msg.view != "" {
 			m.openView(msg.view, msg.text)
 		}
@@ -966,6 +976,7 @@ func (m *model) submit() tea.Cmd {
 	m.appendOutput(promptStyle.Render(prompt) + echoStyle.Render(body) + "\n")
 	cmd, _, _ := strings.Cut(strings.TrimSpace(line), " ")
 	m.starting, m.lastPrompt = startsCard[cmd], prompt
+	m.toTop = opensAtTop[cmd]
 	m.input.Blur()
 	return m.start(line)
 }
