@@ -286,6 +286,14 @@ func TestMapLockedNeedsSecondEnter(t *testing.T) {
 	if strings.Contains(u.transcript(), "/practice close-and-range") {
 		t.Fatal("first Enter practised the locked Concept")
 	}
+	u.key(tea.KeyPressMsg{Code: tea.KeyEscape})
+	if !u.m.overlay {
+		t.Fatal("Esc on the question closed the map")
+	}
+	if strings.Contains(u.screen(), ask) {
+		t.Error("Esc didn't cancel the question")
+	}
+	u.key(tea.KeyPressMsg{Code: tea.KeyEnter})
 	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
 	u.key(tea.KeyPressMsg{Code: tea.KeyUp})
 	if strings.Contains(u.screen(), ask) {

@@ -155,6 +155,14 @@ func (s *Session) MapConfirm() bool {
 	return false
 }
 
+// MapCancel drops a pending "practise anyway?" question, reporting
+// whether there was one, so Esc cancels it instead of closing the map.
+func (s *Session) MapCancel() bool {
+	had := s.mapState.confirm != ""
+	s.mapState.confirm = ""
+	return had
+}
+
 // MapPanelLines is how many lines at the end of the last map drawn are
 // its panel (the highlighted row's details and the legend), which the
 // full-screen shell pins below the list. Its height doesn't depend on the

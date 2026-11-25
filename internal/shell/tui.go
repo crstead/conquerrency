@@ -775,6 +775,11 @@ func (m *model) overlayKey(msg tea.KeyPressMsg) tea.Cmd {
 		case "down", "j":
 			m.moveMap(1)
 			return nil
+		case "esc":
+			if m.s.MapCancel() {
+				m.redrawMap(m.ov.YOffset())
+				return nil
+			}
 		case "left", "h":
 			m.switchMapTab(-1)
 			return nil
