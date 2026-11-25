@@ -127,6 +127,18 @@ func NewSession(o Options) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
+	if ok {
+		done, err := s.recorded(st)
+		if err != nil {
+			return nil, err
+		}
+		if done {
+			// Deleting the workspace after the Verdict failed; finish the
+			// job, and if it fails again start without it all the same.
+			_ = workspace.Remove(dir)
+			ok = false
+		}
+	}
 	if ok && st.Drill != "" {
 		k, found := s.catalog.Drill(st.Drill)
 		if !found {
@@ -143,6 +155,28 @@ func NewSession(o Options) (*Session, error) {
 		s.beginChat(ex.Title, st.Transcript)
 	}
 	return s, nil
+}
+
+// recorded reports whether the log already holds the Attempt or Rep in
+// progress in st: a record of the same exercise or Drill that started at
+// the same time. Reset markers have no exercise, so they never match.
+func (s *Session) recorded(st workspace.State) (bool, error) {
+	if st.Drill != "" {
+		reps, err := s.log.Reps()
+		if err != nil {
+			return false, err
+		}
+		return slices.ContainsFunc(reps, func(r attempts.Rep) bool {
+			return r.Drill == st.Drill && r.Started.Equal(st.Started)
+		}), nil
+	}
+	all, err := s.log.All()
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(all, func(a attempts.Attempt) bool {
+		return a.Outcome != attempts.Reset && a.Exercise == st.Exercise && a.Started.Equal(st.Started)
+	}), nil
 }
 
 // SetWidth sets the terminal width that text is wrapped to; 0 turns
@@ -693,7 +727,7 @@ func cpus(st check.Settings) string {
 
 // settings are the configured defaults with the exercise's own overrides.
 func (s *Session) settings(ex *exercise.Exercise) check.Settings {
-	return s.settingsFor(ex.Meta.Check, ex.Settings)
+	return s.settingsFor(ex.Check, ex.Settings)
 }
 
 // settingsFor are the configured defaults with the given overrides, which

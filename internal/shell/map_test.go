@@ -6,8 +6,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-
-	"github.com/crstead/conquerrency/internal/schedule"
 )
 
 func TestMap(t *testing.T) {
@@ -254,17 +252,6 @@ func TestPlural(t *testing.T) {
 	if got := plural(2, "Drill"); got != "2 Drills" {
 		t.Errorf("plural(2) = %q", got)
 	}
-}
-
-// drillStates is where each of the session's Drills stands.
-func (e *env) drillStates() []schedule.DrillState {
-	e.t.Helper()
-	var b strings.Builder
-	states, ok := e.s.drillStates(&b)
-	if !ok {
-		e.t.Fatal(b.String())
-	}
-	return states
 }
 
 // Enter on a locked Concept asks first: the panel says so and a second

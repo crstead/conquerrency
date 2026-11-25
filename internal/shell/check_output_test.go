@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -16,7 +15,7 @@ import (
 // fixture turns synthetic go test output into what a check sees: $GOROOT
 // is the Go root and $TMP the check's temporary module.
 func fixture(s string) string {
-	return strings.NewReplacer("$GOROOT", runtime.GOROOT(), "$TMP", "/tmp/conq-check-12345").Replace(s)
+	return strings.NewReplacer("$GOROOT", goRoot(), "$TMP", "/tmp/conq-check-12345").Replace(s)
 }
 
 func failed(output string) *check.Outcome {
@@ -178,7 +177,7 @@ func TestCheckTextTrimsGoroutineDumps(t *testing.T) {
 
   (full output in ws/.conq/last-check.log)`)
 	lacks(t, got, "0x", "goroutine 31", "goroutine 1 ", "goroutine 9", "_testmain", "testing.go", "sema.go",
-		"durable", "bubble", "minutes", runtime.GOROOT(), "/tmp/", "exercise.", "running tests", "(10s)", "\t")
+		"durable", "bubble", "minutes", goRoot(), "/tmp/", "exercise.", "running tests", "(10s)", "\t")
 }
 
 func TestCheckTextTrimsPanics(t *testing.T) {

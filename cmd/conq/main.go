@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -37,7 +38,10 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	if len(os.Args) < 2 {
-		if err := runShell(ctx); err != nil {
+		if err := runShell(ctx); errors.Is(err, attempts.ErrLocked) {
+			fmt.Fprintln(os.Stderr, err) // it names conq itself
+			os.Exit(1)
+		} else if err != nil {
 			fmt.Fprintln(os.Stderr, "conq:", err)
 			os.Exit(1)
 		}
@@ -86,6 +90,13 @@ func runShell(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// Held until the process exits, so no second session can grade the
+	// same Attempt. selftest and config never take it.
+	release, err := log.Lock()
+	if err != nil {
+		return err
+	}
+	defer release()
 	t, err := newTutor(cfg, "tutor")
 	if err != nil {
 		return err

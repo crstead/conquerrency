@@ -20,6 +20,7 @@ import (
 	"github.com/crstead/conquerrency/internal/exercise"
 	"github.com/crstead/conquerrency/internal/tutor"
 	"github.com/crstead/conquerrency/internal/tutor/backend"
+	"github.com/crstead/conquerrency/internal/workspace"
 )
 
 var now = time.Date(2026, 11, 17, 9, 0, 0, 0, time.Local)
@@ -183,6 +184,62 @@ func TestAttemptResumesInNewSession(t *testing.T) {
 	out := b.String()
 	if card, tut := strings.Index(out, "Enqueue every job up front"), strings.Index(out, "No Tutor"); card < 0 || tut < card {
 		t.Errorf("the Tutor line isn't below the resumed card:\n%s", out)
+	}
+}
+
+// keepWorkspace notes the workspace at dir, so restore can put it back
+// as if deleting it after the Verdict had failed.
+func (e *env) keepWorkspace(dir string) (restore func()) {
+	e.t.Helper()
+	_, st, ok, err := workspace.Active(e.root)
+	if err != nil || !ok {
+		e.t.Fatalf("no workspace to keep: %v", err)
+	}
+	files, err := workspace.Code(dir)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return func() {
+		e.t.Helper()
+		if _, err := workspace.Create(e.root, files, st); err != nil {
+			e.t.Fatal(err)
+		}
+	}
+}
+
+// A workspace left behind after its Verdict was recorded isn't resumed,
+// so the Attempt can't be graded twice; it's deleted instead.
+func TestRecordedAttemptIsNotResumed(t *testing.T) {
+	e := newEnv(t)
+	e.do("/next")
+	dir := e.s.active.dir
+	restore := e.keepWorkspace(dir)
+	e.s.end(attempts.Fail, ending{selfGraded: true}, nil, io.Discard)
+	restore()
+	e.s = e.open()
+	if e.s.active != nil {
+		t.Fatal("resumed an Attempt that is already recorded")
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Error("workspace of the recorded Attempt not deleted")
+	}
+	if n := len(e.attempts()); n != 1 {
+		t.Errorf("%d Attempts recorded, want 1", n)
+	}
+}
+
+// A Reset of the Concept at the very time the Attempt started doesn't
+// count as recording it.
+func TestResetMarkerDoesNotEndAnAttempt(t *testing.T) {
+	e := newEnv(t)
+	e.do("/next")
+	a := e.s.active
+	if err := e.log.Append(attempts.ResetMarker(a.ex.Concept, a.st.Started)); err != nil {
+		t.Fatal(err)
+	}
+	e.s = e.open()
+	if e.s.active == nil {
+		t.Fatal("Attempt not resumed")
 	}
 }
 

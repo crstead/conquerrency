@@ -2,13 +2,26 @@ package shell
 
 import (
 	"fmt"
+	"os/exec"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/crstead/conquerrency/internal/check"
 )
+
+// goRoot is the Go root of the go command that runs checks, asked of it
+// once; runtime.GOROOT would give conq's build-time root instead, wrong
+// after a Go upgrade. "" if go can't say: absolute paths still count as
+// library frames.
+var goRoot = sync.OnceValue(func() string {
+	out, err := exec.Command("go", "env", "GOROOT").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+})
 
 // Lines of failure output shown after /check, and given to the Tutor.
 const (
@@ -156,7 +169,7 @@ func trimOutput(s string, max int) string {
 // the Go runtime and testing package (with the function line above each),
 // and strips the temp directory from paths.
 func cleanLines(s string) []string {
-	goroot := runtime.GOROOT()
+	goroot := goRoot()
 	var keep []string
 	for line := range strings.Lines(s) {
 		line = strings.TrimRight(line, "\r\n")
@@ -697,7 +710,7 @@ func raceBlock(report []string) stanza {
 // module cache.
 func isLibrary(loc string) bool {
 	t := strings.TrimSpace(loc)
-	goroot := runtime.GOROOT()
+	goroot := goRoot()
 	return strings.HasPrefix(t, "/") || goroot != "" && strings.HasPrefix(t, goroot) ||
 		strings.HasPrefix(t, "vendor/") || strings.Contains(t, "/vendor/") ||
 		strings.HasPrefix(t, "_testmain.go")

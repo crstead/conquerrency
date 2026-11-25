@@ -34,7 +34,6 @@ var (
 	wheat   = lipgloss.Color("223") // wheat: every heading
 	callout = lipgloss.Color("222") // soft gold: what needs you (what's due, a miss)
 	good    = lipgloss.Color("114") // outcomes only
-	bad     = lipgloss.Color("210")
 	// One grey scale, darkest first.
 	rule   = lipgloss.Color("239")
 	faint  = lipgloss.Color("240")

@@ -101,7 +101,7 @@ func programHeadline(trace []string, err error) string {
 	case len(parts) > 0:
 		return "✗ " + strings.Join(parts, "; ")
 	case errors.As(err, &exit):
-		return "✗ " + exit.ProcessState.String()
+		return "✗ " + exit.String()
 	case err != nil:
 		return "✗ " + err.Error()
 	}

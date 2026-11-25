@@ -2,6 +2,7 @@ package shell
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -237,7 +238,7 @@ func TestSkipUntilNothingIsLeft(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	out = e.must("/drill", "Every Drill you can do today has had its Rep. /next gives an exercise.")
+	e.must("/drill", "Every Drill you can do today has had its Rep. /next gives an exercise.")
 	if e.s.rep != nil {
 		t.Fatal("/drill started a Rep with nothing left")
 	}
@@ -373,6 +374,25 @@ func TestRepResumesInNewSession(t *testing.T) {
 	}
 	e.solve()
 	e.must("/check", "Passed, not clean", "Next: Rep 2") // the failed /check counts after resuming
+}
+
+// A Rep's workspace left behind after it was recorded isn't resumed.
+func TestRecordedRepIsNotResumed(t *testing.T) {
+	e := drillEnv(t)
+	e.do("/drill")
+	dir := e.s.rep.dir
+	restore := e.keepWorkspace(dir)
+	if !e.s.endRep(attempts.GiveUp, io.Discard, false) {
+		t.Fatal("Rep not recorded")
+	}
+	restore()
+	e.s = e.open()
+	if e.s.rep != nil {
+		t.Fatal("resumed a Rep that is already recorded")
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Error("workspace of the recorded Rep not deleted")
+	}
 }
 
 func TestDrillSessionHintOnTheDaysFirstSession(t *testing.T) {

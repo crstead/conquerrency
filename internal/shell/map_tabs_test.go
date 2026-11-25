@@ -16,7 +16,6 @@ var (
 	keyLeft  = tea.KeyPressMsg{Code: tea.KeyLeft}
 	keyRight = tea.KeyPressMsg{Code: tea.KeyRight}
 	keyDown  = tea.KeyPressMsg{Code: tea.KeyDown}
-	keyUp    = tea.KeyPressMsg{Code: tea.KeyUp}
 	keyEnter = tea.KeyPressMsg{Code: tea.KeyEnter}
 )
 

@@ -314,7 +314,7 @@ func loadOne(fsys fs.FS, dir string, c *Catalog) (*Exercise, error) {
 			fail("unknown claim %q (want race, leak or deadlock)", cl)
 		}
 	}
-	e.Settings = e.Meta.Check.settings(fail)
+	e.Settings = e.Check.settings(fail)
 
 	text := func(name string) string {
 		b, err := fs.ReadFile(fsys, name)

@@ -54,9 +54,9 @@ A typical session:
 |---|---|
 | Start | `/next` · `/practice <topic\|concept>` · `/drill [drill]` |
 | During a task | `/check` · `/run` · `/verdict` · `/skip` · `/giveup` |
-| Any time | `/map` · `/stats` · `/reference` · `/tutor [codex\|claude\|none]` · `/help` · `/quit` |
+| Any time | `/map` · `/stats` · `/reset <concept>` · `/reference` · `/tutor [codex\|claude\|none]` · `/help` · `/quit` |
 
-Type text to talk to the Tutor, **/** to list commands, or **Tab** for what makes sense right now. **Esc** returns to the task, and **Ctrl+G** writes a long message in `$EDITOR`. If you quit mid-task, it resumes next time.
+Type text to talk to the Tutor, **/** to list commands, or **Tab** for what makes sense right now. **Esc** returns to the task, and **Ctrl+G** writes a long message in `$EDITOR`. If you quit mid-task, it resumes next time. `/reset <concept>` starts a Concept over; your history is kept.
 
 ## Configuration
 
