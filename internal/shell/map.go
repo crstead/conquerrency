@@ -88,13 +88,14 @@ type mapState struct {
 	panel    int    // the last lines of the last map drawn that are its panel
 	head     int    // the first lines of the last map drawn: the Now line and the tabs
 	confirm  string // a locked Concept Enter was pressed on once
+	waiting  string // a Drill Enter was pressed on with an exercise open
 }
 
 // MapReset puts the highlights back where they start, for a newly opened
 // map, which opens on Concepts, or on Drills during a Rep.
 func (s *Session) MapReset() {
 	ms := &s.mapState
-	ms.selected, ms.drill, ms.tab, ms.confirm = "", "", tabConcepts, ""
+	ms.selected, ms.drill, ms.tab, ms.confirm, ms.waiting = "", "", tabConcepts, "", ""
 	if s.rep != nil && s.MapTabs() {
 		ms.tab = tabDrills
 	}
@@ -106,7 +107,7 @@ func (s *Session) MapTabs() bool { return len(s.drills) > 0 }
 
 // MapTab moves delta tabs along, stopping at either end.
 func (s *Session) MapTab(delta int) {
-	s.mapState.confirm = ""
+	s.mapState.confirm, s.mapState.waiting = "", ""
 	if s.MapTabs() {
 		s.mapState.tab = min(max(s.mapState.tab+delta, tabConcepts), tabDrills)
 	}
@@ -115,7 +116,7 @@ func (s *Session) MapTab(delta int) {
 // MapMove moves the tab's highlight by delta rows, stopping at either end.
 func (s *Session) MapMove(delta int) {
 	ms := &s.mapState
-	ms.confirm = ""
+	ms.confirm, ms.waiting = "", ""
 	order, sel := ms.order, &ms.selected
 	if ms.tab == tabDrills {
 		order, sel = ms.drills, &ms.drill
@@ -144,10 +145,15 @@ func (s *Session) MapChoice() (line string, locked bool) {
 }
 
 // MapConfirm asks before practising the highlighted locked Concept: the
-// first Enter on it only arms the question, shown in the panel. It
-// reports whether Enter should go ahead.
+// first Enter on it only arms the question, shown in the panel. A Drill
+// waits for an open exercise, which the panel says. It reports whether
+// Enter should go ahead.
 func (s *Session) MapConfirm() bool {
 	ms := &s.mapState
+	if ms.tab == tabDrills && s.active != nil {
+		ms.waiting = ms.drill
+		return false
+	}
 	if ms.tab == tabDrills || !ms.locked[ms.selected] || ms.confirm == ms.selected {
 		ms.confirm = ""
 		return true
@@ -159,8 +165,8 @@ func (s *Session) MapConfirm() bool {
 // MapCancel drops a pending "practise anyway?" question, reporting
 // whether there was one, so Esc cancels it instead of closing the map.
 func (s *Session) MapCancel() bool {
-	had := s.mapState.confirm != ""
-	s.mapState.confirm = ""
+	had := s.mapState.confirm != "" || s.mapState.waiting != ""
+	s.mapState.confirm, s.mapState.waiting = "", ""
 	return had
 }
 
@@ -498,6 +504,9 @@ func (s *Session) drillsTab(out io.Writer, states []schedule.DrillState, width i
 					titles = append(titles, c.Title)
 				}
 				r.needs = "Concepts: " + strings.Join(titles, " · ")
+			}
+			if ms.waiting == k.ID && s.active != nil {
+				r.status, r.statusStyle = "Finish "+s.active.ex.ID+" first: /verdict, /skip or /giveup · Esc cancels", dueStyle
 			}
 			rows[gi] = append(rows[gi], r)
 			ms.drills = append(ms.drills, k.ID)

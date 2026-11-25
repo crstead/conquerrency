@@ -429,3 +429,29 @@ func TestMapTabsStayAtTheTop(t *testing.T) {
 		}
 	}
 }
+
+// With an exercise open, Enter on a Drill doesn't start it: the map stays
+// open and the panel says to finish the exercise first; moving on clears it.
+func TestMapDrillWaitsForTheExercise(t *testing.T) {
+	e := drillEnv(t)
+	u := newTUI(t, e)
+	u.send("/next")
+	id := e.s.active.ex.ID
+	u.send("/map")
+	u.key(keyRight)
+	u.key(keyEnter)
+	if !u.m.overlay {
+		t.Fatal("Enter closed the map")
+	}
+	if e.s.rep != nil || e.s.active == nil || e.s.active.ex.ID != id {
+		t.Fatal("Enter changed what's in progress")
+	}
+	panel := strings.Join(u.m.ovPanel, "\n")
+	if !strings.Contains(panel, "Finish "+id+" first") {
+		t.Errorf("the panel doesn't say to finish the exercise first:\n%s", panel)
+	}
+	u.key(keyDown)
+	if strings.Contains(strings.Join(u.m.ovPanel, "\n"), "Finish "+id) {
+		t.Error("moving on leaves the message")
+	}
+}
