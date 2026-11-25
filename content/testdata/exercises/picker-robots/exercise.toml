@@ -1,0 +1,14 @@
+id = "picker-robots"
+title = "Picking robots meeting in an aisle"
+kind = "analysis"
+concept = "livelock-starvation"
+difficulty = 2
+output = """
+tick 1: A sidestep, B sidestep; A at 0 in lane 1, B at 1 in lane 1
+tick 2: A sidestep, B sidestep; A at 0 in lane 0, B at 1 in lane 0
+tick 3: A sidestep, B sidestep; A at 0 in lane 1, B at 1 in lane 1
+tick 4: A sidestep, B sidestep; A at 0 in lane 0, B at 1 in lane 0
+tick 5: A sidestep, B sidestep; A at 0 in lane 1, B at 1 in lane 1
+tick 6: A sidestep, B sidestep; A at 0 in lane 0, B at 1 in lane 0
+still face to face after 6 ticks
+"""
