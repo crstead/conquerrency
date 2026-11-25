@@ -156,16 +156,16 @@ func TestHiddenReviewNamesNoDueConcept(t *testing.T) {
 	}
 
 	r := section(t, e.do("/stats"), "REVIEWS AHEAD")
-	has(t, r, "Due now      2", "Next 7 days  Tu 2 · We 1 · Th 0", "Concepts are named again after the Verdict")
+	has(t, r, "Due now      2", "Next 7 days  Tu 2 · We 1 · Th 0", "Concepts are revealed after the Verdict")
 	for _, id := range started {
 		if strings.Contains(r, e.title(id)) {
 			t.Errorf("Reviews ahead names %s", id)
 		}
 	}
 
-	e.do("/giveup") // the Review is over: Concepts are named again
+	e.do("/giveup") // the Review is over: Concepts are revealed again
 	r = section(t, e.do("/stats"), "REVIEWS AHEAD")
-	if !strings.Contains(r, e.title(hidden)) || strings.Contains(r, "named again") {
+	if !strings.Contains(r, e.title(hidden)) || strings.Contains(r, "revealed after") {
 		t.Error("Reviews ahead doesn't name Concepts after the Review")
 	}
 	if out := e.do("/map"); !strings.Contains(lineWith(t, out, e.title("close-and-range")), "Mastery 1/5 · review") {
@@ -302,7 +302,7 @@ func TestHiddenReviewNeedsWorkNamesNoConcept(t *testing.T) {
 	e.must("/next", "Concept revealed at the Verdict")
 
 	w := section(t, e.do("/stats"), "NEEDS WORK")
-	has(t, w, "2 Concepts", "named again after the Verdict")
+	has(t, w, "2 Concepts", "revealed after the Verdict")
 	for _, id := range failed {
 		if strings.Contains(w, e.title(id)) {
 			t.Errorf("Needs work names %s", id)
@@ -310,7 +310,7 @@ func TestHiddenReviewNeedsWorkNamesNoConcept(t *testing.T) {
 	}
 
 	e.do("/giveup")
-	if w := section(t, e.do("/stats"), "NEEDS WORK"); strings.Contains(w, "named again") {
+	if w := section(t, e.do("/stats"), "NEEDS WORK"); strings.Contains(w, "revealed after") {
 		t.Error("Needs work doesn't name Concepts after the Review")
 	}
 }

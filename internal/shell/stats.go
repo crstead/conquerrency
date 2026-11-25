@@ -480,7 +480,7 @@ func (p *statsPage) reviews() {
 	p.line("%-11s  %s", "Next 7 days", strings.Join(week, " · "))
 	if a := p.s.active; a != nil && a.hidden() {
 		// Which Concepts are due would narrow down the Review's (ADR 0008).
-		p.line("%s", p.s.text.muted("Concepts are named again after the Verdict."))
+		p.line("%s", p.s.text.muted("Concepts are revealed after the Verdict."))
 		return
 	}
 	const whenW = 10 // "Thu 19 Nov"
@@ -594,7 +594,7 @@ func (p *statsPage) needsWork() {
 	if a := p.s.active; a != nil && a.hidden() {
 		// A Concept that failed lately comes back for Review soon, so its
 		// name would hint at the Review's (ADR 0008).
-		p.line("%s", plural(len(ids), "Concept")+" · "+p.s.text.muted("named again after the Verdict."))
+		p.line("%s", plural(len(ids), "Concept")+" · "+p.s.text.muted("revealed after the Verdict."))
 		return
 	}
 	for _, id := range ids {
