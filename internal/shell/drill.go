@@ -327,7 +327,7 @@ func (s *Session) repCheck(ctx context.Context, out io.Writer) {
 		r.st.Rep.FailedChecks++
 	}
 	s.saveRep(out)
-	report(o, log, out)
+	report(o, log, out, &s.text)
 	s.chatTurn("mark", checkMark(o))
 	if o.Passed {
 		s.endRep(attempts.Pass, out, true)
@@ -360,7 +360,7 @@ func (s *Session) repRun(ctx context.Context, out io.Writer) {
 		fmt.Fprintln(out, "Couldn't run:", err)
 		return
 	}
-	report(o, "", out)
+	report(o, "", out, &s.text)
 }
 
 // repChat sends a message to the Tutor; doing so means the Rep isn't
@@ -397,7 +397,7 @@ func (s *Session) repTutorInput() tutor.Input {
 	code, _ := workspace.Code(r.dir)
 	in := tutor.Input{Drill: r.k, ConceptTitle: s.conceptTitles(r.k.Concepts), Code: code, Run: r.lastRun, Transcript: r.st.Transcript}
 	if r.lastCheck != nil {
-		in.Check = checkText(r.lastCheck, tutorLines, "")
+		in.Check = checkText(r.lastCheck, tutorLines, "", nil)
 	}
 	return in
 }

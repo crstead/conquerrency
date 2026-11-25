@@ -107,11 +107,12 @@ func TestStatsProgressByLevel(t *testing.T) {
 	out := e.do("/stats")
 	p := section(t, out, "PROGRESS")
 	has(t, p,
-		"Primitives   ████░░░░░░░░  2 of 6 Concepts · 1 passed",
-		"Patterns     █░░░░░░░░░░░  1 of 8 Concepts · 0 passed",
+		"Primitives   ██▒▒░░░░░░░░  2 of 6 Concepts · 1 passed",
+		"Patterns     ▒░░░░░░░░░░░  1 of 8 Concepts · 0 passed",
 		"Composition  ░░░░░░░░░░░░  0 of 8 Concepts · 0 passed",
 		fmt.Sprintf("1 of %d fluent · 1 learning", len(e.cat.Drills)),
 		fmt.Sprintf("Exercises    4 of %d seen", len(e.cat.Exercises)))
+	has(t, p, "█ passed or fluent · ▒ started or learning · ░ not yet")
 	lacks(t, p, "/next starts")
 }
 
@@ -374,7 +375,7 @@ func TestStatsAfterPractice(t *testing.T) {
 	e.do("/skip")
 
 	out := e.must("/stats",
-		"Primitives   ██░░░░░░░░░░  1 of 6 Concepts · 0 passed",
+		"Primitives   ▒▒░░░░░░░░░░  1 of 6 Concepts · 0 passed",
 		"Exercises    1 of 3 seen",
 		"···························▪  today",
 		"Streak 1 day",
