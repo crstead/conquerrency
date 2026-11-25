@@ -1,0 +1,8 @@
+id = "render-farm"
+title = "Sharing a render farm's GPU memory"
+kind = "construction"
+concept = "livelock-starvation"
+difficulty = 3
+
+[check]
+timeout = "10s"

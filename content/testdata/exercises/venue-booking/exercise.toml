@@ -1,0 +1,8 @@
+id = "venue-booking"
+title = "Booking rooms for conference events"
+kind = "construction"
+concept = "livelock-starvation"
+difficulty = 2
+
+[check]
+timeout = "10s"

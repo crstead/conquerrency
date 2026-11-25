@@ -1,0 +1,8 @@
+id = "lab-samples"
+title = "Feeding the hospital lab's analyser"
+kind = "construction"
+concept = "livelock-starvation"
+difficulty = 1
+
+[check]
+timeout = "5s"

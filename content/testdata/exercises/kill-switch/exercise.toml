@@ -1,0 +1,5 @@
+id = "kill-switch"
+title = "A risk engine's kill switch"
+kind = "analysis"
+concept = "livelock-starvation"
+difficulty = 1

@@ -1,0 +1,18 @@
+id = "routing-table"
+title = "Updating a load balancer's routing table"
+kind = "analysis"
+concept = "livelock-starvation"
+difficulty = 3
+output = """
+request 1: fra-1 via v1
+update waiting
+request 2: fra-1 via v1
+request 3: fra-1 via v1
+request 4: fra-1 via v1
+request 5: fra-1 via v1
+table updated to v2
+after the update: ams-2 via v2
+"""
+
+[check]
+timeout = "20s"
