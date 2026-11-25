@@ -125,7 +125,7 @@ Dropped: debounce/throttle, which repeats timer-lifetimes. After phase 12, a sma
 6. Polish: one palette (teal accent, wheat headings, gold for what needs you); `/check` and `/run` output in sections with one line per frame; `/tutor` marks the current Tutor and every card ends with the Tutor in use; Map on the action bar during tasks; "in line" became "ready".
 7. In progress: `/map` gets a Now line, a Drills tab (with `/drill <id>`), every level unfolded, and green only for passed Concepts.
 
-Open: whether Fluency is needed at all.
+Settled (2026-11-25): Fluency stays as designed. It locks nothing, but it is what spaces Drills out (learning daily, then maintenance at 7, 21 and 60 days). One thing to watch in use: a single slip on a fluent Drill sends it back to learning; if that proves tedious, drop it one maintenance step instead.
 
 ### 13. Reviews test the logic (ADR 0008), after the map work (built; the new `conq selftest --tutor` cases still to be run against a backend)
 1. Review cards hide the Concept until the Verdict (also in the `/map` Now line, and from the Tutor); first Attempts and `/practice` keep it.
