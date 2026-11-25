@@ -116,12 +116,16 @@ Left for level 3: rate limiter, retry with backoff, circuit breaker, pub-sub, si
 
 Dropped: debounce/throttle, which repeats timer-lifetimes. After phase 12, a smaller primitives batch: Once and lazy setup, atomics and the memory model, sync.Cond, RWMutex/sync.Map, closed-channel misuse, livelock/starvation.
 
-### 12. Prerequisites are Concepts; Katas become Drills (ADR 0007)
+### 12. Prerequisites are Concepts; Katas become Drills (ADR 0007) (done, except 7)
 1. Rename Kata → Drill and Warm-up → Drill session (`/drill` replaces `/warmup`) wherever the learner reads it, and in code and docs; content paths and stored log fields keep `kata`.
 2. Prerequisites: `/next` offers a new Concept only once every `requires` Concept has had a pass Verdict since its latest Reset; otherwise the next one that qualifies, or the first unmet Prerequisite. Drill tags stop holding Concepts back; `/next` mentions a next Concept's non-fluent tagged Drills and suggests `/drill`.
 3. `/map`: 🔒 means an unmet Prerequisite; the highlighted Concept's details move to a fixed panel below the list (status, `Needs: … ✓ · … ✗`), so rows never shift.
 4. Drill sessions are open-ended (maintenance due, then learning not done today, then new: tagged with the next Concept first, then list order); no limit of two learning Drills.
-5. Then revisit `/stats` (too bare; "clean days" unclear) and whether Fluency is needed at all.
+5. `/stats` rebuilt in seven sections (Progress, By Topic, How you're doing, Activity, Reviews ahead, Needs work, Drills); green only for passes; no "clean days".
+6. Polish: one palette (teal accent, wheat headings, gold for what needs you); `/check` and `/run` output in sections with one line per frame; `/tutor` marks the current Tutor and every card ends with the Tutor in use; Map on the action bar during tasks; "in line" became "ready".
+7. In progress: `/map` gets a Now line, a Drills tab (with `/drill <id>`), every level unfolded, and green only for passed Concepts.
+
+Open: whether Fluency is needed at all; the next Concepts (proposed: once-lazy-setup, atomics-happens-before, livelock-starvation, in level 2).
 
 ## Under discussion
 
