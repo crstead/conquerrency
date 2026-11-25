@@ -209,7 +209,9 @@ func (s *Session) roadmap(out io.Writer) {
 	case s.rep != nil:
 		top = nowLine("Drill ", s.rep.k.Title, " ("+s.rep.k.ID+")", width, st)
 	case s.active != nil && s.active.hidden():
-		top = nowLine("a Review", "", "", width, st) // its Concept is named at the Verdict
+		// Its Concept is named at the Verdict, and till then so are those
+		// with Reviews due: the map gives only their count.
+		top = nowLine("a Review", "", " · "+reviewsDue(s.reviewsDueNow(h)), width, st)
 	case s.active != nil:
 		k, _ := s.catalog.Concept(s.active.ex.Concept)
 		top = nowLine("an exercise on ", k.Title, "", width, st)
@@ -282,6 +284,9 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, width int, st
 	if s.active != nil && !s.active.hidden() {
 		inProgress = s.active.ex.Concept
 	}
+	// During a hidden Review no row says when its Review is due: which
+	// are due would narrow down the Review's Concept (ADR 0008).
+	hidden := s.active != nil && s.active.hidden()
 	ms := &s.mapState
 	ms.order, ms.locked = nil, map[string]bool{}
 	rows := map[int][]roadmapRow{}
@@ -300,7 +305,9 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, width int, st
 			default:
 				r.glyph = st(mutedStyle, glyphActive)
 			}
-			if due := m.Due(now.Location()); s.when(due) == "due now" {
+			if due := m.Due(now.Location()); hidden {
+				r.note, r.noteStyle = strings.TrimSuffix(mastery, " · "), mutedStyle
+			} else if s.when(due) == "due now" {
 				r.note, r.noteStyle = mastery+"review due now", dueStyle
 			} else {
 				r.note, r.noteStyle = mastery+"review "+s.whenNote(due), mutedStyle
@@ -356,7 +363,7 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, width int, st
 		if ms.selected == "" {
 			ms.selected = current
 		}
-		if ms.selected == "" {
+		if ms.selected == "" && !hidden { // what /next offered is the Review's Concept
 			if p, ok := schedule.Next(s.curriculum, h, now); ok {
 				ms.selected = p.Concept
 			}

@@ -1183,6 +1183,26 @@ func (s *Session) when(due time.Time) string {
 	}
 }
 
+// reviewsDueNow counts the Reviews due now.
+func (s *Session) reviewsDueNow(h []attempts.Attempt) int {
+	now := s.now()
+	n := 0
+	for _, d := range schedule.Upcoming(s.curriculum, h, now.Location()) {
+		if !now.Before(d.At) {
+			n++
+		}
+	}
+	return n
+}
+
+// reviewsDue is a count of Reviews due: "1 Review due", "2 Reviews due".
+func reviewsDue(n int) string {
+	if n == 1 {
+		return "1 Review due"
+	}
+	return fmt.Sprintf("%d Reviews due", n)
+}
+
 // overview is a one-line summary of what's due, for when no exercise is
 // active: Reviews due or the next one, and Concepts not started yet.
 func (s *Session) overview() string {
@@ -1202,10 +1222,8 @@ func (s *Session) overview() string {
 	}
 	var parts []string
 	switch {
-	case due == 1:
-		parts = append(parts, "1 Review due")
-	case due > 1:
-		parts = append(parts, fmt.Sprintf("%d Reviews due", due))
+	case due > 0:
+		parts = append(parts, reviewsDue(due))
 	case !next.IsZero():
 		parts = append(parts, "next Review "+s.when(next))
 	}
