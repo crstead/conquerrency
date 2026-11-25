@@ -54,7 +54,7 @@ type roadmapRow struct {
 	id        string
 	glyph     string // styled, one or two cells
 	title     string
-	suffix    string // kept when title is cut short: a Drill's " (id)"
+	suffix    string // the panel's, after the title: " (id)"
 	started   bool
 	note      string // its Mastery and when it's due, or what it is
 	tail      string // kept when note is cut short: " · done today"
@@ -307,7 +307,7 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, width int, st
 	rows := map[int][]roadmapRow{}
 	byID := map[string]roadmapRow{}
 	for _, k := range s.catalog.Concepts {
-		r := roadmapRow{id: k.ID, title: k.Title}
+		r := roadmapRow{id: k.ID, title: k.Title, suffix: " (" + k.ID + ")"} // the id, for /practice, is in the panel
 		unmet := schedule.Unmet(s.curriculum, h, k.ID)
 		if m, started := masteries[k.ID]; started {
 			r.started = true

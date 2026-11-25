@@ -316,3 +316,19 @@ func TestMapLockedInProgressStaysLocked(t *testing.T) {
 		t.Errorf("locked row shows in progress: %q", l)
 	}
 }
+
+// The panel names the highlighted Concept with its id in brackets, the
+// name /practice takes; the row keeps only the title.
+func TestMapPanelGivesTheConceptID(t *testing.T) {
+	e := prereqEnv(t)
+	for _, k := range e.cat.Concepts[:3] {
+		e.s.mapState.selected = k.ID
+		out := e.do("/map")
+		if p := mapPanel(t, out); !strings.Contains(p, k.Title+" ("+k.ID+")") {
+			t.Errorf("the panel doesn't give %s's id:\n%s", k.ID, p)
+		}
+		if n := strings.Count(out, "("+k.ID+")"); n != 1 {
+			t.Errorf("%s's id shows %d times, not once, in the panel", k.ID, n)
+		}
+	}
+}
