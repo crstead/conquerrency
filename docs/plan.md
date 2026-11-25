@@ -21,7 +21,7 @@ content/             embed.go (package content); in testdata/ (curriculum.toml, 
 
 ## Phases
 
-Status: phases 0–7 done, first batch written and verified (M4): 24 exercises, then 12 more (an Analysis at Difficulty 1 and a Construction at Difficulty 3 per Concept), 36 in all. Phase 8: the engine is done (loader, selftest, Reps and Drill state, shell) with the first 3 Drills; the other 32 of the first batch are still to be written. Phase 9 (the full-screen shell) is done. Phase 10: the 48 level-2 exercises are written and verified, 84 in all. Phase 11: the 48 level-3 exercises and 3 Drills are written and verified, 132 exercises and 63 Drills in all. Phase 12: steps 1–4 are done (Drills, Prerequisites, the map panel, open-ended Drill sessions); step 5 is next.
+Status: phases 0–7 done, first batch written and verified (M4): 24 exercises, then 12 more (an Analysis at Difficulty 1 and a Construction at Difficulty 3 per Concept), 36 in all. Phase 8: the engine is done (loader, selftest, Reps and Drill state, shell) with the first 3 Drills; the other 32 of the first batch are still to be written. Phase 9 (the full-screen shell) is done. Phase 10: the 48 level-2 exercises are written and verified, 84 in all. Phase 11: the 48 level-3 exercises and 3 Drills are written and verified, 132 exercises and 63 Drills in all. Phases 12–13 are done. 13b: three more level-2 Concepts, 150 exercises across 25 Concepts. Phase 14 is next.
 
 ### 0. Skeleton
 Go module, `cmd/conq` that prints the splash screen, a `Makefile` (`build`, `test`, `selftest`), a `.gitignore` for `workspace/`.
@@ -125,12 +125,15 @@ Dropped: debounce/throttle, which repeats timer-lifetimes. After phase 12, a sma
 6. Polish: one palette (teal accent, wheat headings, gold for what needs you); `/check` and `/run` output in sections with one line per frame; `/tutor` marks the current Tutor and every card ends with the Tutor in use; Map on the action bar during tasks; "in line" became "ready".
 7. In progress: `/map` gets a Now line, a Drills tab (with `/drill <id>`), every level unfolded, and green only for passed Concepts.
 
-Open: whether Fluency is needed at all; the next Concepts (proposed: once-lazy-setup, atomics-happens-before, livelock-starvation, in level 2).
+Open: whether Fluency is needed at all.
 
 ### 13. Reviews test the logic (ADR 0008), after the map work (built; the new `conq selftest --tutor` cases still to be run against a backend)
 1. Review cards hide the Concept until the Verdict (also in the `/map` Now line, and from the Tutor); first Attempts and `/practice` keep it.
    Follow-up: while a hidden Review is open, `/map` and `/stats` give only counts of Reviews due, naming no Concept.
 2. Repeats get a What-if: the Tutor changes one thing about the setup and asks what happens; a missed or wrong one caps the Verdict at partly correct. Tutor prompt and Verdict schema change; `conq selftest --tutor` gets scripted repeats.
+
+### 13b. Three more level-2 Concepts (done)
+once-lazy-setup (Coordination), atomics-happens-before and livelock-starvation (Failure modes), all requiring race-shared-state (livelock-starvation also deadlock-lock-order and select-default-nil); 6 exercises each and no new Drill, tagging lazy-once, once-value, close-once, atomic-counter, atomic-pointer-swap, cas-flag and select-priority. 150 exercises, 63 Drills, 25 Concepts; the full selftest verifies 213/213.
 
 ### 14. Full names in the map, never cut short (to do)
 At 80 columns the map cuts names with "…": about 11 Concept titles (the longest is 77 characters) and most Drill names (title plus `(id)`, up to 80). Goals:

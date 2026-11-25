@@ -17,7 +17,7 @@
 
 ## The curriculum
 
-132 Exercises across 22 Concepts, plus 63 Drills.
+150 Exercises across 25 Concepts, plus 63 Drills.
 
 | Level | Concepts |
 |---|---|
