@@ -572,7 +572,7 @@ func (m *model) setView(text string) {
 	if n := m.s.MapHeadLines(); m.view == "/map" && n > 0 {
 		logical := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
 		if n < len(logical) {
-			if head := wrapText(strings.Join(logical[:n], "\n"), m.width); m.height-1-len(head) >= mapListMin {
+			if head := wrapText(strings.Join(logical[:n], "\n")+"\n", m.width); m.height-1-len(head) >= mapListMin {
 				m.ovHead, text = head, strings.Join(logical[n:], "\n")
 			}
 		}

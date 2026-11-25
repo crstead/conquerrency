@@ -404,6 +404,12 @@ func TestMapTabsStayAtTheTop(t *testing.T) {
 	e := drillEnv(t)
 	u := newTUI(t, e)
 	u.send("/map")
+	// A blank line parts the tabs from the first level's heading.
+	lines := u.screenLines()
+	i := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "[Concepts]") })
+	if i < 0 || i+2 >= len(lines) || strings.TrimSpace(lines[i+1]) != "" || !strings.Contains(lines[i+2], "1 · PRIMITIVES") {
+		t.Errorf("no blank line between the tabs and the first heading:\n%s", u.screen())
+	}
 	for _, tab := range []string{"Concepts", "Drills"} {
 		if tab == "Drills" {
 			u.key(keyRight)
