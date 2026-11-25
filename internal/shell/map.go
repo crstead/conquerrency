@@ -327,15 +327,6 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, width int, st
 		}
 		if k.ID == inProgress {
 			r.note, r.noteStyle = "in progress", nowStyle
-			switch {
-			case r.started:
-				r.status = "In progress · " + r.status
-			case r.locked:
-				r.note = "in progress, early"
-				r.status, r.statusStyle = "In progress · first Attempt, ahead of its Needs", nowStyle
-			default:
-				r.status, r.statusStyle = "In progress · first Attempt", nowStyle
-			}
 		}
 		// Every name here is a row of the map.
 		var needs []string

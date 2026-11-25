@@ -305,17 +305,3 @@ func TestMapLockedNeedsSecondEnter(t *testing.T) {
 		t.Fatal("second Enter didn't practise the locked Concept")
 	}
 }
-
-// A locked Concept you chose to practise shows as in progress, ahead of
-// its Needs, in its row and its panel, instead of only as locked.
-func TestMapLockedInProgress(t *testing.T) {
-	e := prereqEnv(t)
-	e.do("/practice close-and-range")
-	out := e.must("/map")
-	if l := lineWith(t, out, "🔒 Closing and ranging over channels"); !strings.HasSuffix(l, "in progress, early") {
-		t.Errorf("row of the locked Concept in progress: %q", l)
-	}
-	p := mapPanel(t, out)
-	has(t, p, "In progress · first Attempt, ahead of its Needs", "Needs: Buffered vs unbuffered blocking ✗")
-	lacks(t, p, "locked until")
-}
