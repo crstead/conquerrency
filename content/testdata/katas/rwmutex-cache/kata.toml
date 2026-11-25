@@ -1,2 +1,3 @@
 id = "rwmutex-cache"
 title = "A read-mostly cache with RWMutex"
+group = "primitive"

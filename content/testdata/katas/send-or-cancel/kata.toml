@@ -1,3 +1,4 @@
 id = "send-or-cancel"
 title = "A send that gives up when the context is done"
+group = "primitive"
 concepts = ["leak-abandoned-send"]

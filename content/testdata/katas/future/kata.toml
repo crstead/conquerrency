@@ -1,3 +1,4 @@
 id = "future"
 title = "A future: one result on a buffered channel"
+group = "primitive"
 concepts = ["leak-abandoned-send"]

@@ -1,2 +1,3 @@
 id = "cancel-children"
 title = "Cancelling a parent context stops its children"
+group = "primitive"

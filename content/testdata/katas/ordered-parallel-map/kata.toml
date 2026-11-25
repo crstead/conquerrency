@@ -1,2 +1,3 @@
 id = "ordered-parallel-map"
 title = "Parallel map in input order, on N workers"
+group = "pattern"

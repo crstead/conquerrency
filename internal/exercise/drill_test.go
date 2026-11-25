@@ -10,8 +10,8 @@ func withDrills() fstest.MapFS {
 	fsys := validConstruction()
 	add := func(name, data string) { fsys[name] = &fstest.MapFile{Data: []byte(data)} }
 	add("katas/katas.toml", "# In order.\nkatas = [\"second\", \"first\"]\n")
-	for _, id := range []string{"first", "second"} {
-		add("katas/"+id+"/kata.toml", "id = \""+id+"\"\ntitle = \"T\"\nconcepts = [\"blocking\"]\n[check]\ncount = 2\n")
+	for id, group := range map[string]string{"first": "pattern", "second": "primitive"} {
+		add("katas/"+id+"/kata.toml", "id = \""+id+"\"\ntitle = \"T\"\ngroup = \""+group+"\"\nconcepts = [\"blocking\"]\n[check]\ncount = 2\n")
 		add("katas/"+id+"/spec.md", "Write it.\n")
 		add("katas/"+id+"/notes.md", "Why.\n")
 		add("katas/"+id+"/starter/k.go", "package k\n")
@@ -33,7 +33,7 @@ func TestLoadDrills(t *testing.T) {
 	if !ok {
 		t.Fatal("Drill not found")
 	}
-	if k.Settings.Count != 2 || k.Settings.CPU != "1,2,4" || k.Concepts[0] != "blocking" {
+	if k.Settings.Count != 2 || k.Settings.CPU != "1,2,4" || k.Concepts[0] != "blocking" || k.Group != GroupPattern {
 		t.Errorf("unexpected Drill: %+v", k)
 	}
 	if string(k.CanonicalFiles()["k.go"]) != "package k // done\n" {
@@ -63,6 +63,12 @@ func TestDrillValidation(t *testing.T) {
 		{"unknown key", func(f fstest.MapFS) {
 			f["katas/first/kata.toml"] = &fstest.MapFile{Data: []byte("id = \"first\"\ntitle = \"T\"\nconcept = \"blocking\"\n")}
 		}, "unknown keys"},
+		{"no group", func(f fstest.MapFS) {
+			f["katas/first/kata.toml"] = &fstest.MapFile{Data: []byte("id = \"first\"\ntitle = \"T\"\n")}
+		}, `group "" must be "primitive" or "pattern"`},
+		{"unknown group", func(f fstest.MapFS) {
+			f["katas/first/kata.toml"] = &fstest.MapFile{Data: []byte("id = \"first\"\ntitle = \"T\"\ngroup = \"patterns\"\n")}
+		}, `group "patterns" must be`},
 		{"wrong id", func(f fstest.MapFS) {
 			f["katas/first/kata.toml"] = &fstest.MapFile{Data: []byte("id = \"other\"\ntitle = \"T\"\n")}
 		}, "doesn't match directory"},

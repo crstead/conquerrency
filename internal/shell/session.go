@@ -309,7 +309,7 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 	case "/giveup":
 		s.giveUp(out)
 	case "/drill":
-		s.drillSession(out)
+		s.drillSession(arg, out)
 	case "/reference":
 		s.reference(out)
 	case "/map":

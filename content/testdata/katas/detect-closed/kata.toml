@@ -1,2 +1,3 @@
 id = "detect-closed"
 title = "Detect a closed channel with v, ok"
+group = "primitive"

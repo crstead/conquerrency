@@ -1,2 +1,3 @@
 id = "once-value"
 title = "Compute a value and its error once with sync.OnceValues"
+group = "primitive"

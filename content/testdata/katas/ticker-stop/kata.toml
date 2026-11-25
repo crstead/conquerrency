@@ -1,3 +1,4 @@
 id = "ticker-stop"
 concepts = ["timer-lifetimes"]
 title = "A ticker loop with a clean stop"
+group = "primitive"

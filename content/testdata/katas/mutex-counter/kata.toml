@@ -1,3 +1,4 @@
 id = "mutex-counter"
 title = "A mutex-guarded counter"
+group = "primitive"
 concepts = ["race-shared-state"]

@@ -764,7 +764,8 @@ func (m *model) scrollKey(msg tea.KeyPressMsg) bool {
 
 // overlayKey handles a key while a view is open: Esc (or q) closes it,
 // leaving the transcript where it was; the rest scroll it. On the map,
-// ↑/↓ move the highlight and Enter practises the highlighted Concept.
+// ←/→ switch tabs, ↑/↓ move the highlight and Enter practises the
+// highlighted Concept or starts a Rep of the highlighted Drill.
 func (m *model) overlayKey(msg tea.KeyPressMsg) tea.Cmd {
 	if m.view == "/map" {
 		switch msg.String() {
@@ -774,14 +775,20 @@ func (m *model) overlayKey(msg tea.KeyPressMsg) tea.Cmd {
 		case "down", "j":
 			m.moveMap(1)
 			return nil
+		case "left", "h":
+			m.switchMapTab(-1)
+			return nil
+		case "right", "l":
+			m.switchMapTab(1)
+			return nil
 		case "enter":
 			// A locked Concept too: /practice overrides Prerequisites.
-			id, _ := m.s.MapChoice()
-			if id == "" {
+			line, _ := m.s.MapChoice()
+			if line == "" {
 				return nil
 			}
 			m.overlay = false
-			m.input.SetValue("/practice " + id)
+			m.input.SetValue(line)
 			return m.submit()
 		}
 	}
@@ -802,7 +809,19 @@ func (m *model) overlayKey(msg tea.KeyPressMsg) tea.Cmd {
 // so the highlighted line is in view.
 func (m *model) moveMap(delta int) {
 	m.s.MapMove(delta)
-	y := m.ov.YOffset()
+	m.redrawMap(m.ov.YOffset())
+}
+
+// switchMapTab moves delta tabs along and draws the map again from the
+// top, scrolled to the tab's highlight.
+func (m *model) switchMapTab(delta int) {
+	m.s.MapTab(delta)
+	m.redrawMap(0)
+}
+
+// redrawMap draws the map again at offset y, then scrolls it so the
+// highlighted line is in view.
+func (m *model) redrawMap(y int) {
 	m.setView(m.renderView(m.view))
 	m.ov.SetYOffset(y)
 	for i, l := range strings.Split(ansi.Strip(m.ov.GetContent()), "\n") {
@@ -1089,7 +1108,9 @@ func (m *model) slashKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	case "tab":
 		m.complete(c)
 	case "enter":
-		if c.arg != "" {
+		// A required argument is filled in first; an optional one
+		// ("[drill]") can be left out, so the command runs as it is.
+		if c.arg != "" && !strings.HasPrefix(c.arg, "[") {
 			m.complete(c)
 			return nil, true
 		}
@@ -1253,9 +1274,15 @@ func (m *model) View() tea.View {
 	if m.overlay {
 		hint := " esc back · pgup/pgdn ↑/↓ scroll · home/end top/bottom"
 		if m.view == "/map" {
-			hint = " ↑/↓ choose · enter practise · esc back · pgup/pgdn scroll"
+			enter := "enter practise"
 			if _, locked := m.s.MapChoice(); locked {
-				hint = " ↑/↓ choose · enter practise anyway · esc back · pgup/pgdn scroll"
+				enter = "enter practise anyway"
+			}
+			// The list scrolls to follow the highlight, so the scroll
+			// keys are left out.
+			hint = " ↑/↓ move · " + enter + " · esc back"
+			if m.s.MapTabs() {
+				hint = " ←/→ tab ·" + hint
 			}
 		}
 		if total, h := m.ov.TotalLineCount(), m.ov.Height(); total > h {

@@ -226,3 +226,23 @@ func TestUnfluentTagged(t *testing.T) {
 		t.Fatalf("UnfluentTagged(c1) = %v, want none", got)
 	}
 }
+
+// A Drill picked by hand may have a second Rep the same day, but Fluency
+// counts at most one Clean rep per day: a second clean maintenance Rep
+// that day doesn't move the next maintenance further out.
+func TestDrillOneCleanRepPerDay(t *testing.T) {
+	const pass = attempts.Pass
+	// Fluent at once on day 0; a second clean Rep that day changes nothing.
+	if s := stateOf(t, reps(rep{0, 0, "k1", pass, true}, rep{0, 2, "k1", pass, true}), "k1"); s.Status != DrillFluent || !s.Due.Equal(dayStart(7)) {
+		t.Errorf("after two clean Reps on day 0: %v, due %v; want fluent, due day 7", s.Status, s.Due)
+	}
+	// A clean maintenance Rep on day 7 moves it to day 28; another that day doesn't.
+	s := stateOf(t, reps(rep{0, 0, "k1", pass, true}, rep{7, 0, "k1", pass, true}, rep{7, 1, "k1", pass, true}), "k1")
+	if s.Status != DrillFluent || !s.Due.Equal(dayStart(28)) {
+		t.Errorf("after two clean maintenance Reps on day 7: %v, due %v; want fluent, due day 28", s.Status, s.Due)
+	}
+	// One that isn't clean still returns it to play, the same day or not.
+	if s := stateOf(t, reps(rep{0, 0, "k1", pass, true}, rep{0, 1, "k1", pass, false}), "k1"); s.Status != DrillLearning {
+		t.Errorf("after a Rep that isn't clean: %v, want learning", s.Status)
+	}
+}

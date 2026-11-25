@@ -1,2 +1,3 @@
 id = "wait-with-timeout"
 title = "Wait for a WaitGroup, with a timeout"
+group = "primitive"

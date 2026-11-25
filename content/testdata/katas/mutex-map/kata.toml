@@ -1,3 +1,4 @@
 id = "mutex-map"
 title = "A mutex-guarded map"
+group = "primitive"
 concepts = ["race-shared-state"]

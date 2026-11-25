@@ -19,6 +19,10 @@ func (s *Session) argChoices(name, query string) []command {
 				all = append(all, command{name: "/practice " + k.ID, show: "  " + k.ID, desc: k.Title, match: k.Title})
 			}
 		}
+	case "/drill":
+		for _, k := range s.catalog.Drills {
+			all = append(all, command{name: "/drill " + k.ID, show: k.ID, desc: k.Title, match: k.Title})
+		}
 	case "/reset":
 		all = s.resetChoices()
 	case "/tutor":

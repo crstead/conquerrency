@@ -1,2 +1,3 @@
 id = "fan-in"
 title = "Fan-in: merge N channels into one"
+group = "pattern"

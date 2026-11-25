@@ -1,2 +1,3 @@
 id = "errgroup-limit"
 title = "errgroup with SetLimit"
+group = "pattern"

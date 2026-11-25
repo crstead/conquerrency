@@ -31,9 +31,18 @@ const drillsDir = "katas"
 type DrillMeta struct {
 	ID       string         `toml:"id"`
 	Title    string         `toml:"title"`
+	Group    string         `toml:"group"`    // GroupPrimitive or GroupPattern
 	Concepts []string       `toml:"concepts"` // optional Concept tags
 	Check    CheckOverrides `toml:"check"`
 }
+
+// The groups a Drill belongs to, as /map lists them: a primitive is one
+// building block (a WaitGroup, a select with a timeout), a pattern combines
+// them (a worker pool, fan-in).
+const (
+	GroupPrimitive = "primitive"
+	GroupPattern   = "pattern"
+)
 
 // Drill is one fully loaded Drill.
 type Drill struct {
@@ -152,6 +161,9 @@ func loadDrill(fsys fs.FS, dir string, c *Catalog) (*Drill, error) {
 	}
 	if k.Title == "" {
 		fail("missing title")
+	}
+	if k.Group != GroupPrimitive && k.Group != GroupPattern {
+		fail("group %q must be %q or %q", k.Group, GroupPrimitive, GroupPattern)
 	}
 	for _, id := range k.Concepts {
 		if _, ok := c.concepts[id]; !ok {

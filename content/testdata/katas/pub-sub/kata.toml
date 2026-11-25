@@ -1,3 +1,4 @@
 id = "pub-sub"
 concepts = ["pub-sub-fanout"]
 title = "Pub/sub with unsubscribe"
+group = "pattern"
