@@ -131,6 +131,13 @@ Open: whether Fluency is needed at all; the next Concepts (proposed: once-lazy-s
 1. Review cards hide the Concept until the Verdict (also in the `/map` Now line, and from the Tutor); first Attempts and `/practice` keep it.
 2. Repeats get a What-if: the Tutor changes one thing about the setup and asks what happens; a missed or wrong one caps the Verdict at partly correct. Tutor prompt and Verdict schema change; `conq selftest --tutor` gets scripted repeats.
 
+### 14. Full names in the map, never cut short (to do)
+At 80 columns the map cuts names with "…": about 11 Concept titles (the longest is 77 characters) and most Drill names (title plus `(id)`, up to 80). Goals:
+1. Every Concept and Drill name shows in full on the map at 80 columns.
+2. Shorten the titles to do it, keeping each one distinct and informative. Detail that won't fit moves into the exercise or Drill itself: a Concept's detail goes in its card and description, and a Drill's in its spec, where agents edit it without relaying content.
+3. Check the layout before renaming. For example, the Drills tab could drop the `(id)` from the row and show it in the panel, if ids still match up elsewhere.
+4. A test fails if any name on the map would be cut at 80 columns, so new content keeps to the limit.
+
 ## Under discussion
 
 Nothing at the moment.
