@@ -3,6 +3,7 @@ package tutor
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -217,5 +218,163 @@ func TestSayDuringADrillRep(t *testing.T) {
 	}
 	if !strings.Contains(r.Prompt, "// MINE") {
 		t.Errorf("prompt lacks the learner's code:\n%s", r.Prompt)
+	}
+}
+
+func TestSystemPromptHidesTheConceptOnAReview(t *testing.T) {
+	f := &fake{name: "codex", replies: []string{"a", "b"}}
+	var c Conversation
+	New(f).Say(context.Background(), &c, input("x"), "hi")
+	if strings.Contains(f.last().System, "Do not name the Concept") {
+		t.Error("a first Attempt is told to hide its Concept")
+	}
+	in := input("x")
+	in.HideConcept = true
+	c = Conversation{}
+	New(f).Say(context.Background(), &c, in, "hi")
+	if s := f.last().System; !strings.Contains(s, "Do not name the Concept") || !strings.Contains(s, "until the Verdict") {
+		t.Errorf("a hidden Review's system prompt doesn't hide the Concept:\n%s", s)
+	}
+}
+
+func TestSystemPromptOnARepeatDescribesTheWhatIf(t *testing.T) {
+	f := &fake{name: "codex", replies: []string{"a", "b"}}
+	var c Conversation
+	New(f).Say(context.Background(), &c, input("x"), "hi")
+	if strings.Contains(f.last().System, "What-if") {
+		t.Error("a first Attempt's system prompt mentions a What-if")
+	}
+	in := input("x")
+	in.Repeat = true
+	c = Conversation{}
+	New(f).Say(context.Background(), &c, in, "hi")
+	if s := f.last().System; !strings.Contains(s, "What-if") || !strings.Contains(s, "one thing") {
+		t.Errorf("a repeat's system prompt lacks the What-if:\n%s", s)
+	}
+}
+
+func TestWhatIfAsksWithASchemaAndParses(t *testing.T) {
+	f := &fake{name: "codex", replies: []string{`{"question":"Q?","expected":"E."}`}}
+	var c Conversation
+	in := input("x")
+	in.Repeat = true
+	w, err := New(f).WhatIf(context.Background(), &c, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w.Question != "Q?" || w.Expected != "E." {
+		t.Errorf("What-if = %+v", w)
+	}
+	if r := f.last(); len(r.Schema) == 0 || !strings.Contains(r.Prompt, "<what_if_request>") {
+		t.Errorf("What-if request lacks schema or tag:\n%s", r.Prompt)
+	}
+}
+
+func TestWhatIfRejectsAnEmptyQuestion(t *testing.T) {
+	f := &fake{name: "codex", replies: []string{`{"question":" ","expected":"E."}`, `{"question":"Q?","expected":""}`, "nope"}}
+	var c Conversation
+	tu := New(f)
+	for range 3 {
+		if _, err := tu.WhatIf(context.Background(), &c, input("x")); err == nil {
+			t.Error("accepted a malformed What-if")
+		}
+	}
+}
+
+func TestSayWhenAWhatIfIsOwed(t *testing.T) {
+	f := &fake{name: "codex", replies: []string{"a", "b"}}
+	var c Conversation
+	in := input("x")
+	in.Repeat, in.WhatIfOwed = true, true
+	New(f).Say(context.Background(), &c, in, "my reasoning")
+	if p := f.last().Prompt; !strings.Contains(p, "<what_if_owed>") {
+		t.Errorf("an owed What-if isn't asked for:\n%s", p)
+	}
+	in.WhatIfOwed = false
+	New(f).Say(context.Background(), &c, in, "more")
+	if strings.Contains(f.last().Prompt, "<what_if_owed>") {
+		t.Error("a What-if asked for when none is owed")
+	}
+}
+
+func TestSplitWhatIf(t *testing.T) {
+	text, w := SplitWhatIf("Right so far.\n\n<what_if>What if Q?</what_if>\n<what_if_expected>E.</what_if_expected>")
+	if text != "Right so far." || w == nil || w.Question != "What if Q?" || w.Expected != "E." {
+		t.Errorf("split = %q, %+v", text, w)
+	}
+	if text, w := SplitWhatIf("Just a reply."); text != "Just a reply." || w != nil {
+		t.Errorf("a plain reply split into %q, %+v", text, w)
+	}
+	if _, w := SplitWhatIf("<what_if> </what_if>"); w != nil {
+		t.Errorf("an empty What-if was accepted: %+v", w)
+	}
+}
+
+func whatIfVerdict(status string) string {
+	return strings.Replace(verdictJSON, `"justification"`, `"what_if":{"status":"`+status+`","note":"n"},"justification"`, 1)
+}
+
+func TestVerdictJudgesTheWhatIf(t *testing.T) {
+	for _, tc := range []struct {
+		status string
+		want   attempts.Outcome
+	}{
+		{"matched", attempts.Pass},
+		{"missed", attempts.Partly},
+		{"wrong", attempts.Partly}, // capped at partly, not failed
+	} {
+		t.Run(tc.status, func(t *testing.T) {
+			f := &fake{name: "codex", replies: []string{whatIfVerdict(tc.status)}}
+			var c Conversation
+			in := input("x")
+			in.Repeat, in.WhatIf = true, &WhatIf{Question: "WHATIF-Q", Expected: "WHATIF-E"}
+			v, err := New(f).Verdict(context.Background(), &c, in, Gates{ChecksPass: true, Reasoned: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if v.Outcome != tc.want || v.WhatIf == nil || v.WhatIf.Status != tc.status {
+				t.Errorf("verdict %+v, want %q", v, tc.want)
+			}
+			if tc.status != "matched" && !slices.ContainsFunc(v.Capped, func(s string) bool { return strings.Contains(s, "What-if") }) {
+				t.Errorf("capped %v doesn't name the What-if", v.Capped)
+			}
+			r := f.last()
+			for _, want := range []string{"WHATIF-Q", "WHATIF-E", "what_if"} {
+				if !strings.Contains(r.Prompt, want) {
+					t.Errorf("verdict request lacks %q", want)
+				}
+			}
+			if !strings.Contains(string(r.Schema), `"what_if"`) {
+				t.Error("schema lacks what_if")
+			}
+		})
+	}
+}
+
+func TestVerdictNeedsTheWhatIfJudgedWhenOneWasAsked(t *testing.T) {
+	f := &fake{name: "codex", replies: []string{verdictJSON, whatIfVerdict("maybe")}}
+	var c Conversation
+	in := input("x")
+	in.WhatIf = &WhatIf{Question: "Q", Expected: "E"}
+	tu := New(f)
+	for range 2 {
+		if _, err := tu.Verdict(context.Background(), &c, in, Gates{true, true}); err == nil {
+			t.Error("accepted a Verdict without a valid What-if judgement")
+		}
+	}
+}
+
+func TestVerdictWithoutAWhatIf(t *testing.T) {
+	f := &fake{name: "codex", replies: []string{whatIfVerdict("missed")}}
+	var c Conversation
+	v, err := New(f).Verdict(context.Background(), &c, input("x"), Gates{true, true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.WhatIf != nil || v.Outcome != attempts.Pass {
+		t.Errorf("a What-if judged though none was asked: %+v", v)
+	}
+	if r := f.last(); strings.Contains(string(r.Schema), "what_if") || strings.Contains(r.Prompt, "What-if") {
+		t.Error("a Verdict without a What-if asks about one")
 	}
 }

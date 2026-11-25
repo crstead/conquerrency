@@ -149,3 +149,33 @@ func TestResetMarkerIsAppendedInOrder(t *testing.T) {
 		t.Error("Graded: want Verdicts and Give up only")
 	}
 }
+
+// The What-if fields are new: records without them still load, and they
+// survive a round trip.
+func TestWhatIfFieldsAreOptional(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "attempts.jsonl")
+	old := `{"exercise":"x","concept":"k","outcome":"pass","started":"2026-11-17T09:00:00Z","ended":"2026-11-17T09:10:00Z"}` + "\n"
+	if err := os.WriteFile(path, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	l, _ := Open(path)
+	a := sample()
+	a.WhatIf, a.WhatIfStatus, a.ConceptHidden = "Q", "missed", true
+	if err := l.Append(a); err != nil {
+		t.Fatal(err)
+	}
+	all, err := l.All()
+	if err != nil || len(all) != 2 {
+		t.Fatalf("all = %+v, err %v", all, err)
+	}
+	if all[0].WhatIf != "" || all[0].WhatIfStatus != "" || all[0].ConceptHidden {
+		t.Errorf("an old record has What-if fields: %+v", all[0])
+	}
+	if !reflect.DeepEqual(all[1], a) {
+		t.Errorf("round trip lost fields: %+v", all[1])
+	}
+	data, _ := os.ReadFile(path)
+	if strings.Count(string(data), `"what_if`) != 2 || !strings.Contains(string(data), `"concept_hidden":true`) {
+		t.Errorf("record lacks the new fields:\n%s", data)
+	}
+}

@@ -298,12 +298,14 @@ type scripted struct {
 	replies []string
 	err     error
 	prompts []string
+	systems []string
 }
 
 func (b *scripted) Name() string { return "fake" }
 
 func (b *scripted) Turn(_ context.Context, r backend.Request) (backend.Response, error) {
 	b.prompts = append(b.prompts, r.Prompt)
+	b.systems = append(b.systems, r.System)
 	if b.err != nil {
 		return backend.Response{}, b.err
 	}
@@ -337,7 +339,7 @@ func TestTutorChatAndVerdict(t *testing.T) {
 	}
 	e.must("/verdict", "Tutor Verdict: pass", "✓ 1.", "INDEPENDENCE\n  independent", "You traced the deadlock yourself", "Mastery ●●○○○ 2/5")
 	last := e.attempts()[1]
-	if last.Outcome != attempts.Pass || last.SelfGraded || last.Tutor != "fake/v1" || last.Independence != "independent" || len(last.Transcript) != 2 {
+	if last.Outcome != attempts.Pass || last.SelfGraded || last.Tutor != "fake/"+tutor.PromptVersion || last.Independence != "independent" || len(last.Transcript) != 2 {
 		t.Fatalf("recorded %+v", last)
 	}
 }

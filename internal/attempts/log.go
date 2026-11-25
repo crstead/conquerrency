@@ -56,17 +56,25 @@ type Message struct {
 
 // Attempt is one recorded try at an exercise.
 type Attempt struct {
-	Exercise      string            `json:"exercise"`
-	Concept       string            `json:"concept"`
-	Outcome       Outcome           `json:"outcome"`
-	SelfGraded    bool              `json:"self_graded,omitempty"`
-	Tutor         string            `json:"tutor,omitempty"` // backend and prompt version of a Tutor Verdict, e.g. "codex/v1"
-	Justification string            `json:"justification,omitempty"`
-	Independence  string            `json:"independence,omitempty"`
-	Transcript    []Message         `json:"transcript,omitempty"`
-	FinalCode     map[string]string `json:"final_code,omitempty"`
-	Started       time.Time         `json:"started"`
-	Ended         time.Time         `json:"ended"`
+	Exercise      string  `json:"exercise"`
+	Concept       string  `json:"concept"`
+	Outcome       Outcome `json:"outcome"`
+	SelfGraded    bool    `json:"self_graded,omitempty"`
+	Tutor         string  `json:"tutor,omitempty"` // backend and prompt version of a Tutor Verdict, e.g. "codex/v1"
+	Justification string  `json:"justification,omitempty"`
+	Independence  string  `json:"independence,omitempty"`
+	// ConceptHidden: a Review whose Concept wasn't named until the
+	// Verdict (ADR 0008).
+	ConceptHidden bool `json:"concept_hidden,omitempty"`
+	// WhatIf is the What-if question the Tutor posed on a repeat, if any;
+	// WhatIfStatus its judgement in the Verdict: matched, missed or wrong
+	// ("" if the Verdict didn't judge it, e.g. self-graded).
+	WhatIf       string            `json:"what_if,omitempty"`
+	WhatIfStatus string            `json:"what_if_status,omitempty"`
+	Transcript   []Message         `json:"transcript,omitempty"`
+	FinalCode    map[string]string `json:"final_code,omitempty"`
+	Started      time.Time         `json:"started"`
+	Ended        time.Time         `json:"ended"`
 }
 
 // Rep is one recorded go at a Drill.

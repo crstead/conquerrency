@@ -29,7 +29,15 @@ type State struct {
 	Started    time.Time          `json:"started"`
 	Transcript []attempts.Message `json:"transcript,omitempty"`
 	Tutor      tutor.Conversation `json:"tutor,omitzero"`
-	Rep        RepState           `json:"rep,omitzero"`
+	// HideConcept: a Review whose Concept stays hidden until the Verdict
+	// (ADR 0008).
+	HideConcept bool `json:"hide_concept,omitempty"`
+	// ConceptShown: the hidden Concept has been shown, with the Rubric for
+	// self-grading, and the Attempt went on.
+	ConceptShown bool `json:"concept_shown,omitempty"`
+	// WhatIf is the What-if the Tutor posed on a repeat, once it has.
+	WhatIf *tutor.WhatIf `json:"what_if,omitempty"`
+	Rep    RepState      `json:"rep,omitzero"`
 }
 
 // RepState is what a Rep in progress needs beyond an Attempt's state.
