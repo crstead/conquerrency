@@ -208,6 +208,8 @@ func (s *Session) roadmap(out io.Writer) {
 	switch {
 	case s.rep != nil:
 		top = nowLine("Drill ", s.rep.k.Title, " ("+s.rep.k.ID+")", width, st)
+	case s.active != nil && s.active.hidden():
+		top = nowLine("a Review", "", "", width, st) // its Concept is named at the Verdict
 	case s.active != nil:
 		k, _ := s.catalog.Concept(s.active.ex.Concept)
 		top = nowLine("an exercise on ", k.Title, "", width, st)
@@ -277,7 +279,7 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, width int, st
 	passed := schedule.Met(h)
 	current, _ := schedule.NextNew(s.curriculum, h)
 	inProgress := ""
-	if s.active != nil {
+	if s.active != nil && !s.active.hidden() {
 		inProgress = s.active.ex.Concept
 	}
 	ms := &s.mapState

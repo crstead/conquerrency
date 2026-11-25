@@ -58,6 +58,28 @@ type active struct {
 	lastRun   string      // output of the latest /run, for the Tutor
 }
 
+// hidden reports whether the Attempt is a Review whose Concept isn't shown
+// until the Verdict (ADR 0008).
+func (a *active) hidden() bool { return a.st.HideConcept && !a.st.ConceptShown }
+
+// repeat reports whether the learner has had a graded Attempt at the
+// active exercise before, anywhere in the history (Resets included).
+func (s *Session) repeat() bool {
+	h, err := s.log.All()
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(h, func(a attempts.Attempt) bool {
+		return a.Exercise == s.active.ex.ID && a.Outcome.Graded()
+	})
+}
+
+// whatIfOwed reports whether a What-if is still to be posed: on a repeat,
+// with a Tutor to pose it.
+func (s *Session) whatIfOwed() bool {
+	return s.tutor != nil && s.active.st.WhatIf == nil && s.repeat()
+}
+
 type grading struct {
 	allowPass bool
 	code      check.Files
@@ -380,7 +402,7 @@ func (s *Session) next(out io.Writer) {
 		return
 	}
 	hint := s.drillHintFor(h) // before the Attempt starts, which moves the next new Concept on
-	s.start(p, out)
+	s.start(p, p.Reason == schedule.DueReview, out)
 	if p.Reason == schedule.UnmetPrerequisite {
 		waiting, _ := s.catalog.Concept(p.For)
 		k, _ := s.catalog.Concept(p.Concept)
@@ -439,7 +461,7 @@ func (s *Session) practice(arg string, out io.Writer) {
 		fmt.Fprintf(out, "No exercises yet for %q.\n", arg)
 		return
 	}
-	s.start(p, out)
+	s.start(p, false, out) // the learner chose the Concept, so it stays named
 }
 
 // match finds Concepts by Topic or Concept id or title: exact first, then
@@ -478,9 +500,11 @@ func (s *Session) listCurriculum(out io.Writer) {
 	}
 }
 
-func (s *Session) start(p schedule.Pick, out io.Writer) {
+// start begins an Attempt at the exercise picked; hide keeps its Concept
+// hidden until the Verdict, for a Review /next offers (ADR 0008).
+func (s *Session) start(p schedule.Pick, hide bool, out io.Writer) {
 	ex, _ := s.catalog.Exercise(p.Exercise)
-	st := workspace.State{Exercise: ex.ID, Concept: ex.Concept, Started: s.now()}
+	st := workspace.State{Exercise: ex.ID, Concept: ex.Concept, Started: s.now(), HideConcept: hide}
 	dir, err := workspace.Create(s.root, ex.Workspace(), st)
 	if err != nil {
 		fmt.Fprintln(out, "Can't create the workspace:", err)
@@ -523,9 +547,16 @@ func (s *Session) describe(note string, out io.Writer) {
 			concept = "Concept: " + k.Title + " · Mastery " + s.text.meter(mastery(st.Mastery))
 		}
 	}
+	if s.active.hidden() {
+		concept = "Review · Concept revealed at the Verdict"
+	}
+	foot := s.text.muted(s.tutorLine())
+	if s.tutor == nil && s.repeat() {
+		foot += "\n" + s.text.muted("You've had this exercise before. With no Tutor there's no What-if: nothing can pose or judge one.")
+	}
 	title, body := ex.Title, ex.Prompt+"\n\n## How to finish\n"+s.howToFinish()
 	block(out, func() string {
-		return s.text.card(title, []string{first, concept}, b) + "\n\n" + s.text.md(body, 0) + "\n\n" + s.text.muted(s.tutorLine()) + "\n"
+		return s.text.card(title, []string{first, concept}, b) + "\n\n" + s.text.md(body, 0) + "\n\n" + foot + "\n"
 	})
 }
 
@@ -550,8 +581,13 @@ func (s *Session) howToFinish() string {
 		}
 	}
 	verdict := "`/verdict` to finish: the Tutor grades your Attempt."
-	if s.tutor == nil {
+	switch {
+	case s.tutor == nil:
 		verdict = "`/verdict` to finish: you grade yourself against the Rubric."
+	case s.active.st.WhatIf != nil:
+		verdict = "Answer the Tutor's What-if in the chat, then `/verdict` to finish: the Tutor grades your Attempt and your answer."
+	case s.repeat():
+		verdict = "`/verdict` to finish. You've had this exercise before, so the Tutor first asks one What-if: answer it in the chat, then `/verdict` again for the Verdict."
 	}
 	if ex.Kind == exercise.Analysis {
 		return strings.Join([]string{
@@ -589,10 +625,20 @@ func (s *Session) chat(ctx context.Context, text string, out io.Writer) {
 		s.chatNote(out, "(No Tutor: your message is kept with the Attempt and counts as stated reasoning. /verdict when ready.)")
 		return
 	}
+	// The shell decides a What-if is owed; the Tutor poses it now only if
+	// this message states the learner's reasoning, else /verdict asks.
+	in.WhatIfOwed = s.whatIfOwed()
 	reply, err := s.tutor.Say(ctx, &a.st.Tutor, in, text)
 	if err != nil {
 		s.tutorFailed(out, err, "Your message is kept and counts as stated reasoning.")
 		return
+	}
+	if in.WhatIfOwed {
+		var w *tutor.WhatIf
+		if reply, w = tutor.SplitWhatIf(reply); w != nil {
+			a.st.WhatIf = w
+			reply = strings.TrimSpace(reply + "\n\nWhat-if: " + w.Question)
+		}
 	}
 	a.st.Transcript = append(a.st.Transcript, attempts.Message{Role: "tutor", Text: reply, At: s.now()})
 	s.chatTurn("tutor", reply)
@@ -607,7 +653,10 @@ func (s *Session) tutorInput() tutor.Input {
 	a := s.active
 	k, _ := s.catalog.Concept(a.ex.Concept)
 	code, _ := workspace.Code(a.dir)
-	in := tutor.Input{Exercise: a.ex, ConceptTitle: k.Title, Code: code, Run: a.lastRun, Transcript: a.st.Transcript}
+	in := tutor.Input{
+		Exercise: a.ex, ConceptTitle: k.Title, Code: code, Run: a.lastRun, Transcript: a.st.Transcript,
+		HideConcept: a.hidden(), Repeat: s.repeat(), WhatIf: a.st.WhatIf,
+	}
 	if o := a.lastCheck; o != nil {
 		in.Check = checkText(o, tutorLines, "", nil)
 	}
@@ -777,9 +826,45 @@ func (s *Session) hasReasoning() bool {
 	return slices.ContainsFunc(s.active.st.Transcript, func(m attempts.Message) bool { return m.Role == "learner" })
 }
 
+// poseWhatIf asks the Tutor for the What-if owed on a repeat and shows it.
+// It reports whether it did; if not, it has said why.
+func (s *Session) poseWhatIf(ctx context.Context, out io.Writer) bool {
+	a := s.active
+	fmt.Fprintln(out, "You've had this exercise before, so the Tutor asks one What-if first…")
+	w, err := s.tutor.WhatIf(ctx, &a.st.Tutor, s.tutorInput())
+	if err != nil {
+		if ctx.Err() != nil {
+			fmt.Fprintln(out, "Cancelled; the Attempt is still active.")
+		} else {
+			fmt.Fprintln(out, "The Tutor couldn't pose a What-if:", err)
+		}
+		return false
+	}
+	a.st.WhatIf = &w
+	text := "What-if: " + w.Question
+	a.st.Transcript = append(a.st.Transcript, attempts.Message{Role: "tutor", Text: text, At: s.now()})
+	s.chatTurn("tutor", text)
+	if err := workspace.Save(a.dir, a.st); err != nil {
+		fmt.Fprintln(out, "Can't save the What-if:", err)
+	}
+	// Shown here even with the chat popup: it's the answer to /verdict.
+	block(out, func() string { return s.text.label("tutor: ", text, true) + "\n" })
+	fmt.Fprintln(out, s.text.muted("Answer it in the chat, then /verdict for the Verdict."))
+	return true
+}
+
 func (s *Session) verdict(ctx context.Context, out io.Writer) {
 	if !s.requireActive(out) {
 		return
+	}
+	// On a repeat, the first /verdict poses the What-if rather than grading.
+	// If the Tutor can't pose it, the learner grades themselves.
+	noTutor := false
+	if s.whatIfOwed() {
+		if s.poseWhatIf(ctx, out) || ctx.Err() != nil {
+			return
+		}
+		noTutor = true
 	}
 	ex := s.active.ex
 	g := &grading{allowPass: true}
@@ -816,16 +901,23 @@ func (s *Session) verdict(ctx context.Context, out io.Writer) {
 		g.allowPass = false
 		fmt.Fprintln(out, "You haven't stated your reasoning in the chat, so the best possible Verdict is partly correct.")
 	}
-	if s.tutor != nil {
+	switch {
+	case noTutor:
+		fmt.Fprintln(out, "Grade yourself instead, or /cancel and try /verdict again.")
+	case s.tutor != nil:
 		gates := tutor.Gates{ChecksPass: ex.Kind != exercise.Construction || s.active.lastCheck.Passed, Reasoned: reasoned}
 		fmt.Fprintln(out, "Asking the Tutor for the Verdict…")
 		v, err := s.tutor.Verdict(ctx, &s.active.st.Tutor, s.tutorInput(), gates)
 		if err == nil {
 			s.showVerdict(v, out)
-			s.end(v.Outcome, ending{
+			how := ending{
 				justification: v.Justification, independence: v.Independence,
 				tutor: s.tutor.Name() + "/" + tutor.PromptVersion, showAnswer: true,
-			}, g.code, out)
+			}
+			if v.WhatIf != nil {
+				how.whatIfStatus = v.WhatIf.Status
+			}
+			s.end(v.Outcome, how, g.code, out)
 			return
 		}
 		if ctx.Err() != nil {
@@ -834,9 +926,10 @@ func (s *Session) verdict(ctx context.Context, out io.Writer) {
 		}
 		fmt.Fprintln(out, "The Tutor couldn't give a Verdict:", err)
 		fmt.Fprintln(out, "Grade yourself instead, or /cancel and try /verdict again.")
-	} else {
+	default:
 		fmt.Fprintln(out, "\nNo Tutor is available, so grade yourself against the Rubric.")
 	}
+	s.revealConcept(out)
 	md := ""
 	if ex.Answer != "" {
 		md += "## Expected answer\n" + ex.Answer + "\n\n"
@@ -845,6 +938,22 @@ func (s *Session) verdict(ctx context.Context, out io.Writer) {
 	s.mdBlock(out, md)
 	s.grading = g
 	fmt.Fprintln(out, "\n"+gradeChoices(g))
+}
+
+// revealConcept names a hidden Review's Concept, at its Verdict, and from
+// then on the Attempt shows it. Self-grading shows the Rubric, so the
+// Concept is revealed even if the learner goes back to the exercise.
+func (s *Session) revealConcept(out io.Writer) {
+	a := s.active
+	if !a.hidden() {
+		return
+	}
+	k, _ := s.catalog.Concept(a.ex.Concept)
+	fmt.Fprintln(out, "\nConcept: "+k.Title)
+	a.st.ConceptShown = true
+	if err := workspace.Save(a.dir, a.st); err != nil {
+		fmt.Fprintln(out, "Can't save the Attempt:", err)
+	}
 }
 
 func gradeChoices(g *grading) string {
@@ -895,19 +1004,33 @@ type ending struct {
 	independence  string
 	tutor         string // backend/prompt version, for Tutor Verdicts
 	showAnswer    bool   // the expected answer wasn't shown during grading
+	whatIfStatus  string // the Tutor's judgement of the What-if, if it judged one
 }
 
 // showVerdict prints a Tutor Verdict.
 func (s *Session) showVerdict(v tutor.Verdict, out io.Writer) {
-	rubric := s.active.ex.Rubric
+	a := s.active
+	rubric := a.ex.Rubric
+	concept := ""
+	if a.hidden() {
+		k, _ := s.catalog.Concept(a.ex.Concept)
+		concept = "Concept: " + k.Title + "\n\n"
+	}
 	block(out, rendered(func(out io.Writer) {
-		fmt.Fprintf(out, "\n%s\n\n", s.text.verdict("Tutor Verdict: "+string(v.Outcome), v.Outcome == attempts.Pass))
+		fmt.Fprintf(out, "\n%s\n\n%s", s.text.verdict("Tutor Verdict: "+string(v.Outcome), v.Outcome == attempts.Pass), concept)
 		fmt.Fprintln(out, s.text.sectionLabel("Rubric", 0))
 		mark := map[string]string{"matched": "✓", "missed": "·", "wrong": "✗"}
 		for _, p := range v.Rubric {
 			fmt.Fprintln(out, s.text.labelled(fmt.Sprintf("  %s %d. ", mark[p.Status], p.Point), rubric[p.Point-1]))
 			if p.Note != "" {
 				fmt.Fprintln(out, s.text.labelled("       ", p.Status+": "+p.Note))
+			}
+		}
+		// The What-if is judged like a Rubric point.
+		if w := v.WhatIf; w != nil && a.st.WhatIf != nil {
+			fmt.Fprintln(out, s.text.labelled("  "+mark[w.Status]+" What-if. ", a.st.WhatIf.Question))
+			if w.Note != "" {
+				fmt.Fprintln(out, s.text.labelled("       ", w.Status+": "+w.Note))
 			}
 		}
 	}))
@@ -942,9 +1065,14 @@ func (s *Session) end(o attempts.Outcome, how ending, code check.Files, out io.W
 		Justification: how.justification,
 		Independence:  how.independence,
 		Tutor:         how.tutor,
+		ConceptHidden: a.st.HideConcept,
+		WhatIfStatus:  how.whatIfStatus,
 		Transcript:    a.st.Transcript,
 		Started:       a.st.Started,
 		Ended:         s.now(),
+	}
+	if a.st.WhatIf != nil {
+		rec.WhatIf = a.st.WhatIf.Question
 	}
 	if a.ex.Kind == exercise.Construction && len(code) > 0 {
 		rec.FinalCode = map[string]string{}

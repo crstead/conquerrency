@@ -11,14 +11,22 @@ For each point, the status is:
 Count only what the learner said or wrote. Points you explained to them are not matched unless they then restated or applied them themselves.
 
 Anything the learner got wrong that the Rubric does not cover goes in "outside_rubric"; it never counts against them.
+{{with .WhatIf}}
+Before this Verdict you posed a What-if:
 
+Question: {{.Question}}
+
+Expected answer: {{.Expected}}
+
+Judge the learner's answer to it in "what_if", like a Rubric point: "matched" if they gave the expected outcome with a reason that holds, "missed" if they didn't answer it or gave no reason, "wrong" if they asserted something that contradicts the expected answer. If you told them its answer, it is not matched. Write its "note" in one short sentence. A What-if that is missed or wrong caps the outcome at "partly correct".
+{{end}}
 Independence is how much of the reasoning was the learner's:
 - "independent": the learner did the reasoning; you at most confirmed facts or asked questions.
 - "helped": your hints carried a significant part of it.
 - "tutor-led": you did most of the work, or the learner demanded and got the answer.
 
 Outcome:
-- "pass": every point matched, and independent.
+- "pass": every point matched{{if .WhatIf}}, the What-if matched{{end}}, and independent.
 - "partly correct": mostly right but a point missed, or helped.
 - "fail": a point wrong, most points missed, or tutor-led.
 {{if not .ChecksPass}}

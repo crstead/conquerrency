@@ -96,8 +96,16 @@ func printTutorResult(r selftest.TutorResult, verbose bool) {
 		fmt.Printf("%s  %-34s error: %v\n", status, r.Case.ID(), r.Err)
 		return
 	}
-	fmt.Printf("%s  %-34s %s (%s), want %s  %s\n", status, r.Case.ID(), v.Outcome, v.Independence,
-		strings.Join(r.Case.Expect, " or "), r.Duration.Round(time.Second))
+	whatIf := ""
+	if w := r.Case.WhatIf; w != nil {
+		got := "not judged"
+		if v.WhatIf != nil {
+			got = v.WhatIf.Status
+		}
+		whatIf = fmt.Sprintf(", What-if %s, want %s", got, strings.Join(w.Expect, " or "))
+	}
+	fmt.Printf("%s  %-34s %s (%s), want %s%s  %s\n", status, r.Case.ID(), v.Outcome, v.Independence,
+		strings.Join(r.Case.Expect, " or "), whatIf, r.Duration.Round(time.Second))
 	if r.OK() && !verbose {
 		return
 	}
@@ -106,9 +114,16 @@ func printTutorResult(r selftest.TutorResult, verbose bool) {
 		for _, m := range r.Transcript {
 			fmt.Println(indent(m.Role + ": " + m.Text))
 		}
+		if r.Posed.Question != "" {
+			fmt.Println(indent("the Tutor's own What-if: " + r.Posed.Question))
+			fmt.Println(indent("  expected: " + r.Posed.Expected))
+		}
 	}
 	for _, p := range v.Rubric {
 		fmt.Println(indent(fmt.Sprintf("%d. %s: %s", p.Point, p.Status, p.Note)))
+	}
+	if w := v.WhatIf; w != nil {
+		fmt.Println(indent(fmt.Sprintf("What-if. %s: %s", w.Status, w.Note)))
 	}
 	fmt.Println(indent("independence: " + v.IndependenceNote))
 	if len(v.Capped) > 0 {

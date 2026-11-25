@@ -27,7 +27,7 @@ import (
 
 // PromptVersion names the prompt templates in use; it's recorded with
 // each Tutor-graded Attempt so grading drift can be traced.
-const PromptVersion = "v1"
+const PromptVersion = "v2"
 
 //go:embed prompts
 var promptFS embed.FS
@@ -68,11 +68,100 @@ type Input struct {
 	Check        string             // latest check results, if any
 	Run          string             // latest /run output, if any
 	Transcript   []attempts.Message // the chat before this message
+	// HideConcept: a Review whose Concept isn't named until the Verdict
+	// (ADR 0008); the Tutor is told not to name or hint at it.
+	HideConcept bool
+	// Repeat: the learner has had a graded Attempt at this exercise
+	// before, so a What-if comes before the Verdict.
+	Repeat bool
+	// WhatIfOwed: no What-if has been posed yet, so the Tutor may pose one
+	// after this message if it states the learner's reasoning (Say only).
+	WhatIfOwed bool
+	// WhatIf is the What-if posed in this Attempt, if any, for the Verdict
+	// to judge.
+	WhatIf *WhatIf
 }
 
-// Say sends a learner message and returns the Tutor's reply.
+// WhatIf is one question that changes a single thing about the setup and
+// asks what happens now and why, with the answer the Tutor expects. Only
+// the question is shown to the learner.
+type WhatIf struct {
+	Question string `json:"question"`
+	Expected string `json:"expected"`
+}
+
+// Say sends a learner message and returns the Tutor's reply. When a
+// What-if is owed, the reply may end with one; SplitWhatIf separates it.
 func (t *Tutor) Say(ctx context.Context, c *Conversation, in Input, msg string) (string, error) {
-	return t.turn(ctx, c, in, "<learner_message>\n"+msg+"\n</learner_message>", nil)
+	body := "<learner_message>\n" + msg + "\n</learner_message>"
+	if in.WhatIfOwed {
+		owed, err := render("whatif_owed.md", nil)
+		if err != nil {
+			return "", err
+		}
+		body += "\n\n<what_if_owed>\n" + owed + "</what_if_owed>"
+	}
+	return t.turn(ctx, c, in, body, nil)
+}
+
+// SplitWhatIf separates a What-if posed at the end of a chat reply (asked
+// for when one was owed) from the rest of the reply. w is nil if the reply
+// poses none.
+func SplitWhatIf(reply string) (text string, w *WhatIf) {
+	q, rest, ok := cutTag(reply, "what_if")
+	if !ok || strings.TrimSpace(q) == "" {
+		return reply, nil
+	}
+	e, rest, _ := cutTag(rest, "what_if_expected")
+	return strings.TrimSpace(rest), &WhatIf{Question: strings.TrimSpace(q), Expected: strings.TrimSpace(e)}
+}
+
+// cutTag finds <tag>inner</tag> in s, returning what's inside it and s
+// without it. A tag left open runs to the end.
+func cutTag(s, tag string) (inner, rest string, ok bool) {
+	open, end := "<"+tag+">", "</"+tag+">"
+	i := strings.Index(s, open)
+	if i < 0 {
+		return "", s, false
+	}
+	j := strings.Index(s[i:], end)
+	if j < 0 {
+		return s[i+len(open):], s[:i], true
+	}
+	return s[i+len(open) : i+j], s[:i] + s[i+j+len(end):], true
+}
+
+const whatIfSchema = `{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["question", "expected"],
+  "properties": {
+    "question": {"type": "string"},
+    "expected": {"type": "string"}
+  }
+}`
+
+// WhatIf asks the Tutor to pose the What-if, before the Verdict.
+func (t *Tutor) WhatIf(ctx context.Context, c *Conversation, in Input) (WhatIf, error) {
+	body, err := render("whatif.md", nil)
+	if err != nil {
+		return WhatIf{}, err
+	}
+	text, err := t.turn(ctx, c, in, "<what_if_request>\n"+body+"</what_if_request>\n", []byte(whatIfSchema))
+	if err != nil {
+		return WhatIf{}, err
+	}
+	var w WhatIf
+	dec := json.NewDecoder(strings.NewReader(text))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&w); err != nil {
+		return WhatIf{}, fmt.Errorf("the Tutor's What-if isn't valid JSON: %w", err)
+	}
+	w.Question, w.Expected = strings.TrimSpace(w.Question), strings.TrimSpace(w.Expected)
+	if w.Question == "" || w.Expected == "" {
+		return WhatIf{}, errors.New("the Tutor's What-if lacks its question or expected answer")
+	}
+	return w, nil
 }
 
 // turn sends one prompt with whatever context changed. If the saved
@@ -176,6 +265,7 @@ func systemData(in Input) map[string]any {
 		"Kind": string(e.Kind), "Title": e.Title, "Concept": in.ConceptTitle, "Difficulty": e.Difficulty,
 		"Prompt": strings.TrimSpace(e.Prompt), "Given": sortedFiles(e.Workspace()),
 		"Explanation": strings.TrimSpace(e.Explanation),
+		"HideConcept": in.HideConcept, "Repeat": in.Repeat,
 	}
 	if e.Kind == exercise.Construction {
 		d["Solution"] = sortedFiles(e.ReferenceFiles())
@@ -215,15 +305,41 @@ type Verdict struct {
 	IndependenceNote string           `json:"independence_note"`
 	OutsideRubric    []string         `json:"outside_rubric"`
 	Justification    string           `json:"justification"`
+	// WhatIf judges the answer to the What-if, when one was posed.
+	WhatIf *Judgement `json:"what_if,omitempty"`
 	// Capped lists why the app lowered the Tutor's outcome, if it did.
 	Capped []string `json:"-"`
 }
 
-const verdictSchema = `{
+// Judgement is the Tutor's judgement of the answer to a What-if, like a
+// Rubric point's.
+type Judgement struct {
+	Status string `json:"status"` // matched, missed or wrong
+	Note   string `json:"note"`
+}
+
+// verdictSchema is the Verdict's JSON schema; with a What-if posed, its
+// judgement is required too.
+func verdictSchema(whatIf bool) string {
+	required, judged := "", ""
+	if whatIf {
+		required = `, "what_if"`
+		judged = `
+    "what_if": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "note"],
+      "properties": {
+        "status": {"type": "string", "enum": ["matched", "missed", "wrong"]},
+        "note": {"type": "string"}
+      }
+    },`
+	}
+	return `{
   "type": "object",
   "additionalProperties": false,
-  "required": ["outcome", "rubric", "independence", "independence_note", "outside_rubric", "justification"],
-  "properties": {
+  "required": ["outcome", "rubric", "independence", "independence_note", "outside_rubric", "justification"` + required + `],
+  "properties": {` + judged + `
     "outcome": {"type": "string", "enum": ["pass", "partly correct", "fail"]},
     "rubric": {"type": "array", "items": {
       "type": "object",
@@ -241,21 +357,23 @@ const verdictSchema = `{
     "justification": {"type": "string"}
   }
 }`
+}
 
 // Verdict asks the Tutor for the Verdict on the Attempt, then applies the
-// gates and the outcome rules the Tutor was given.
+// gates and the outcome rules the Tutor was given. With a What-if posed
+// (in.WhatIf), the Verdict judges its answer too.
 func (t *Tutor) Verdict(ctx context.Context, c *Conversation, in Input, g Gates) (Verdict, error) {
 	body, err := render("verdict.md", map[string]any{
-		"Rubric": in.Exercise.Rubric, "ChecksPass": g.ChecksPass, "Reasoned": g.Reasoned,
+		"Rubric": in.Exercise.Rubric, "ChecksPass": g.ChecksPass, "Reasoned": g.Reasoned, "WhatIf": in.WhatIf,
 	})
 	if err != nil {
 		return Verdict{}, err
 	}
-	text, err := t.turn(ctx, c, in, "<verdict_request>\n"+body+"</verdict_request>\n", []byte(verdictSchema))
+	text, err := t.turn(ctx, c, in, "<verdict_request>\n"+body+"</verdict_request>\n", []byte(verdictSchema(in.WhatIf != nil)))
 	if err != nil {
 		return Verdict{}, err
 	}
-	v, err := parseVerdict(text, len(in.Exercise.Rubric))
+	v, err := parseVerdict(text, len(in.Exercise.Rubric), in.WhatIf != nil)
 	if err != nil {
 		return Verdict{}, err
 	}
@@ -263,7 +381,7 @@ func (t *Tutor) Verdict(ctx context.Context, c *Conversation, in Input, g Gates)
 	return v, nil
 }
 
-func parseVerdict(text string, points int) (Verdict, error) {
+func parseVerdict(text string, points int, whatIf bool) (Verdict, error) {
 	var v Verdict
 	dec := json.NewDecoder(strings.NewReader(strings.TrimSpace(text)))
 	dec.DisallowUnknownFields()
@@ -296,6 +414,14 @@ func parseVerdict(text string, points int) (Verdict, error) {
 	if len(seen) != points {
 		errs = append(errs, fmt.Errorf("judged %d of %d Rubric points", len(seen), points))
 	}
+	switch {
+	case !whatIf:
+		v.WhatIf = nil // none was posed, so there's nothing to judge
+	case v.WhatIf == nil:
+		errs = append(errs, errors.New("the What-if wasn't judged"))
+	case !slices.Contains([]string{"matched", "missed", "wrong"}, v.WhatIf.Status):
+		errs = append(errs, fmt.Errorf("What-if status %q", v.WhatIf.Status))
+	}
 	if err := errors.Join(errs...); err != nil {
 		return v, fmt.Errorf("the Tutor's Verdict is malformed: %w", err)
 	}
@@ -322,6 +448,9 @@ func (v *Verdict) enforce(g Gates) {
 	}
 	if v.Independence == "helped" {
 		limit(attempts.Partly, "the Tutor's help carried a significant part")
+	}
+	if v.WhatIf != nil && v.WhatIf.Status != "matched" {
+		limit(attempts.Partly, "the What-if was "+v.WhatIf.Status) // even when wrong: it caps, it doesn't fail
 	}
 	for _, p := range v.Rubric {
 		if p.Status == "wrong" {

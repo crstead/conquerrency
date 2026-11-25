@@ -50,7 +50,7 @@ A typical session:
 1. `/drill` to warm up with a few Drills (suggested once a day).
 2. `/next` for the next Exercise: a due Review, or a new Concept once its prerequisites are passed.
 3. Edit the files in `./workspace/<id>/` in your editor, and run `/check` (or `/run` to watch what the program does).
-4. Explain your reasoning to the Tutor in the chat, then `/verdict`.
+4. Explain your reasoning to the Tutor in the chat, then `/verdict`. On an exercise you've done before, the Tutor first asks one What-if (one thing about the setup changed: what happens now, and why?); answer it, then `/verdict` again. A Review doesn't name its Concept until the Verdict.
 
 | | |
 |---|---|
