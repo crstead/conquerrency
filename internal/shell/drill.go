@@ -75,6 +75,10 @@ func (s *Session) handleRep(ctx context.Context, cmd, line, msg string, out io.W
 		fmt.Fprintln(out, s.text.muted("Drill session ended; the Rep counted as skipped."))
 		return false
 	case "/drill":
+		if id := strings.TrimSpace(strings.TrimPrefix(line, cmd)); id != "" {
+			s.pickDrill(id, out)
+			return true
+		}
 		fmt.Fprintf(out, "You're in a Drill session already: %s is active.\n", s.rep.k.ID)
 	default:
 		return false
@@ -85,14 +89,19 @@ func (s *Session) handleRep(ctx context.Context, cmd, line, msg string, out io.W
 // drillSession starts a Drill session: Reps one after the other until
 // you do something else (see schedule.DrillSession). When only Drills
 // skipped today are left, it offers them again, so you're never locked
-// out.
-func (s *Session) drillSession(out io.Writer) {
+// out. With a Drill's id, it starts with a Rep of that one (see
+// pickDrill).
+func (s *Session) drillSession(id string, out io.Writer) {
 	if s.active != nil {
 		fmt.Fprintf(out, "%s is still active: finish it with /verdict, /skip or /giveup first. A Drill session comes before your main practice.\n", s.active.ex.ID)
 		return
 	}
 	if len(s.drills) == 0 {
 		fmt.Fprintln(out, "There are no Drills yet.")
+		return
+	}
+	if id != "" {
+		s.pickDrill(id, out)
 		return
 	}
 	states, ok := s.drillStates(out)
@@ -125,6 +134,38 @@ func (s *Session) drillSession(out io.Writer) {
 		return
 	}
 	s.startRep(picks[0], 0, since, out)
+}
+
+// pickDrill starts a Rep of the Drill you chose, by /drill <id> or on the
+// map, even one done today: you asked for it, and Fluency still counts at
+// most one Clean rep a day. During a Rep, that Rep ends as a skip first;
+// either way the Drill session goes on after the chosen Rep, as usual.
+func (s *Session) pickDrill(id string, out io.Writer) {
+	k, ok := s.catalog.Drill(id)
+	if !ok {
+		fmt.Fprintf(out, "No Drill %q. /drill then a space lists them.\n", id)
+		return
+	}
+	states, ok := s.drillStates(out)
+	if !ok {
+		return
+	}
+	done, since := 0, startOfDay(s.now())
+	if r := s.rep; r != nil {
+		if r.k.ID == id {
+			fmt.Fprintf(out, "%s is the Rep you're on already.\n", drillName(k))
+			return
+		}
+		done, since = r.st.Rep.Done+1, r.st.Rep.Since
+		if !s.endRep(attempts.Skip, io.Discard, false) {
+			fmt.Fprintln(out, "Couldn't end the Rep, so it goes on.")
+			return
+		}
+		fmt.Fprintln(out, s.text.muted(drillName(r.k)+" skipped; it counts for nothing."))
+	}
+	// Any Rep of a Fluent Drill is a maintenance Rep (schedule.DrillStates).
+	maintenance := drillState(states, id).Status == schedule.DrillFluent
+	s.startRep(schedule.RepPick{Drill: id, Maintenance: maintenance}, done, since, out)
 }
 
 // drillPicks is what a Drill session offers now, given since (see

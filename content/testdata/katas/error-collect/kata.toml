@@ -1,3 +1,4 @@
 id = "error-collect"
 concepts = ["errgroup-first-error"]
 title = "Run tasks in parallel and join every error"
+group = "primitive"

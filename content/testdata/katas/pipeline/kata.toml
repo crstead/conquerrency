@@ -1,3 +1,4 @@
 id = "pipeline"
 concepts = ["pipeline-cancel"]
 title = "A three-stage pipeline cancelled by ctx"
+group = "pattern"

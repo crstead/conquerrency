@@ -70,9 +70,9 @@ func (s DrillState) DueAt(now time.Time) bool {
 //
 // A Drill is Fluent after Clean reps on FluentDays different days, or at
 // once if its very first Rep is clean. A maintenance Rep (any Rep of a
-// Fluent Drill) that's clean moves the next one further out; one that isn't
-// returns the Drill to play, where it needs Clean reps on FluentDays days
-// again. Started Drills that aren't Fluent are learning, however many.
+// Fluent Drill) that's clean moves the next one further out, at most once
+// a day; one that isn't returns the Drill to play, where it needs Clean
+// reps on FluentDays days again. Started Drills that aren't Fluent are learning, however many.
 func DrillStates(drills []Drill, reps []attempts.Rep, loc *time.Location) []DrillState {
 	byID := map[string]*DrillState{}
 	days := map[string]map[time.Time]bool{} // clean days since going into play
@@ -93,10 +93,14 @@ func DrillStates(drills []Drill, reps []attempts.Rep, loc *time.Location) []Dril
 		clean := r.Clean && r.Outcome == attempts.Pass
 
 		if s.Status == DrillFluent {
-			if clean {
+			switch {
+			case clean && startOfDay(r.Ended, loc).Equal(startOfDay(s.Since, loc)):
+				// At most one clean Rep a day counts: a second one the
+				// same day (a Drill picked by hand) changes nothing.
+			case clean:
 				s.level = min(s.level+1, len(MaintenanceIntervals)-1)
 				s.Since = r.Ended
-			} else {
+			default:
 				s.Status, s.level, s.Since, s.CleanDays = DrillLearning, 0, time.Time{}, 0
 				days[r.Drill] = nil
 			}

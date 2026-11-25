@@ -1,2 +1,3 @@
 id = "done-channel"
 title = "Close a done channel to stop many goroutines"
+group = "primitive"

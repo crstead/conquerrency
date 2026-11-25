@@ -1,2 +1,3 @@
 id = "select-priority"
 title = "Prefer a high-priority channel in select"
+group = "primitive"

@@ -54,7 +54,7 @@ A typical session:
 
 | | |
 |---|---|
-| Start | `/next` · `/practice <topic\|concept>` · `/drill` |
+| Start | `/next` · `/practice <topic\|concept>` · `/drill [drill]` |
 | During a task | `/check` · `/run` · `/verdict` · `/skip` · `/giveup` |
 | Any time | `/map` · `/stats` · `/reference` · `/tutor [codex\|claude\|none]` · `/help` · `/quit` |
 

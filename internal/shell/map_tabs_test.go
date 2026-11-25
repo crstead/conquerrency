@@ -1,0 +1,399 @@
+package shell
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/crstead/conquerrency/internal/attempts"
+	"github.com/crstead/conquerrency/internal/exercise"
+)
+
+var (
+	keyLeft  = tea.KeyPressMsg{Code: tea.KeyLeft}
+	keyRight = tea.KeyPressMsg{Code: tea.KeyRight}
+	keyDown  = tea.KeyPressMsg{Code: tea.KeyDown}
+	keyUp    = tea.KeyPressMsg{Code: tea.KeyUp}
+	keyEnter = tea.KeyPressMsg{Code: tea.KeyEnter}
+)
+
+// openMap is /map as newly opened.
+func (e *env) openMap() string {
+	e.t.Helper()
+	e.s.MapReset()
+	return e.do("/map")
+}
+
+// lineWith is the line of out that contains want.
+func lineWith(t *testing.T, out, want string) string {
+	t.Helper()
+	for _, l := range strings.Split(out, "\n") {
+		if strings.Contains(l, want) {
+			return l
+		}
+	}
+	t.Fatalf("no line with %q:\n%s", want, out)
+	return ""
+}
+
+// panelOf is the map's panel: the last lines of the last map drawn.
+func (e *env) panelOf(out string) string {
+	e.t.Helper()
+	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
+	n := e.s.MapPanelLines()
+	if n == 0 || n > len(lines) {
+		e.t.Fatalf("panel of %d lines in %d", n, len(lines))
+	}
+	return strings.Join(lines[len(lines)-n:], "\n")
+}
+
+// drillLine is the row of the Drill on the Drills tab, by its id.
+func drillLine(t *testing.T, out string, id string) string {
+	t.Helper()
+	for _, l := range strings.Split(out, "\n") {
+		if strings.Contains(l, "("+id+")") && !strings.HasPrefix(ansi.Strip(l), "Now:") && strings.HasPrefix(ansi.Strip(l), " ") {
+			return l
+		}
+	}
+	t.Fatalf("no row for %s:\n%s", id, out)
+	return ""
+}
+
+// Idle, the map's top line is the Drills bar; during a Rep it says which
+// Drill is in progress, and during an exercise which Concept, never the
+// exercise (ADR 0003).
+func TestMapNowLine(t *testing.T) {
+	e := drillEnv(t)
+	out := e.openMap()
+	if !strings.Contains(out, "DRILLS  [") || !strings.Contains(out, "/drill practises them") || strings.Contains(out, "Now:") {
+		t.Errorf("idle map's top:\n%s", out)
+	}
+	e.do("/drill")
+	out = e.openMap()
+	if first := strings.Split(out, "\n")[0]; !strings.HasPrefix(first, "Now: Drill "+e.s.rep.k.Title[:12]) || !strings.HasSuffix(first, " ("+e.s.rep.k.ID+") · Esc returns to it") {
+		t.Errorf("top line during a Rep: %q", first)
+	}
+	if strings.Contains(out, "DRILLS  [") {
+		t.Error("the Drills bar shows during a Rep")
+	}
+	e.do("/next") // ends the Drill session, starts an exercise
+	ex := e.s.active.ex
+	k, _ := e.cat.Concept(ex.Concept)
+	out = e.openMap()
+	if first := strings.Split(out, "\n")[0]; first != "Now: an exercise on "+k.Title+" · Esc returns to it" {
+		t.Errorf("top line during an exercise: %q", first)
+	}
+	if strings.Contains(out, ex.ID) || strings.Contains(out, ex.Title) || strings.Contains(out, "DRILLS  [") {
+		t.Error("the map names the exercise, or shows the Drills bar, during an exercise")
+	}
+	if l := lineWith(t, out, "  "+k.Title); !strings.HasSuffix(l, "in progress") {
+		t.Errorf("the exercise's Concept row: %q", l)
+	}
+	if n := strings.Count(out, "in progress"); n != 1 {
+		t.Errorf("%d rows are in progress", n)
+	}
+}
+
+// The map has two tabs: it opens on Concepts, or on Drills during a Rep.
+func TestMapTabs(t *testing.T) {
+	e := drillEnv(t)
+	out := e.openMap()
+	if !strings.Contains(out, "[Concepts]  Drills") || !strings.Contains(out, "1 · PRIMITIVES") || strings.Contains(out, "(wait-for-all)") {
+		t.Errorf("the map doesn't open on Concepts:\n%s", out)
+	}
+	e.s.MapTab(1)
+	out = e.do("/map")
+	if !strings.Contains(out, " Concepts  [Drills]") || strings.Contains(out, "1 · PRIMITIVES") || !strings.Contains(out, "(wait-for-all)") {
+		t.Errorf("the Drills tab:\n%s", out)
+	}
+	e.s.MapTab(1) // already the last
+	if out := e.do("/map"); !strings.Contains(out, "[Drills]") {
+		t.Error("moved past the last tab")
+	}
+	e.do("/drill")
+	out = e.openMap()
+	if !strings.Contains(out, "[Drills]") {
+		t.Errorf("the map doesn't open on Drills during a Rep:\n%s", out)
+	}
+	if l := drillLine(t, out, e.s.rep.k.ID); !strings.HasPrefix(l, " ▸ ") || !strings.Contains(l, "now") {
+		t.Errorf("the active Drill's row: %q", l)
+	}
+	if line, _ := e.s.MapChoice(); line != "/drill "+e.s.rep.k.ID {
+		t.Errorf("choice during a Rep = %q", line)
+	}
+	// Without Drills there are no tabs.
+	if out := newEnv(t).openMap(); strings.Contains(out, "Drills]") || strings.Contains(out, "[Concepts]") {
+		t.Errorf("tabs without Drills:\n%s", out)
+	}
+}
+
+// The Drills tab lists every Drill in katas.toml order, under Primitives
+// and Patterns.
+func TestMapDrillsGrouped(t *testing.T) {
+	e := drillEnv(t)
+	e.s.MapReset()
+	e.s.MapTab(1)
+	out := e.do("/map")
+	prim, pat := strings.Index(out, " PRIMITIVES "), strings.Index(out, " PATTERNS ")
+	if prim < 0 || pat < prim {
+		t.Fatalf("no Primitives then Patterns headings:\n%s", out)
+	}
+	last := map[string]int{}
+	for _, k := range e.cat.Drills {
+		i := strings.Index(out, "("+k.ID+")")
+		if i < 0 {
+			t.Errorf("%s isn't listed", k.ID)
+			continue
+		}
+		if in := i > pat; in != (k.Group == exercise.GroupPattern) {
+			t.Errorf("%s is under the wrong heading", k.ID)
+		}
+		if i < last[k.Group] {
+			t.Errorf("%s is out of katas.toml order", k.ID)
+		}
+		last[k.Group] = i
+	}
+	if !strings.Contains(lineWith(t, out, " PRIMITIVES "), "0 of ") {
+		t.Errorf("Primitives heading: %q", lineWith(t, out, " PRIMITIVES "))
+	}
+}
+
+// drillHistory gives a Drill of each status.
+func drillHistory(e *env) {
+	e.addRep("wait-for-all", attempts.Pass, true, 2) // fluent at once
+	e.addRep("ping-pong", attempts.GiveUp, false, 3) // learning,
+	e.addRep("ping-pong", attempts.Pass, true, 1)    // clean on one day
+	e.addRep("generator", attempts.Pass, true, 8)    // fluent, due yesterday
+	e.addRep("detect-closed", attempts.GiveUp, false, 0)
+	e.addRep("fan-in", attempts.Pass, true, 0) // fluent, today
+}
+
+// Each Drill row has a status note.
+func TestMapDrillNotes(t *testing.T) {
+	e := drillEnv(t)
+	drillHistory(e)
+	e.s.MapReset()
+	e.s.MapTab(1)
+	out := e.do("/map")
+	for id, want := range map[string][]string{
+		"wait-for-all":   {"✔", "fluent · maintenance in 5 days"},
+		"ping-pong":      {"●", "passed first try on 1 of 3 days"},
+		"generator":      {"↻", "due for maintenance"},
+		"detect-closed":  {"●", "passed first try on 0 of 3 days · today"},
+		"fan-in":         {"✔", "fluent · maintenance", "· today"},
+		"buffered-queue": {"○", "new"},
+	} {
+		l := drillLine(t, out, id)
+		for _, w := range want {
+			if !strings.Contains(l, w) {
+				t.Errorf("%s's row lacks %q: %q", id, w, l)
+			}
+		}
+	}
+	if l := drillLine(t, out, "ping-pong"); strings.Contains(l, "today") {
+		t.Errorf("ping-pong is done today: %q", l)
+	}
+	// The legend explains the glyphs.
+	lines := strings.Split(strings.TrimRight(out, "\n "), "\n")
+	if l := lines[len(lines)-1]; !strings.Contains(l, "✔ fluent") || !strings.Contains(l, "↻ due") || !strings.Contains(l, "○ new") {
+		t.Errorf("legend: %q", l)
+	}
+}
+
+// The panel shows the highlighted Drill's status in words, its Concepts
+// by title and, if it's fluent, its next maintenance.
+func TestMapDrillPanel(t *testing.T) {
+	e := drillEnv(t)
+	drillHistory(e)
+	e.s.MapReset()
+	e.s.MapTab(1)
+	e.do("/map")
+	sel := func(id string) string {
+		e.t.Helper()
+		ids := e.cat.DrillIDs()
+		cur, _ := e.s.MapChoice()
+		e.s.MapMove(slices.Index(ids, id) - slices.Index(ids, strings.TrimPrefix(cur, "/drill ")))
+		if line, _ := e.s.MapChoice(); line != "/drill "+id {
+			// Grouping reorders the rows; walk to it.
+			e.s.MapMove(-len(ids))
+			for range len(ids) {
+				if line, _ := e.s.MapChoice(); line == "/drill "+id {
+					break
+				}
+				e.s.MapMove(1)
+			}
+		}
+		return e.panelOf(e.do("/map"))
+	}
+	p := sel("wait-for-all")
+	for _, w := range []string{"Start N goroutines and wait for them (wait-for-all)", "Fluent", "Concepts: WaitGroup fan-in with close", "Next maintenance: Sun 22 Nov (in 5 days)"} {
+		if !strings.Contains(p, w) {
+			t.Errorf("wait-for-all's panel lacks %q:\n%s", w, p)
+		}
+	}
+	h := strings.Count(p, "\n")
+	p = sel("ping-pong")
+	for _, w := range []string{"(ping-pong)", "Learning · passed first try on 1 of 3 days", "Concepts: none tagged"} {
+		if !strings.Contains(p, w) {
+			t.Errorf("ping-pong's panel lacks %q:\n%s", w, p)
+		}
+	}
+	if strings.Contains(p, "Next maintenance") {
+		t.Errorf("a learning Drill's panel gives a maintenance date:\n%s", p)
+	}
+	if strings.Count(p, "\n") != h {
+		t.Error("the panel's height changed")
+	}
+	p = sel("generator")
+	for _, w := range []string{"Due for maintenance", "Concepts: Closing and ranging over channels", "Next maintenance: due now"} {
+		if !strings.Contains(p, w) {
+			t.Errorf("generator's panel lacks %q:\n%s", w, p)
+		}
+	}
+	if p = sel("detect-closed"); !strings.Contains(p, "had its Rep today") {
+		t.Errorf("detect-closed's panel:\n%s", p)
+	}
+	if p = sel("buffered-queue"); !strings.Contains(p, "New") {
+		t.Errorf("buffered-queue's panel:\n%s", p)
+	}
+}
+
+// ←/→ (and h/l) switch tabs, each keeping its own highlight; ↑/↓ move
+// within the tab, and Enter on a Drill starts a Rep of it.
+func TestMapTabKeys(t *testing.T) {
+	e := drillEnv(t)
+	u := newTUI(t, e)
+	u.update(tea.WindowSizeMsg{Width: 90, Height: 40})
+	u.send("/map")
+	if !strings.Contains(u.screen(), "←/→ tab") || !strings.Contains(u.screen(), "enter practise") {
+		t.Errorf("hint bar:\n%s", u.screen())
+	}
+	u.key(keyDown)
+	u.key(keyDown)
+	concept, _ := e.s.MapChoice()
+	u.key(keyRight)
+	if !strings.Contains(u.m.ov.GetContent(), "(wait-for-all)") {
+		t.Fatal("→ didn't open the Drills tab")
+	}
+	u.key(keyDown)
+	u.key(tea.KeyPressMsg{Code: 'j', Text: "j"})
+	drill, _ := e.s.MapChoice()
+	if !strings.HasPrefix(drill, "/drill ") {
+		t.Fatalf("choice on the Drills tab = %q", drill)
+	}
+	u.key(tea.KeyPressMsg{Code: 'h', Text: "h"})
+	if got, _ := e.s.MapChoice(); got != concept {
+		t.Errorf("back on Concepts the highlight is %q, not %q", got, concept)
+	}
+	if !strings.Contains(ansi.Strip(u.m.ov.GetContent()), "1 · PRIMITIVES") {
+		t.Error("h didn't go back to Concepts")
+	}
+	u.key(keyLeft) // already the first
+	u.key(tea.KeyPressMsg{Code: 'l', Text: "l"})
+	if got, _ := e.s.MapChoice(); got != drill {
+		t.Errorf("back on Drills the highlight is %q, not %q", got, drill)
+	}
+	u.key(keyEnter)
+	if u.m.overlay {
+		t.Fatal("Enter didn't close the map")
+	}
+	if e.s.rep == nil || "/drill "+e.s.rep.k.ID != drill {
+		t.Fatalf("Enter didn't start a Rep of the highlighted Drill (%s)", drill)
+	}
+	// Opened during the Rep, the map starts on Drills, on the active one.
+	u.send("/map")
+	if got, _ := e.s.MapChoice(); got != drill {
+		t.Errorf("during the Rep the highlight starts on %q", got)
+	}
+}
+
+// No row moves as the highlight does, on either tab; on Concepts every
+// level is shown in full, so crossing into one not reached yet moves
+// nothing either.
+func TestMapRowsAreFixed(t *testing.T) {
+	e := prereqEnv(t)
+	u := newTUI(t, e)
+	u.update(tea.WindowSizeMsg{Width: 100, Height: 60})
+	u.send("/map")
+	rows := func() string {
+		return strings.ReplaceAll(ansi.Strip(u.m.ov.GetContent()), " ▸ ", "   ")
+	}
+	before, height := rows(), len(u.screenLines())
+	if !strings.Contains(before, "2 · PATTERNS") || !strings.Contains(lineWith(t, before, "2 · PATTERNS"), "8 Concepts") {
+		t.Fatalf("no level 2:\n%s", before)
+	}
+	for i := range 8 { // into level 2, which isn't reached
+		u.key(keyDown)
+		if after := rows(); after != before {
+			t.Fatalf("rows moved after %d down:\n%s\nthen\n%s", i+1, before, after)
+		}
+		if len(u.screenLines()) != height {
+			t.Fatal("the screen changed height")
+		}
+	}
+	if !strings.HasPrefix(ansi.Strip(u.m.ov.GetContent())[strings.Index(ansi.Strip(u.m.ov.GetContent()), " ▸ "):], " ▸ ") {
+		t.Fatal("no highlight")
+	}
+	id, _ := e.s.MapChoice()
+	k, _ := e.cat.Concept(strings.TrimPrefix(id, "/practice "))
+	if k.Level != 2 {
+		t.Errorf("the highlight is on level %d, not 2", k.Level)
+	}
+
+	d := drillEnv(t)
+	drillHistory(d)
+	u = newTUI(t, d)
+	u.update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	u.send("/map")
+	u.key(keyRight)
+	before, height = rows(), len(u.screenLines())
+	panel := strings.Join(u.m.ovPanel, "\n")
+	if panel == "" {
+		t.Fatal("the Drills tab's panel isn't pinned")
+	}
+	for i := range len(d.cat.Drills) {
+		u.key(keyDown)
+		if after := rows(); after != before {
+			t.Fatalf("Drill rows moved after %d down", i+1)
+		}
+		if len(u.screenLines()) != height || len(u.m.ovPanel) != strings.Count(panel, "\n")+1 {
+			t.Fatal("the screen or panel changed height")
+		}
+	}
+	if !strings.Contains(u.screen(), "▸") {
+		t.Errorf("the highlight is off screen:\n%s", u.screen())
+	}
+}
+
+// Green means passed: a started Concept without a pass since its latest
+// Reset has a grey ●, and on the Drills tab only fluent Drills are green.
+func TestMapGreenMeansPassed(t *testing.T) {
+	e := drillEnv(t)
+	e.s.text.styled.Store(true)
+	e.do("/practice channels")
+	e.do("/giveup") // buffered-vs-unbuffered started, not passed
+	e.add(e.cat.ForConcept("waitgroup-fan-in")[0], attempts.Pass, 1, 0)
+	drillHistory(e)
+	out := e.openMap()
+	grey, green := mutedStyle.Render(glyphActive), goodStyle.Render(glyphActive)
+	if l := lineWith(t, out, "Buffered vs unbuffered blocking"); !strings.Contains(l, grey) || strings.Contains(l, green) {
+		t.Errorf("started, not passed: %q", l)
+	}
+	if l := lineWith(t, out, "WaitGroup fan-in with close"); !strings.Contains(l, green) {
+		t.Errorf("passed: %q", l)
+	}
+	if l := lineWith(t, out, "top Mastery"); !strings.Contains(l, green+faintStyle.Render(" passed")) || !strings.Contains(l, grey+faintStyle.Render(" not passed yet")) {
+		t.Errorf("legend: %q", l)
+	}
+	e.s.MapTab(1)
+	out = e.do("/map")
+	if l := drillLine(t, out, "wait-for-all"); !strings.Contains(l, goodStyle.Render(glyphTop)) {
+		t.Errorf("fluent Drill: %q", l)
+	}
+	if l := drillLine(t, out, "ping-pong"); !strings.Contains(l, grey) || strings.Contains(l, green) {
+		t.Errorf("learning Drill: %q", l)
+	}
+}

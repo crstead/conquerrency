@@ -1,2 +1,3 @@
 id = "sync-map"
 title = "A concurrent cache with sync.Map and LoadOrStore"
+group = "primitive"

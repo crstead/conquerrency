@@ -1,3 +1,4 @@
 id = "circuit-breaker"
 concepts = ["circuit-breaker-state"]
 title = "A circuit breaker"
+group = "pattern"
