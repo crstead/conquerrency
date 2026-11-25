@@ -88,7 +88,7 @@ type mapState struct {
 	panel    int    // the last lines of the last map drawn that are its panel
 	head     int    // the first lines of the last map drawn: the Now line and the tabs
 	confirm  string // a locked Concept Enter was pressed on once
-	waiting  string // a Drill Enter was pressed on with an exercise open
+	waiting  string // a row Enter was pressed on once with an exercise open
 }
 
 // MapReset puts the highlights back where they start, for a newly opened
@@ -145,14 +145,24 @@ func (s *Session) MapChoice() (line string, locked bool) {
 }
 
 // MapConfirm asks before practising the highlighted locked Concept: the
-// first Enter on it only arms the question, shown in the panel. A Drill
-// waits for an open exercise, which the panel says. It reports whether
-// Enter should go ahead.
+// first Enter on it only arms the question, shown in the panel. With an
+// exercise open, the first Enter on any row asks too, and the second
+// skips the exercise before the pick starts (one question covers a locked
+// Concept as well). It reports whether Enter should go ahead.
 func (s *Session) MapConfirm() bool {
 	ms := &s.mapState
-	if ms.tab == tabDrills && s.active != nil {
-		ms.waiting = ms.drill
-		return false
+	if s.active != nil {
+		row := ms.selected
+		if ms.tab == tabDrills {
+			row = ms.drill
+		}
+		if ms.waiting != row {
+			ms.waiting, ms.confirm = row, ""
+			return false
+		}
+		ms.waiting = ""
+		s.skipForPick = true
+		return true
 	}
 	if ms.tab == tabDrills || !ms.locked[ms.selected] || ms.confirm == ms.selected {
 		ms.confirm = ""
@@ -160,6 +170,12 @@ func (s *Session) MapConfirm() bool {
 	}
 	ms.confirm = ms.selected
 	return false
+}
+
+// skipAsk is the panel's question when Enter is pressed on a row with an
+// exercise open.
+func (s *Session) skipAsk() string {
+	return "Enter again to skip " + s.active.ex.ID + " and start this · Esc cancels"
 }
 
 // MapCancel drops a pending "practise anyway?" question, reporting
@@ -354,6 +370,9 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, width int, st
 		if k.ID == inProgress && !r.locked { // a locked one stays just locked
 			r.note, r.noteStyle = "in progress", nowStyle
 		}
+		if ms.waiting == k.ID && s.active != nil {
+			r.status, r.statusStyle = s.skipAsk(), dueStyle
+		}
 		// Every name here is a row of the map.
 		var needs []string
 		for _, id := range k.Requires {
@@ -508,7 +527,7 @@ func (s *Session) drillsTab(out io.Writer, states []schedule.DrillState, width i
 				r.needs = "Concepts: " + strings.Join(titles, " · ")
 			}
 			if ms.waiting == k.ID && s.active != nil {
-				r.status, r.statusStyle = "Finish "+s.active.ex.ID+" first: /verdict, /skip or /giveup · Esc cancels", dueStyle
+				r.status, r.statusStyle = s.skipAsk(), dueStyle
 			}
 			rows[gi] = append(rows[gi], r)
 			ms.drills = append(ms.drills, k.ID)

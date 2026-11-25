@@ -440,9 +440,23 @@ func TestMapTabsStayAtTheTop(t *testing.T) {
 	}
 }
 
-// With an exercise open, Enter on a Drill doesn't start it: the map stays
-// open and the panel says to finish the exercise first; moving on clears it.
-func TestMapDrillWaitsForTheExercise(t *testing.T) {
+// skipped reports whether the log holds a skip of exercise id.
+func skipped(t *testing.T, e *env, id string) bool {
+	t.Helper()
+	h, err := e.log.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return slices.ContainsFunc(h, func(a attempts.Attempt) bool {
+		return a.Exercise == id && a.Outcome == attempts.Skip
+	})
+}
+
+// With an exercise open, a first Enter on a Drill only asks: the map
+// stays open, nothing changes, and the panel says a second Enter skips the
+// exercise; moving on clears it. A second Enter skips the exercise and
+// starts the Rep.
+func TestMapDrillSkipsTheExerciseOnSecondEnter(t *testing.T) {
 	e := drillEnv(t)
 	u := newTUI(t, e)
 	u.send("/next")
@@ -451,17 +465,83 @@ func TestMapDrillWaitsForTheExercise(t *testing.T) {
 	u.key(keyRight)
 	u.key(keyEnter)
 	if !u.m.overlay {
-		t.Fatal("Enter closed the map")
+		t.Fatal("the first Enter closed the map")
 	}
 	if e.s.rep != nil || e.s.active == nil || e.s.active.ex.ID != id {
-		t.Fatal("Enter changed what's in progress")
+		t.Fatal("the first Enter changed what's in progress")
 	}
-	panel := strings.Join(u.m.ovPanel, "\n")
-	if !strings.Contains(panel, "Finish "+id+" first") {
-		t.Errorf("the panel doesn't say to finish the exercise first:\n%s", panel)
+	ask := "Enter again to skip " + id + " and start this · Esc cancels"
+	if panel := strings.Join(u.m.ovPanel, "\n"); !strings.Contains(panel, ask) {
+		t.Errorf("the panel doesn't ask:\n%s", panel)
 	}
 	u.key(keyDown)
-	if strings.Contains(strings.Join(u.m.ovPanel, "\n"), "Finish "+id) {
-		t.Error("moving on leaves the message")
+	if strings.Contains(strings.Join(u.m.ovPanel, "\n"), ask) {
+		t.Error("moving on leaves the question")
+	}
+	drill := e.s.mapState.drill
+	u.key(keyEnter)
+	u.key(keyEnter)
+	if u.m.overlay {
+		t.Fatal("the second Enter left the map open")
+	}
+	if e.s.active != nil || e.s.rep == nil || e.s.rep.k.ID != drill {
+		t.Fatalf("the second Enter didn't start a Rep of %s", drill)
+	}
+	if !skipped(t, e, id) {
+		t.Errorf("%s wasn't recorded as skipped", id)
+	}
+	if !strings.Contains(u.transcript(), id+" skipped; no effect on your schedule.") {
+		t.Errorf("no line says the exercise was skipped:\n%s", u.transcript())
+	}
+}
+
+// With an exercise open, Enter on a Concept asks the same way, and a
+// second Enter skips the exercise and practises the Concept.
+func TestMapConceptSkipsTheExerciseOnSecondEnter(t *testing.T) {
+	e := drillEnv(t)
+	u := newTUI(t, e)
+	u.send("/next")
+	id := e.s.active.ex.ID
+	// Another Concept with an exercise in this catalog.
+	var concept string
+	for _, x := range []string{"request-reply", "ping-all-hosts"} {
+		if ex, ok := e.cat.Exercise(x); ok && ex.Concept != e.s.active.ex.Concept {
+			concept = ex.Concept
+		}
+	}
+	if concept == "" {
+		t.Fatal("no other Concept with an exercise")
+	}
+	u.send("/map")
+	e.s.mapState.selected = concept
+	u.key(keyEnter)
+	if !u.m.overlay || e.s.active == nil || e.s.active.ex.ID != id {
+		t.Fatal("the first Enter didn't just ask")
+	}
+	if panel := strings.Join(u.m.ovPanel, "\n"); !strings.Contains(panel, "Enter again to skip "+id+" and start this") {
+		t.Errorf("the panel doesn't ask:\n%s", panel)
+	}
+	u.key(keyEnter)
+	if u.m.overlay {
+		t.Fatal("the second Enter left the map open")
+	}
+	if e.s.active == nil || e.s.active.ex.Concept != concept {
+		t.Fatalf("the second Enter didn't practise %s:\n%s", concept, u.transcript())
+	}
+	if !skipped(t, e, id) {
+		t.Errorf("%s wasn't recorded as skipped", id)
+	}
+}
+
+// Typing /practice or /drill with an exercise open is still refused: only
+// the map's second Enter skips it.
+func TestTypedPickStillRefusedDuringAnExercise(t *testing.T) {
+	e := drillEnv(t)
+	u := newTUI(t, e)
+	u.send("/next")
+	id := e.s.active.ex.ID
+	u.send("/practice " + e.cat.Concepts[len(e.cat.Concepts)-1].ID)
+	if e.s.active == nil || e.s.active.ex.ID != id || skipped(t, e, id) {
+		t.Fatal("a typed /practice skipped the exercise")
 	}
 }

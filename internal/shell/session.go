@@ -42,6 +42,9 @@ type Session struct {
 	grading   *grading // non-nil while waiting for a self-graded Verdict
 	// resetting is the Concept /reset waits to confirm, "" if none.
 	resetting string
+	// skipForPick: the map's second Enter asked for the open exercise to
+	// be skipped before the /practice or /drill it sends.
+	skipForPick bool
 
 	chatLog   *chatLog // the chat of the current or last Attempt or Rep
 	chatPopup bool     // replies are read in the chat popup
@@ -342,6 +345,12 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 	}
 	cmd, arg, _ := strings.Cut(line, " ")
 	arg = strings.TrimSpace(arg)
+	if s.skipForPick {
+		s.skipForPick = false
+		if (cmd == "/practice" || cmd == "/drill") && s.active != nil && !s.skipForMap(out) {
+			return false
+		}
+	}
 	if s.rep != nil && s.handleRep(ctx, cmd, line, msg, out) {
 		return false
 	}
@@ -1186,6 +1195,20 @@ func (s *Session) skip(out io.Writer) {
 	if ended.Len() > 0 {
 		fmt.Fprint(out, "\n"+ended.String())
 	}
+}
+
+// skipForMap ends the open exercise as a skip, for a pick from the map,
+// with one line saying so. It reports whether the exercise ended.
+func (s *Session) skipForMap(out io.Writer) bool {
+	id := s.active.ex.ID
+	var ended strings.Builder
+	s.end(attempts.Skip, ending{}, nil, &ended)
+	if s.active != nil {
+		fmt.Fprint(out, ended.String()) // it couldn't be recorded
+		return false
+	}
+	fmt.Fprintln(out, s.text.muted(id+" skipped; no effect on your schedule."))
+	return true
 }
 
 // notes is the explanation without its "## " sections.
