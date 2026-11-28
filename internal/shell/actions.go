@@ -186,7 +186,7 @@ func (s *Session) help(out io.Writer) {
 		row(k[0], k[1])
 	}
 	fmt.Fprintln(out)
-	fmt.Fprintln(out, f.muted("Anything else you type is a message for the Tutor. A paste of more than 5 lines shows as a chip like [pasted 42 lines] and is sent in full, code fenced as Go."))
+	fmt.Fprintln(out, f.muted("Anything else you type is a message for the Tutor. A paste of more than 5 lines shows as a chip like [pasted 42 lines] and is sent in full, code-fenced as Go."))
 }
 
 // matchCommands lists the commands starting with prefix (which starts
