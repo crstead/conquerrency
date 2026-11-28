@@ -84,11 +84,14 @@ type Rep struct {
 	// Clean: the first /check passed and no message went to the Tutor.
 	Clean bool `json:"clean"`
 	// Maintenance: the Drill was Fluent and due for maintenance.
-	Maintenance bool      `json:"maintenance,omitempty"`
-	Checks      int       `json:"checks,omitempty"`  // /check runs during the Rep
-	Tutored     bool      `json:"tutored,omitempty"` // a message went to the Tutor
-	Started     time.Time `json:"started"`
-	Ended       time.Time `json:"ended"`
+	Maintenance bool `json:"maintenance,omitempty"`
+	Checks      int  `json:"checks,omitempty"`  // /check runs during the Rep
+	Tutored     bool `json:"tutored,omitempty"` // a message went to the Tutor
+	// Switched: a Skip because you picked another Drill from /map, not a
+	// /skip; it doesn't keep the Drill out of the Drill session.
+	Switched bool      `json:"switched,omitempty"`
+	Started  time.Time `json:"started"`
+	Ended    time.Time `json:"ended"`
 }
 
 // repType marks Rep records in the log.

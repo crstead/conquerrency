@@ -26,6 +26,7 @@ type rep struct {
 	st        workspace.State
 	lastCheck *check.Outcome
 	lastRun   string
+	switched  bool // ending as a skip because another Drill was picked
 }
 
 // drillStates replays the Reps into a state per Drill, in list order.
@@ -138,8 +139,11 @@ func (s *Session) drillSession(id string, out io.Writer) {
 
 // pickDrill starts a Rep of the Drill you chose, by /drill <id> or on the
 // map, even one done today: you asked for it, and Fluency still counts at
-// most one Clean rep a day. During a Rep, that Rep ends as a skip first;
-// either way the Drill session goes on after the chosen Rep, as usual.
+// most one Clean rep a day. It starts a Drill session of your own, at its
+// Rep 1. During a Rep, that Rep ends as a skip first, marked switched, so
+// the session offers it again later; Drills declined with /skip earlier
+// in the session stay out (the new session keeps its start). Either way
+// the session goes on after the chosen Rep, as usual.
 func (s *Session) pickDrill(id string, out io.Writer) {
 	k, ok := s.catalog.Drill(id)
 	if !ok {
@@ -150,14 +154,16 @@ func (s *Session) pickDrill(id string, out io.Writer) {
 	if !ok {
 		return
 	}
-	done, since := 0, startOfDay(s.now())
+	since := startOfDay(s.now())
 	if r := s.rep; r != nil {
 		if r.k.ID == id {
 			fmt.Fprintf(out, "%s is the Rep you're on already.\n", drillName(k))
 			return
 		}
-		done, since = r.st.Rep.Done+1, r.st.Rep.Since
+		since = r.st.Rep.Since
+		r.switched = true
 		if !s.endRep(attempts.Skip, io.Discard, false) {
+			r.switched = false
 			fmt.Fprintln(out, "Couldn't end the Rep, so it goes on.")
 			return
 		}
@@ -165,7 +171,7 @@ func (s *Session) pickDrill(id string, out io.Writer) {
 	}
 	// Any Rep of a Fluent Drill is a maintenance Rep (schedule.DrillStates).
 	maintenance := drillState(states, id).Status == schedule.DrillFluent
-	s.startRep(schedule.RepPick{Drill: id, Maintenance: maintenance}, done, since, out)
+	s.startRep(schedule.RepPick{Drill: id, Maintenance: maintenance}, 0, since, out)
 }
 
 // drillPicks is what a Drill session offers now, given since (see
@@ -420,6 +426,7 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer, next bool) (ok bool)
 		Maintenance: rs.Maintenance,
 		Checks:      rs.Checks,
 		Tutored:     rs.Tutored,
+		Switched:    o == attempts.Skip && r.switched,
 		Started:     r.st.Started,
 		Ended:       s.now(),
 	}

@@ -34,11 +34,13 @@ func TestDrillPick(t *testing.T) {
 	if strings.Count(out, "skipped") != 1 || strings.Contains(out, "Drill session ended") {
 		t.Errorf("more than one line about the skip, or the session ended")
 	}
-	if !strings.Contains(out, "Drill session · Rep 2") {
-		t.Error("the picked Drill isn't the session's next Rep")
+	// A pick from the map starts a session of your own: its Rep 1.
+	if !strings.Contains(out, "Drill session · Rep 1") {
+		t.Error("the picked Drill doesn't start a session of its own")
 	}
+	// The Rep switched from is a skip, marked switched: you didn't decline it.
 	reps := e.reps()
-	if len(reps) != 1 || reps[0].Drill != "ping-pong" || reps[0].Outcome != attempts.Skip {
+	if len(reps) != 1 || reps[0].Drill != "ping-pong" || reps[0].Outcome != attempts.Skip || !reps[0].Switched {
 		t.Fatalf("reps = %+v", reps)
 	}
 	// When the picked Rep ends, the Drill session goes on.
@@ -46,7 +48,7 @@ func TestDrillPick(t *testing.T) {
 	if e.s.rep == nil || e.s.rep.k.ID == "fan-in" {
 		t.Fatal("the Drill session didn't go on after the picked Rep")
 	}
-	e.mustCard("Rep 3")
+	e.mustCard("Rep 2")
 	// Plain /drill during a Rep is unchanged.
 	e.must("/drill", "You're in a Drill session already")
 }
@@ -90,5 +92,33 @@ func TestDrillArgChoices(t *testing.T) {
 	u.key(keyEnter)
 	if e.s.rep == nil || e.s.rep.k.ID != "wait-for-all" {
 		t.Fatal("Enter on /drill didn't start a Drill session")
+	}
+}
+
+// After a pick from the map the session offers a Drill switched from
+// again, but not one declined with /skip before the pick.
+func TestDrillPickKeepsDeclinesOnly(t *testing.T) {
+	e := drillEnv(t)
+	e.do("/drill")
+	declined := e.s.rep.k.ID
+	e.do("/skip")
+	switched := e.s.rep.k.ID
+	pick := ""
+	for _, k := range e.cat.Drills {
+		if k.ID != declined && k.ID != switched {
+			pick = k.ID
+			break
+		}
+	}
+	e.do("/drill " + pick)
+	e.do("/giveup")
+	if e.s.rep == nil || e.s.rep.k.ID != switched {
+		t.Fatalf("after the pick the session offers %v, not %s, the Drill switched from", e.s.rep, switched)
+	}
+	for e.s.rep != nil {
+		if e.s.rep.k.ID == declined {
+			t.Fatalf("%s, declined with /skip, came back in the session", declined)
+		}
+		e.do("/skip")
 	}
 }

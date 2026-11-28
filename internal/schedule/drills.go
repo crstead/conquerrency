@@ -151,13 +151,14 @@ type RepPick struct {
 // (those tagged with concept, the next new Concept, first), ties in list
 // order. A Drill that has had a Rep today isn't offered again: a second
 // Rep the same day doesn't help Fluency. Nor is one skipped today at or
-// after since; a session that re-offers the day's skipped Drills passes
-// its own start. Calendar days are in now's location.
+// after since (a session that re-offers the day's skipped Drills passes
+// its own start), unless the skip was a switch to another Drill: that
+// isn't declining it. Calendar days are in now's location.
 func DrillSession(drills []Drill, states []DrillState, reps []attempts.Rep, now, since time.Time, concept string) []RepPick {
 	today := startOfDay(now, now.Location())
 	skipped := map[string]bool{}
 	for _, r := range reps {
-		if r.Outcome == attempts.Skip && !r.Ended.Before(today) && !r.Ended.Before(since) {
+		if r.Outcome == attempts.Skip && !r.Switched && !r.Ended.Before(today) && !r.Ended.Before(since) {
 			skipped[r.Drill] = true
 		}
 	}

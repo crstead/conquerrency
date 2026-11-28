@@ -246,3 +246,15 @@ func TestDrillOneCleanRepPerDay(t *testing.T) {
 		t.Errorf("after a Rep that isn't clean: %v, want learning", s.Status)
 	}
 }
+
+// A skip because you switched to another Drill isn't a decline: the
+// Drill is still offered.
+func TestDrillSessionSwitchedSkip(t *testing.T) {
+	drills := []Drill{{ID: "k1"}, {ID: "k2"}}
+	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
+	rs := []attempts.Rep{{Drill: "k1", Outcome: attempts.Skip, Switched: true, Started: now.Add(-time.Hour), Ended: now.Add(-time.Minute)}}
+	got := DrillSession(drills, DrillStates(drills, rs, time.UTC), rs, now, now.Add(-2*time.Hour), "")
+	if len(got) != 2 || got[0].Drill != "k1" {
+		t.Errorf("DrillSession = %v, want k1 still offered first", got)
+	}
+}
