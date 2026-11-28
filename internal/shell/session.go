@@ -50,6 +50,7 @@ type Session struct {
 	chatPopup bool     // replies are read in the chat popup
 
 	mapState mapState // the roadmap's highlight
+	helpTab  int      // /help's tab, Guide or Commands, kept for the session
 }
 
 type active struct {

@@ -451,7 +451,7 @@ func TestViewsOpenOverTheTranscript(t *testing.T) {
 	u := newTUI(t, newEnv(t))
 	u.send("/next")
 	lines := len(u.m.lines)
-	for line, want := range map[string]string{"/map": "PRIMITIVES", "/stats": "No Concepts started", "/help": "Ctrl+T"} {
+	for line, want := range map[string]string{"/map": "PRIMITIVES", "/stats": "No Concepts started", "/help": "WHAT IT'S FOR"} {
 		u.send(line)
 		if !u.m.overlay {
 			t.Fatalf("%s didn't open over the transcript", line)
@@ -581,16 +581,16 @@ func TestOverlayScrollPosition(t *testing.T) {
 	u.update(tea.WindowSizeMsg{Width: 80, Height: 10})
 	u.send("/help")
 	bar := func() string { l := u.screenLines(); return l[len(l)-1] }
-	total := u.m.ov.TotalLineCount()
-	if want := fmt.Sprintf("1–9 of %d", total); !strings.Contains(bar(), want) {
+	total, h := u.m.ov.TotalLineCount(), u.m.ov.Height() // the pinned tabs take some of the screen
+	if want := fmt.Sprintf("1–%d of %d", h, total); !strings.Contains(bar(), want) {
 		t.Errorf("at the top: bar %q lacks %q", bar(), want)
 	}
 	u.key(tea.KeyPressMsg{Code: tea.KeyPgDown})
-	if want := fmt.Sprintf("10–18 of %d", total); !strings.Contains(bar(), want) {
+	if want := fmt.Sprintf("%d–%d of %d", h+1, 2*h, total); !strings.Contains(bar(), want) {
 		t.Errorf("a page down: bar %q lacks %q", bar(), want)
 	}
 	u.key(keyEnd)
-	if want := fmt.Sprintf("%d–%d of %d", total-8, total, total); !strings.Contains(bar(), want) {
+	if want := fmt.Sprintf("%d–%d of %d", total-h+1, total, total); !strings.Contains(bar(), want) {
 		t.Errorf("at the end: bar %q lacks %q", bar(), want)
 	}
 	u.update(tea.WindowSizeMsg{Width: 80, Height: 200})

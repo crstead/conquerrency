@@ -272,7 +272,7 @@ func TestHintKeysBold(t *testing.T) {
 	}
 	u.key(keyEsc)
 	u.key(keyEsc)
-	u.send("/help")
+	u.send("/stats")
 	for _, k := range []string{"esc", "pgup/pgdn", "↑/↓", "home/end"} {
 		if !strings.Contains(raw(), hintKeyStyle.Render(k)) {
 			t.Errorf("/help footer: %q isn't bold: %q", k, raw())
@@ -299,5 +299,28 @@ func TestHintLastWordIsNeverAKey(t *testing.T) {
 		hintKeyStyle.Render("pgup/pgdn") + hintStyle.Render(" ") + hintKeyStyle.Render("↑/↓") + hintStyle.Render(" ") + hintStyle.Render("scroll")
 	if got != want {
 		t.Errorf("styleHint:\n got %q\nwant %q", got, want)
+	}
+}
+
+// On /help, ←/→ (and h/l) switch between the Guide and Commands, the tabs
+// stay pinned on top, and the footer says so and fits 80 columns.
+func TestHelpTabKeys(t *testing.T) {
+	e := newEnv(t)
+	u := newTUI(t, e)
+	u.update(tea.WindowSizeMsg{Width: 80, Height: 20})
+	u.send("/help")
+	if !strings.Contains(u.mapHead(), "Guide") || !strings.Contains(u.mapList(), "WHAT IT'S FOR") {
+		t.Fatalf("head:\n%s\nlist:\n%s", u.mapHead(), u.mapList())
+	}
+	if f := u.footer(); !strings.Contains(f, "←/→ tab") || strings.Contains(f, "…") {
+		t.Errorf("footer: %q", f)
+	}
+	u.key(keyRight)
+	if !strings.Contains(u.mapList(), "WHILE WORKING") || u.m.ov.YOffset() != 0 {
+		t.Error("→ didn't open Commands at the top")
+	}
+	u.key(tea.KeyPressMsg{Code: 'h', Text: "h"})
+	if !strings.Contains(u.mapList(), "WHAT IT'S FOR") {
+		t.Error("h didn't go back to the Guide")
 	}
 }

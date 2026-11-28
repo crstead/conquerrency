@@ -13,7 +13,8 @@ import (
 func TestHelpIsGroupedAndFits(t *testing.T) {
 	e := newEnv(t)
 	e.s.SetWidth(80)
-	out := e.must("/help", "PRACTICE", "WHILE WORKING", "PROGRESS", "SHELL", "KEYS")
+	e.s.HelpTab(1)
+	out := e.must("/help", "PRACTICE", "WHILE WORKING", "PROGRESS", "MAP", "SHELL", "KEYS")
 	for _, c := range commands {
 		if c.name != "/help" && !strings.Contains(out, c.name) {
 			t.Errorf("/help lacks %s", c.name)
@@ -53,4 +54,39 @@ func TestHelpIsGroupedAndFits(t *testing.T) {
 	if len(cols) != 1 {
 		t.Errorf("descriptions start in %d columns", len(cols))
 	}
+}
+
+// /help opens on the Guide, which says what the app is for and how it
+// works, every line within the width; the Commands tab is the reference,
+// with the map's keys too. The tab chosen stays for the session.
+func TestHelpTabs(t *testing.T) {
+	e := newEnv(t)
+	e.s.SetWidth(80)
+	out := e.must("/help", "[Guide]", "WHAT IT'S FOR", "A SESSION", "CONCEPTS", "EXERCISES",
+		"THE TUTOR AND VERDICTS", "MASTERY AND REVIEWS", "DRILLS", "SKIP, GIVE UP, RESET", "WHERE THINGS LIVE")
+	if strings.Contains(out, "WHILE WORKING") {
+		t.Error("the Guide tab shows the commands")
+	}
+	for _, l := range strings.Split(out, "\n") {
+		if w := ansi.StringWidth(l); w > 80 {
+			t.Errorf("guide line %d wide: %q", w, l)
+		}
+	}
+	if e.s.HelpHeadLines() != 2 {
+		t.Errorf("head of %d lines, want the tabs and a blank", e.s.HelpHeadLines())
+	}
+	e.s.HelpTab(1)
+	out = e.must("/help", "[Commands]", "WHILE WORKING", "MAP")
+	for _, key := range []string{"/", "d", "Esc"} {
+		if !strings.Contains(out, "\n  "+key+" ") {
+			t.Errorf("the Map section lacks %s:\n%s", key, out)
+		}
+	}
+	if out := e.do("/help"); !strings.Contains(out, "[Commands]") {
+		t.Error("the next /help went back to the Guide")
+	}
+	e.s.HelpTab(-1)
+	e.must("/help", "[Guide]")
+	e.s.HelpTab(-1) // already the first
+	e.must("/help", "[Guide]")
 }

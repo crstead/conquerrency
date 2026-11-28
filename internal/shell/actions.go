@@ -1,6 +1,7 @@
 package shell
 
 import (
+	_ "embed"
 	"fmt"
 	"io"
 	"slices"
@@ -46,7 +47,7 @@ var commands = []command{
 	{name: "/reset", arg: "<concept>", desc: "start a Concept over; your history is kept", group: groupProgress},
 	{name: "/edit", desc: "write a long message in $EDITOR", group: groupShell},
 	{name: "/tutor", arg: "[codex|claude|none]", desc: "show or switch the Tutor (saved)", group: groupShell},
-	{name: "/help", desc: "list the commands", group: groupShell},
+	{name: "/help", desc: "how conquerrency works, and the commands", group: groupShell},
 	{name: "/quit", desc: "leave (an active Attempt resumes next time)", group: groupShell},
 }
 
@@ -64,12 +65,69 @@ var helpKeys = [][2]string{
 	{"Shift+drag", "select text with the mouse"},
 }
 
+// mapKeys are the keys of /map, which /help lists too.
+var mapKeys = [][2]string{
+	{"←/→", "switch tabs"},
+	{"↑/↓", "move"},
+	{"Enter", "practise the Concept, or start a Drill"},
+	{"/", "find as you type"},
+	{"d", "the Drills that help this Concept"},
+	{"Esc", "cancel, then clear the filter, then close"},
+}
+
+// guide is /help's Guide tab: what conquerrency is for and how it works.
+//
+//go:embed guide.md
+var guide string
+
+// The tabs of /help.
+const (
+	helpGuide = iota
+	helpCommands
+)
+
 // helpColumn is where /help's descriptions start, after the indent.
 const helpColumn = 22
 
-// help lists the commands by section, then the keys.
+// HelpTab moves delta tabs along /help's, stopping at either end. The
+// tab stays for the session, so /help reopens on it.
+func (s *Session) HelpTab(delta int) {
+	s.helpTab = min(max(s.helpTab+delta, helpGuide), helpCommands)
+}
+
+// HelpHeadLines is how many lines at the start of /help are its head,
+// the tabs and a blank, which the full-screen shell pins on top.
+func (s *Session) HelpHeadLines() int { return 2 }
+
+// tabsLine shows a view's tabs, the active one highlighted.
+func (s *Session) tabsLine(names []string, active int) string {
+	f := &s.text
+	var tabs []string
+	for i, name := range names {
+		switch {
+		case i == active && f.styled.Load():
+			tabs = append(tabs, tabStyle.Render(" "+name+" "))
+		case i == active:
+			tabs = append(tabs, "["+name+"]")
+		case f.styled.Load():
+			tabs = append(tabs, mutedStyle.Render(" "+name+" "))
+		default:
+			tabs = append(tabs, " "+name+" ")
+		}
+	}
+	return " " + strings.Join(tabs, " ")
+}
+
+// help shows its tabs, then the Guide, or the commands by section and
+// the keys.
 func (s *Session) help(out io.Writer) {
 	f := &s.text
+	fmt.Fprintln(out, s.tabsLine([]string{"Guide", "Commands"}, s.helpTab))
+	fmt.Fprintln(out)
+	if s.helpTab == helpGuide {
+		fmt.Fprintln(out, f.md(guide, 0))
+		return
+	}
 	muted := func(text string) string {
 		if !f.styled.Load() {
 			return text
@@ -116,6 +174,11 @@ func (s *Session) help(out io.Writer) {
 			}
 			row(usage, c.desc)
 		}
+	}
+	fmt.Fprintln(out)
+	fmt.Fprintln(out, f.sectionLabel("Map", 0))
+	for _, k := range mapKeys {
+		row(k[0], k[1])
 	}
 	fmt.Fprintln(out)
 	fmt.Fprintln(out, f.sectionLabel("Keys", 0))

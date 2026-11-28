@@ -570,7 +570,11 @@ const mapListMin = 5
 // below it, pinned, when the screen has room.
 func (m *model) setView(text string) {
 	m.ovHead, m.ovPanel = nil, nil
-	if n := m.s.MapHeadLines(); m.view == "/map" && n > 0 {
+	n := m.s.MapHeadLines()
+	if m.view == "/help" {
+		n = m.s.HelpHeadLines()
+	}
+	if (m.view == "/map" || m.view == "/help") && n > 0 {
 		logical := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
 		if n < len(logical) {
 			if head := wrapText(strings.Join(logical[:n], "\n")+"\n", m.width); m.height-1-len(head) >= mapListMin {
@@ -855,6 +859,19 @@ func (m *model) overlayKey(msg tea.KeyPressMsg) tea.Cmd {
 			m.overlay = false
 			m.input.SetValue(line)
 			return m.submit()
+		}
+	}
+	if m.view == "/help" {
+		switch msg.String() {
+		case "left", "h", "right", "l":
+			delta := 1
+			if k := msg.String(); k == "left" || k == "h" {
+				delta = -1
+			}
+			m.s.HelpTab(delta)
+			m.setView(strings.Trim(m.renderView(m.view), "\n"))
+			m.ov.GotoTop()
+			return nil
 		}
 	}
 	switch k := msg.String(); k {
@@ -1390,6 +1407,9 @@ func (m *model) View() tea.View {
 	var content string
 	if m.overlay {
 		hint := " esc back · pgup/pgdn ↑/↓ scroll · home/end top/bottom"
+		if m.view == "/help" {
+			hint = " ←/→ tab · esc back · pgup/pgdn ↑/↓ scroll" // fits 80 columns with the counter
+		}
 		if m.view == "/map" {
 			enter := "enter practise"
 			if line, locked := m.s.MapChoice(); locked {

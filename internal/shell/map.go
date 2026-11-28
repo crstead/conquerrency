@@ -402,18 +402,7 @@ func (s *Session) roadmap(out io.Writer) {
 		ms.head += strings.Count(top, "\n") + 2
 	}
 	if s.MapTabs() {
-		var tabs []string
-		for i, name := range []string{"Concepts", "Drills"} {
-			switch {
-			case i != ms.tab:
-				tabs = append(tabs, st(mutedStyle, " "+name+" "))
-			case f.styled.Load():
-				tabs = append(tabs, tabStyle.Render(" "+name+" "))
-			default:
-				tabs = append(tabs, "["+name+"]")
-			}
-		}
-		fmt.Fprintln(out, " "+strings.Join(tabs, " "))
+		fmt.Fprintln(out, s.tabsLine([]string{"Concepts", "Drills"}, ms.tab))
 		fmt.Fprintln(out)
 		ms.head += 2
 	}
