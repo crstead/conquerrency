@@ -66,6 +66,7 @@ type roadmapRow struct {
 	status      string
 	statusStyle lipgloss.Style
 	needs       string
+	drills      string // a Concept's tagged Drills, each with its mark
 	more        string
 }
 
@@ -290,7 +291,7 @@ func (s *Session) roadmap(out io.Writer) {
 		s.drillsTab(out, states, width, st)
 		return
 	}
-	s.conceptsTab(out, h, width, st)
+	s.conceptsTab(out, h, states, width, st)
 }
 
 // nowLine says what's in progress, what then title then suffix (a
@@ -324,8 +325,16 @@ func (s *Session) shortWhen(due time.Time) string {
 
 // conceptsTab lists each level of Concepts, every one in full, and then
 // the highlighted Concept's panel.
-func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, width int, st mapStyler) {
+func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, states []schedule.DrillState, width int, st mapStyler) {
 	now := s.now()
+	// Each Concept's tagged Drills, in katas.toml order, as "Title ✔".
+	tagged := map[string][]string{}
+	for _, k := range s.catalog.Drills {
+		mark := drillGlyph(drillState(states, k.ID), now, st)
+		for _, c := range k.Concepts {
+			tagged[c] = append(tagged[c], k.Title+" "+mark)
+		}
+	}
 	masteries := schedule.Masteries(h)
 	passed := schedule.Met(h)
 	current, _ := schedule.NextNew(s.curriculum, h)
@@ -365,24 +374,21 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, width int, st
 			// The row gives the date alone; the panel adds how far off it is.
 			r.note, _, _ = strings.Cut(r.note, " · in ")
 		} else {
-			r.status, r.statusStyle = "Not started", mutedStyle
+			r.status, r.statusStyle = "", mutedStyle // the row says where it stands
 			switch {
 			case len(unmet) > 0:
 				r.locked = true
 				r.glyph = st(faintStyle, glyphLocked)
 				r.noteStyle = faintStyle
-				r.status = "Not started · locked until every Needs is ✓"
 				if ms.confirm == k.ID {
 					r.status, r.statusStyle = "Enter again to practise anyway, before its Needs are ✓ · Esc cancels", dueStyle
 				}
 			case k.ID == current:
 				r.glyph = st(dueStyle, glyphNext)
 				r.note, r.noteStyle = "current Concept", dueStyle
-				r.status = "Not started · /next starts this one"
 			default:
 				r.glyph = st(mutedStyle, glyphReady)
 				r.note, r.noteStyle = "available", faintStyle
-				r.status = "Not started · available: /next comes to it later, Enter starts it now"
 			}
 		}
 		if k.ID == inProgress && !r.locked { // a locked one stays just locked
@@ -403,6 +409,9 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, width int, st
 		}
 		if len(needs) > 0 {
 			r.needs = "Needs: " + strings.Join(needs, " · ")
+		}
+		if d := tagged[k.ID]; len(d) > 0 {
+			r.drills = "Drills: " + strings.Join(d, " · ")
 		}
 		ms.order = append(ms.order, k.ID)
 		ms.locked[k.ID] = r.locked
@@ -505,20 +514,17 @@ func (s *Session) drillsTab(out io.Writer, states []schedule.DrillState, width i
 			r := roadmapRow{id: k.ID, title: k.Title, suffix: " (" + k.ID + ")", noteStyle: mutedStyle, statusStyle: mutedStyle}
 			switch {
 			case ds.DueAt(now):
-				r.glyph = st(dueStyle, glyphDue)
 				r.note, r.noteStyle = "due for maintenance", dueStyle
 				r.more = "Next maintenance: due now"
 			case ds.Status == schedule.DrillFluent:
-				r.glyph = st(goodStyle, glyphTop)
 				r.note = "maintenance " + s.shortWhen(ds.Due) // ✓ says fluent
 				r.more = "Next maintenance: " + s.when(ds.Due)
 			case ds.Status == schedule.DrillLearning:
-				r.glyph = st(mutedStyle, glyphActive)
 				r.note = fmt.Sprintf("clean on %d of %d days", ds.CleanDays, schedule.FluentDays)
 			default:
-				r.glyph = st(mutedStyle, glyphReady)
 				r.note, r.noteStyle = "new", faintStyle
 			}
+			r.glyph = drillGlyph(ds, now, st)
 			if ds.Status == schedule.DrillFluent {
 				fluent[gi]++
 			}
@@ -527,16 +533,6 @@ func (s *Session) drillsTab(out io.Writer, states []schedule.DrillState, width i
 			}
 			if k.ID == active {
 				r.noteStyle = nowStyle // the Now line says so
-			}
-			// Every name here is a row of the Concepts tab.
-			r.needs = "Concepts: none tagged"
-			if len(k.Concepts) > 0 {
-				var titles []string
-				for _, id := range k.Concepts {
-					c, _ := s.catalog.Concept(id)
-					titles = append(titles, c.Title)
-				}
-				r.needs = "Concepts: " + strings.Join(titles, " · ")
 			}
 			if ms.waiting == k.ID && s.active != nil {
 				r.status, r.statusStyle = s.skipAsk(), dueStyle
@@ -638,6 +634,20 @@ func printRows(out io.Writer, rs []roadmapRow, titleW, noteRoom int, selected st
 	}
 }
 
+// drillGlyph is a Drill's mark, as on the Drills tab: ↻ due for
+// maintenance, ✔ fluent, ● learning, ○ new.
+func drillGlyph(ds schedule.DrillState, now time.Time, st mapStyler) string {
+	switch {
+	case ds.DueAt(now):
+		return st(dueStyle, glyphDue)
+	case ds.Status == schedule.DrillFluent:
+		return st(goodStyle, glyphTop)
+	case ds.Status == schedule.DrillLearning:
+		return st(mutedStyle, glyphActive)
+	}
+	return st(mutedStyle, glyphReady)
+}
+
 // printPanel prints the selected row's panel and the legend, and returns
 // how many lines it took. It's as tall for every row, so nothing below it
 // moves either: its Needs (or Concepts) lines are padded to the most any
@@ -645,11 +655,20 @@ func printRows(out io.Writer, rs []roadmapRow, titleW, noteRoom int, selected st
 // none.
 func printPanel(out io.Writer, byID map[string]roadmapRow, selected string, legendItems []string, width int, drills bool, st mapStyler) int {
 	room := max(width-len(panelIndent), 10)
+	// A row's Needs, then its Drills from a line of their own, each
+	// wrapped in full.
+	body := func(r roadmapRow) []string {
+		var lines []string
+		for _, text := range []string{r.needs, r.drills} {
+			if text != "" {
+				lines = append(lines, wrapWords(text, room)...)
+			}
+		}
+		return lines
+	}
 	needsH, more := 0, false
 	for _, r := range byID {
-		if r.needs != "" {
-			needsH = max(needsH, len(wrapWords(r.needs, room)))
-		}
+		needsH = max(needsH, len(body(r)))
 		more = more || r.more != ""
 	}
 	// A Drill's row says where it stands, so its panel has no status
@@ -664,19 +683,18 @@ func printPanel(out io.Writer, byID map[string]roadmapRow, selected string, lege
 		" " + st(ruleStyle, strings.Repeat("─", max(width-2, 2))),
 		panelIndent + st(boldStyle, ansi.Truncate(title, room, "…")),
 	}
-	if !drills {
-		panel = append(panel, panelIndent+st(sel.statusStyle, ansi.Truncate(sel.status, room, "…")))
-	}
-	var needs []string
-	if sel.needs != "" {
-		needs = wrapWords(sel.needs, room)
-	}
+	needs := body(sel)
 	for i := range needsH {
 		if i < len(needs) {
 			panel = append(panel, panelIndent+needs[i])
 		} else {
 			panel = append(panel, " ")
 		}
+	}
+	// A Concept's status (blank before it's started) or a question, last,
+	// just above the legend.
+	if !drills {
+		panel = append(panel, panelIndent+st(sel.statusStyle, ansi.Truncate(sel.status, room, "…")))
 	}
 	if more {
 		switch {

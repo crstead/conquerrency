@@ -214,9 +214,9 @@ func TestMapDrillNotes(t *testing.T) {
 	}
 }
 
-// The panel shows the highlighted Drill's Concepts by title and, if it's
-// fluent, its next maintenance. It has no status line: the row says where
-// the Drill stands.
+// The panel shows the highlighted Drill's title and, if it's fluent, its
+// next maintenance. It has no status line, since the row says where the
+// Drill stands, and no Concepts: a Concept's panel lists its Drills.
 func TestMapDrillPanel(t *testing.T) {
 	e := drillEnv(t)
 	drillHistory(e)
@@ -241,14 +241,14 @@ func TestMapDrillPanel(t *testing.T) {
 		return e.panelOf(e.do("/map"))
 	}
 	p := sel("wait-for-all")
-	for _, w := range []string{"Start N goroutines and wait for them (wait-for-all)", "Concepts: WaitGroup fan-in with close", "Next maintenance: Sun 22 Nov (in 5 days)"} {
+	for _, w := range []string{"Start N goroutines and wait for them (wait-for-all)", "Next maintenance: Sun 22 Nov (in 5 days)"} {
 		if !strings.Contains(p, w) {
 			t.Errorf("wait-for-all's panel lacks %q:\n%s", w, p)
 		}
 	}
 	h := strings.Count(p, "\n")
 	p = sel("ping-pong")
-	for _, w := range []string{"(ping-pong)", "Concepts: none tagged"} {
+	for _, w := range []string{"(ping-pong)"} {
 		if !strings.Contains(p, w) {
 			t.Errorf("ping-pong's panel lacks %q:\n%s", w, p)
 		}
@@ -260,14 +260,14 @@ func TestMapDrillPanel(t *testing.T) {
 		t.Error("the panel's height changed")
 	}
 	p = sel("generator")
-	for _, w := range []string{"Concepts: Closing and ranging over channels", "Next maintenance: due now"} {
+	for _, w := range []string{"Next maintenance: due now"} {
 		if !strings.Contains(p, w) {
 			t.Errorf("generator's panel lacks %q:\n%s", w, p)
 		}
 	}
 	for _, id := range []string{"wait-for-all", "ping-pong", "generator", "detect-closed", "buffered-queue"} {
 		p = sel(id)
-		for _, w := range []string{"Fluent", "Learning", "Due for maintenance", "New", "had its Rep today"} {
+		for _, w := range []string{"Fluent", "Learning", "Due for maintenance", "New", "had its Rep today", "Concepts:"} {
 			if strings.Contains(p, w) {
 				t.Errorf("%s's panel still has a status line (%q):\n%s", id, w, p)
 			}
@@ -582,3 +582,52 @@ func TestMapUpDownWrap(t *testing.T) {
 	}
 }
 
+// A Concept's panel lists its tagged Drills by title, each with its mark
+// as on the Drills tab, starting on a line of its own and never cut short.
+func TestMapConceptPanelListsItsDrills(t *testing.T) {
+	e := drillEnv(t)
+	drillHistory(e)
+	tags := map[string][]string{}
+	for _, d := range e.cat.Drills {
+		for _, c := range d.Concepts {
+			tags[c] = append(tags[c], d.Title)
+		}
+	}
+	most := ""
+	for _, k := range e.cat.Concepts {
+		if len(tags[k.ID]) > len(tags[most]) {
+			most = k.ID
+		}
+	}
+	e.s.SetWidth(50)
+	e.s.mapState.selected = most
+	p := e.panelOf(e.do("/map"))
+	lines := strings.Split(p, "\n")
+	own := false
+	for i, l := range lines {
+		if strings.HasPrefix(strings.TrimSpace(l), "Drills: ") {
+			own = true
+		}
+		if strings.Contains(l, "Needs:") && strings.Contains(l, "Drills:") {
+			t.Errorf("Drills share a line with Needs: %q", l)
+		}
+		if i > 1 && strings.Contains(l, "…") { // the title may be cut, nothing below it
+			t.Errorf("cut short: %q", l)
+		}
+	}
+	if !own {
+		t.Errorf("no line starts with Drills:\n%s", p)
+	}
+	flat := strings.Join(strings.Fields(p), " ")
+	for _, title := range tags[most] {
+		if !strings.Contains(flat, title) {
+			t.Errorf("%s's panel lacks %q:\n%s", most, title, p)
+		}
+	}
+	// Marks: wait-for-all is fluent, ping-pong learning.
+	e.s.SetWidth(200)
+	e.s.mapState.selected = "waitgroup-fan-in"
+	if p := e.panelOf(e.do("/map")); !strings.Contains(p, "Start N goroutines and wait for them ✔") {
+		t.Errorf("waitgroup-fan-in's panel lacks wait-for-all with its mark:\n%s", p)
+	}
+}

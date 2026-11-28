@@ -50,7 +50,7 @@ func TestMapPanel(t *testing.T) {
 	e := prereqEnv(t)
 	e.do("/next")
 	e.do("/giveup") // buffered-vs-unbuffered, not passed
-	e.do("/next")   // race-shared-state, the only new Concept that qualifies
+	e.do("/next")   // buffered-vs-unbuffered again: every other Concept waits on a pass of it
 	e.do("/giveup")
 	// Nothing is current: the highlight starts on what /next offers, the
 	// unmet Prerequisite.
@@ -60,7 +60,7 @@ func TestMapPanel(t *testing.T) {
 	}
 	e.s.MapMove(1)
 	p = mapPanel(t, e.must("/map"))
-	if !strings.Contains(p, "Closing and ranging over channels") || !strings.Contains(p, "Not started") ||
+	if !strings.Contains(p, "Closing and ranging over channels") || strings.Contains(p, "Not started") ||
 		!strings.Contains(p, "Needs: Buffered vs unbuffered blocking ✗") {
 		t.Errorf("panel on close-and-range:\n%s", p)
 	}
@@ -107,8 +107,8 @@ func TestMapChoose(t *testing.T) {
 	if l := u.mapLine("Buffered vs unbuffered blocking"); !strings.HasPrefix(l, " ▸ ◆") {
 		t.Errorf("the highlight doesn't start on the current Concept: %q", l)
 	}
-	if !strings.Contains(u.screen(), "Not started · /next starts this one") {
-		t.Errorf("panel doesn't explain the current Concept:\n%s", u.screen())
+	if strings.Contains(u.screen(), "Not started") {
+		t.Errorf("the panel still has a Not started line:\n%s", u.screen())
 	}
 	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
 	u.key(tea.KeyPressMsg{Code: 'j', Text: "j"})
@@ -119,13 +119,10 @@ func TestMapChoose(t *testing.T) {
 	if !strings.Contains(u.screen(), "enter practise") || strings.Contains(u.screen(), "anyway") {
 		t.Errorf("hint bar on an available Concept:\n%s", u.screen())
 	}
-	if !strings.Contains(u.screen(), "Not started · available: /next comes to it later, Enter starts it now") {
-		t.Errorf("panel doesn't explain an available Concept:\n%s", u.screen())
-	}
 	u.key(tea.KeyPressMsg{Code: tea.KeyUp})
 	u.key(tea.KeyPressMsg{Code: tea.KeyUp}) // Closing and ranging over channels
-	if !strings.Contains(u.screen(), "Not started · locked until every Needs is ✓") {
-		t.Errorf("panel doesn't explain a locked Concept:\n%s", u.screen())
+	if !strings.Contains(u.screen(), "Needs: Buffered vs unbuffered blocking ✗") {
+		t.Errorf("panel doesn't give a locked Concept's Needs:\n%s", u.screen())
 	}
 	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
 	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
@@ -163,7 +160,7 @@ func TestMapPanelIsFixed(t *testing.T) {
 		t.Errorf("rows moved with the highlight:\n%s\nthen\n%s", before, after)
 	}
 	screen := u.screen()
-	if !strings.Contains(screen, "Needs: Buffered vs unbuffered blocking ✗") || !strings.Contains(screen, "Not started") {
+	if !strings.Contains(screen, "Needs: Buffered vs unbuffered blocking ✗") {
 		t.Errorf("no panel on the screen:\n%s", screen)
 	}
 	if len(u.screenLines()) != heightBefore {
