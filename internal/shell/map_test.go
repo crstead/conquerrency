@@ -11,7 +11,7 @@ import (
 func TestMap(t *testing.T) {
 	e := newEnv(t)
 	out := e.must("/map", "1 · PRIMITIVES", "0 of 6 started", "◆  Buffered vs unbuffered blocking", "current Concept",
-		"○  WaitGroup fan-in with close", "ready", "2 · PATTERNS", "coming later", "◆ current", "○ ready")
+		"○  WaitGroup fan-in with close", "available", "2 · PATTERNS", "coming later", "◆ current", "○ available")
 	if strings.Contains(out, "in line") {
 		t.Error("still says in line")
 	}
@@ -114,14 +114,14 @@ func TestMapChoose(t *testing.T) {
 	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
 	u.key(tea.KeyPressMsg{Code: 'j', Text: "j"})
 	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
-	if l := u.mapLine("WaitGroup fan-in with close"); !strings.HasPrefix(l, " ▸ ○") || !strings.Contains(l, "ready") {
-		t.Errorf("highlighted ready Concept: %q", l)
+	if l := u.mapLine("WaitGroup fan-in with close"); !strings.HasPrefix(l, " ▸ ○") || !strings.Contains(l, "available") {
+		t.Errorf("highlighted available Concept: %q", l)
 	}
 	if !strings.Contains(u.screen(), "enter practise") || strings.Contains(u.screen(), "anyway") {
-		t.Errorf("hint bar on a ready Concept:\n%s", u.screen())
+		t.Errorf("hint bar on an available Concept:\n%s", u.screen())
 	}
-	if !strings.Contains(u.screen(), "Not started · ready: /next comes to it later, Enter starts it now") {
-		t.Errorf("panel doesn't explain a ready Concept:\n%s", u.screen())
+	if !strings.Contains(u.screen(), "Not started · available: /next comes to it later, Enter starts it now") {
+		t.Errorf("panel doesn't explain an available Concept:\n%s", u.screen())
 	}
 	u.key(tea.KeyPressMsg{Code: tea.KeyUp})
 	u.key(tea.KeyPressMsg{Code: tea.KeyUp}) // Closing and ranging over channels
@@ -202,7 +202,7 @@ func TestMapFollowsHighlight(t *testing.T) {
 // The notes line up in a column with room to read, and no row is wider
 // than the screen.
 func TestMapNotesColumn(t *testing.T) {
-	notes := []string{"ready", "current Concept", "Mastery ", " Drill to make", " Drills to make"}
+	notes := []string{"available", "current Concept", "Mastery ", " Drill to make", " Drills to make"}
 	for _, env := range []*env{newEnv(t), drillEnv(t)} {
 		for _, width := range []int{50, 64, 100} {
 			u := newTUI(t, env)

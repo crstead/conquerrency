@@ -16,7 +16,7 @@ import (
 )
 
 // The roadmap's glyphs: a Concept at the top Mastery, started, the
-// current one (the new Concept /next starts), ready (its Prerequisites
+// current one (the new Concept /next starts), available (its Prerequisites
 // passed) and locked (a Prerequisite hasn't had a pass yet, ADR 0007).
 // The lock is two cells wide, so the glyph column is padded to that.
 // Drills use ✔ for fluent, ● learning, ○ new and ↻ due for maintenance.
@@ -363,8 +363,8 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, width int, st
 				r.status = "Not started · /next starts this one"
 			default:
 				r.glyph = st(mutedStyle, glyphReady)
-				r.note, r.noteStyle = "ready", faintStyle
-				r.status = "Not started · ready: /next comes to it later, Enter starts it now"
+				r.note, r.noteStyle = "available", faintStyle
+				r.status = "Not started · available: /next comes to it later, Enter starts it now"
 			}
 		}
 		if k.ID == inProgress && !r.locked { // a locked one stays just locked
@@ -457,7 +457,7 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, width int, st
 		st(goodStyle, glyphActive) + st(faintStyle, " passed"),
 		st(mutedStyle, glyphActive) + st(faintStyle, " not passed yet"),
 		st(dueStyle, glyphNext) + st(faintStyle, " current"),
-		st(mutedStyle, glyphReady) + st(faintStyle, " ready"),
+		st(mutedStyle, glyphReady) + st(faintStyle, " available"),
 		st(faintStyle, glyphLocked+" locked"),
 	}
 	ms.panel = printPanel(out, byID, ms.selected, legend, width, st)
