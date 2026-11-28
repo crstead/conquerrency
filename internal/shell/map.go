@@ -670,7 +670,7 @@ func printPanel(out io.Writer, byID map[string]roadmapRow, selected string, lege
 			if len(list.items) == 0 {
 				continue
 			}
-			sec := []string{list.header}
+			sec := []string{st(boldStyle, list.header)}
 			for _, it := range list.items {
 				for i, l := range wrapWords(it, max(room-4, 8)) {
 					indent := "  "

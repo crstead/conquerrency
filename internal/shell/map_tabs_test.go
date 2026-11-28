@@ -683,3 +683,17 @@ func TestMapPanelFitsItsRow(t *testing.T) {
 		t.Error("every panel is the same height: still padded")
 	}
 }
+
+// The Unlocked by and Drills that help headers are bold.
+func TestMapPanelHeadersBold(t *testing.T) {
+	e := drillEnv(t)
+	e.s.SetStyled(true)
+	e.s.SetWidth(80)
+	e.s.mapState.selected = "race-shared-state"
+	p := e.panelOf(e.do("/map"))
+	for _, h := range []string{"Unlocked by", "Drills that help"} {
+		if !strings.Contains(p, boldStyle.Render(h)) {
+			t.Errorf("%q isn't bold:\n%q", h, p)
+		}
+	}
+}
