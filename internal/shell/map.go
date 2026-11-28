@@ -1010,16 +1010,12 @@ func (s *Session) drillBar(states []schedule.DrillState, width int) string {
 	if due > 0 {
 		text += fmt.Sprintf(" · %d due", due)
 	}
-	if fluent < n || due > 0 {
-		text += " · /drill practises them"
-	}
 	return s.progressBar("DRILLS", fluent, n, text, width)
 }
 
 // conceptBar is the Concepts tab's top line when nothing is in progress:
-// a bar of the Concepts passed (since their latest Reset), the Reviews
-// due, and /next when it has something to give. Only counts, so no
-// Concept is named (ADR 0008).
+// a bar of the Concepts passed (since their latest Reset) and the
+// Reviews due. Only counts, so no Concept is named (ADR 0008).
 func (s *Session) conceptBar(h []attempts.Attempt, width int) string {
 	met := schedule.Met(h)
 	passed := 0
@@ -1032,9 +1028,6 @@ func (s *Session) conceptBar(h []attempts.Attempt, width int) string {
 	text := fmt.Sprintf("%d of %d passed", passed, n)
 	if due := s.reviewsDueNow(h); due > 0 {
 		text += " · " + reviewsDue(due)
-	}
-	if _, ok := schedule.Next(s.curriculum, h, s.now()); ok {
-		text += " · /next gives the next one"
 	}
 	return s.progressBar("CONCEPTS", passed, n, text, width)
 }

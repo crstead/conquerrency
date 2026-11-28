@@ -1344,8 +1344,10 @@ func (m *model) View() tea.View {
 		hint := " esc back · pgup/pgdn ↑/↓ scroll · home/end top/bottom"
 		if m.view == "/map" {
 			enter := "enter practise"
-			if _, locked := m.s.MapChoice(); locked {
+			if line, locked := m.s.MapChoice(); locked {
 				enter = "enter practise anyway"
+			} else if strings.HasPrefix(line, "/drill ") {
+				enter = "enter drill" // a Rep, not /practice
 			}
 			// The list scrolls to follow the highlight, so the scroll
 			// keys are left out.

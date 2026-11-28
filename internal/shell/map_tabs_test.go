@@ -82,13 +82,13 @@ func TestMapNowLine(t *testing.T) {
 	e := drillEnv(t)
 	out := e.openMap()
 	first := strings.Split(out, "\n")[0]
-	want := fmt.Sprintf("0 of %d passed · /next gives the next one", len(e.cat.Concepts))
+	want := fmt.Sprintf("0 of %d passed", len(e.cat.Concepts)) // counts only: no /next
 	if !strings.HasPrefix(first, " CONCEPTS  [") || !strings.HasSuffix(first, want) || strings.Contains(out, "DRILLS  [") {
 		t.Errorf("idle Concepts tab's top line: %q", first)
 	}
 	e.s.MapTab(1)
 	out = e.do("/map")
-	if first := strings.Split(out, "\n")[0]; !strings.HasPrefix(first, " DRILLS  [") || !strings.Contains(first, "/drill practises them") || strings.Contains(out, "CONCEPTS  [") {
+	if first := strings.Split(out, "\n")[0]; !strings.HasPrefix(first, " DRILLS  [") || !strings.HasSuffix(first, "learning") || strings.Contains(out, "CONCEPTS  [") {
 		t.Errorf("idle Drills tab's top line: %q", first)
 	}
 	e.do("/drill")
@@ -302,6 +302,9 @@ func TestMapTabKeys(t *testing.T) {
 	drill, _ := e.s.MapChoice()
 	if !strings.HasPrefix(drill, "/drill ") {
 		t.Fatalf("choice on the Drills tab = %q", drill)
+	}
+	if f := u.footer(); !strings.Contains(f, "enter drill") || strings.Contains(f, "practise") {
+		t.Errorf("Drills tab footer: %q", f)
 	}
 	u.key(tea.KeyPressMsg{Code: 'h', Text: "h"})
 	if got, _ := e.s.MapChoice(); got != concept {
@@ -715,7 +718,7 @@ func TestMapConceptBarCounts(t *testing.T) {
 	e.now = e.now.AddDate(0, 0, 4)
 	e.s.SetWidth(80)
 	first := strings.Split(e.openMap(), "\n")[0]
-	if !strings.Contains(first, fmt.Sprintf("1 of %d passed · 1 Review due · /next", len(e.cat.Concepts))) {
+	if !strings.Contains(first, fmt.Sprintf("1 of %d passed · 1 Review due", len(e.cat.Concepts))) || strings.Contains(first, "/next") {
 		t.Errorf("top line with a pass and a Review due: %q", first)
 	}
 	// Room for two-digit counts too.
