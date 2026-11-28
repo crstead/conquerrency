@@ -650,8 +650,8 @@ func drillGlyph(ds schedule.DrillState, now time.Time, st mapStyler) string {
 
 // printPanel prints the selected row's panel and the legend, and returns
 // how many lines it took. It's as tall as the row needs, so its rule moves
-// as the highlight does: the title, then a blank line and the row's
-// sections, a blank line apart, then the legend.
+// as the highlight does: the title, then the row's sections, a blank line
+// before each, then a blank line and the legend.
 func printPanel(out io.Writer, byID map[string]roadmapRow, selected string, legendItems []string, width int, drills bool, st mapStyler) int {
 	room := max(width-len(panelIndent), 10)
 	sel := byID[selected]
@@ -691,6 +691,7 @@ func printPanel(out io.Writer, byID map[string]roadmapRow, selected string, lege
 			panel = append(panel, panelIndent+l)
 		}
 	}
+	panel = append(panel, " ")
 	for _, l := range legend(legendItems, room) {
 		panel = append(panel, panelIndent+l)
 	}

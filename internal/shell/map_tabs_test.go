@@ -650,9 +650,9 @@ func TestMapConceptPanelSections(t *testing.T) {
 	}
 }
 
-// The panel is as tall as its row needs: the title, a blank line, then
-// the row's sections, with the legend straight after the last, and no
-// padding. So its height varies from row to row.
+// The panel is as tall as its row needs: the title, then the row's
+// sections, a blank line before each, then a blank line and the legend,
+// with no padding. So its height varies from row to row.
 func TestMapPanelFitsItsRow(t *testing.T) {
 	e := drillEnv(t)
 	drillHistory(e)
@@ -677,8 +677,8 @@ func TestMapPanelFitsItsRow(t *testing.T) {
 			if len(lines) > 3 && strings.TrimSpace(lines[2]) != "" {
 				t.Errorf("%s: no blank line after the title:\n%s", id, strings.Join(lines, "\n"))
 			}
-			if n := len(lines); n >= 2 && strings.TrimSpace(lines[n-2]) == "" {
-				t.Errorf("%s: a blank line above the legend:\n%s", id, strings.Join(lines, "\n"))
+			if n := len(lines); n < 4 || strings.TrimSpace(lines[n-2]) != "" || strings.TrimSpace(lines[n-3]) == "" {
+				t.Errorf("%s: not one blank line above the legend:\n%s", id, strings.Join(lines, "\n"))
 			}
 		}
 	}
