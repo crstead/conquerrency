@@ -16,6 +16,7 @@ var (
 	keyLeft  = tea.KeyPressMsg{Code: tea.KeyLeft}
 	keyRight = tea.KeyPressMsg{Code: tea.KeyRight}
 	keyDown  = tea.KeyPressMsg{Code: tea.KeyDown}
+	keyUp    = tea.KeyPressMsg{Code: tea.KeyUp}
 	keyEnter = tea.KeyPressMsg{Code: tea.KeyEnter}
 )
 
@@ -424,9 +425,7 @@ func TestMapTabsStayAtTheTop(t *testing.T) {
 		if tab == "Drills" {
 			u.key(keyRight)
 		}
-		for range 80 {
-			u.key(keyDown)
-		}
+		u.key(keyUp) // from the top, Up wraps to the bottom
 		if u.m.ov.YOffset() == 0 {
 			t.Fatalf("%s: the list didn't scroll", tab)
 		}
@@ -543,5 +542,36 @@ func TestTypedPickStillRefusedDuringAnExercise(t *testing.T) {
 	u.send("/practice " + e.cat.Concepts[len(e.cat.Concepts)-1].ID)
 	if e.s.active == nil || e.s.active.ex.ID != id || skipped(t, e, id) {
 		t.Fatal("a typed /practice skipped the exercise")
+	}
+}
+
+// Up on the first row wraps to the last, scrolling it into view, and Down
+// on the last wraps back to the first, on either tab.
+func TestMapUpDownWrap(t *testing.T) {
+	e := drillEnv(t)
+	u := newTUI(t, e)
+	u.update(tea.WindowSizeMsg{Width: 80, Height: 20})
+	u.send("/map")
+	for _, tab := range []string{"Concepts", "Drills"} {
+		order, sel := &e.s.mapState.order, &e.s.mapState.selected
+		if tab == "Drills" {
+			u.key(keyRight)
+			order, sel = &e.s.mapState.drills, &e.s.mapState.drill
+		}
+		e.s.MapMove(-len(*order)) // to the first row
+		u.key(keyUp)
+		if last := (*order)[len(*order)-1]; *sel != last {
+			t.Errorf("%s: Up on the first row went to %s, not the last, %s", tab, *sel, last)
+		}
+		if u.m.ov.YOffset() == 0 || !strings.Contains(u.screen(), " ▸ ") {
+			t.Errorf("%s: the last row isn't scrolled into view:\n%s", tab, u.screen())
+		}
+		u.key(keyDown)
+		if *sel != (*order)[0] {
+			t.Errorf("%s: Down on the last row went to %s, not the first", tab, *sel)
+		}
+		if u.m.ov.YOffset() != 0 {
+			t.Errorf("%s: back on the first row, the list is still scrolled", tab)
+		}
 	}
 }

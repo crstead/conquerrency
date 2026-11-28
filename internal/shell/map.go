@@ -101,6 +101,16 @@ func (s *Session) MapReset() {
 	}
 }
 
+// MapOnFirst reports whether the tab's highlight is on its first row.
+func (s *Session) MapOnFirst() bool {
+	ms := &s.mapState
+	order, sel := ms.order, ms.selected
+	if ms.tab == tabDrills {
+		order, sel = ms.drills, ms.drill
+	}
+	return len(order) > 0 && order[0] == sel
+}
+
 // MapTabs reports whether the map has tabs, Concepts and Drills: only
 // when there are Drills.
 func (s *Session) MapTabs() bool { return len(s.drills) > 0 }
@@ -113,7 +123,9 @@ func (s *Session) MapTab(delta int) {
 	}
 }
 
-// MapMove moves the tab's highlight by delta rows, stopping at either end.
+// MapMove moves the tab's highlight by delta rows. One row up from the
+// first wraps to the last, and one down from the last to the first;
+// bigger moves stop at either end.
 func (s *Session) MapMove(delta int) {
 	ms := &s.mapState
 	ms.confirm, ms.waiting = "", ""
@@ -121,10 +133,16 @@ func (s *Session) MapMove(delta int) {
 	if ms.tab == tabDrills {
 		order, sel = ms.drills, &ms.drill
 	}
-	i := max(slices.Index(order, *sel), 0)
-	if len(order) > 0 {
-		*sel = order[min(max(i+delta, 0), len(order)-1)]
+	n := len(order)
+	if n == 0 {
+		return
 	}
+	i := max(slices.Index(order, *sel), 0)
+	if delta == 1 || delta == -1 {
+		*sel = order[(i+delta+n)%n]
+		return
+	}
+	*sel = order[min(max(i+delta, 0), n-1)]
 }
 
 // MapChoice is the line Enter runs on the highlighted row, /practice for

@@ -840,6 +840,10 @@ func (m *model) overlayKey(msg tea.KeyPressMsg) tea.Cmd {
 // so the highlighted line is in view.
 func (m *model) moveMap(delta int) {
 	m.s.MapMove(delta)
+	if m.s.MapOnFirst() {
+		m.redrawMap(0) // the top, headings and all, as Down wraps to it
+		return
+	}
 	m.redrawMap(m.ov.YOffset())
 }
 

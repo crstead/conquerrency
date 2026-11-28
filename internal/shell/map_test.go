@@ -110,7 +110,6 @@ func TestMapChoose(t *testing.T) {
 	if !strings.Contains(u.screen(), "Not started · /next starts this one") {
 		t.Errorf("panel doesn't explain the current Concept:\n%s", u.screen())
 	}
-	u.key(tea.KeyPressMsg{Code: tea.KeyUp}) // already at the top
 	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
 	u.key(tea.KeyPressMsg{Code: 'j', Text: "j"})
 	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
