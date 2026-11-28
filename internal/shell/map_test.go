@@ -55,18 +55,18 @@ func TestMapPanel(t *testing.T) {
 	// Nothing is current: the highlight starts on what /next offers, the
 	// unmet Prerequisite.
 	p := mapPanel(t, e.must("/map"))
-	if !strings.Contains(p, "Buffered vs unbuffered blocking") || !strings.Contains(p, "Mastery 1/5 · review tomorrow") || strings.Contains(p, "Needs:") {
+	if !strings.Contains(p, "Buffered vs unbuffered blocking") || !strings.Contains(p, "Mastery 1/5 · review tomorrow") || strings.Contains(p, "Unlocked by:") {
 		t.Errorf("panel on buffered-vs-unbuffered:\n%s", p)
 	}
 	e.s.MapMove(1)
 	p = mapPanel(t, e.must("/map"))
 	if !strings.Contains(p, "Closing and ranging over channels") || strings.Contains(p, "Not started") ||
-		!strings.Contains(p, "Needs: Buffered vs unbuffered blocking ✗") {
+		!strings.Contains(p, "Unlocked by: Buffered vs unbuffered blocking ✗") {
 		t.Errorf("panel on close-and-range:\n%s", p)
 	}
 	e.pass("buffered-vs-unbuffered")
 	out := e.must("/map", "◆  Closing and ranging over channels")
-	if p = mapPanel(t, out); !strings.Contains(p, "Needs: Buffered vs unbuffered blocking ✓") {
+	if p = mapPanel(t, out); !strings.Contains(p, "Unlocked by: Buffered vs unbuffered blocking ✓") {
 		t.Errorf("panel after the pass:\n%s", p)
 	}
 	// The legend comes last.
@@ -121,7 +121,7 @@ func TestMapChoose(t *testing.T) {
 	}
 	u.key(tea.KeyPressMsg{Code: tea.KeyUp})
 	u.key(tea.KeyPressMsg{Code: tea.KeyUp}) // Closing and ranging over channels
-	if !strings.Contains(u.screen(), "Needs: Buffered vs unbuffered blocking ✗") {
+	if !strings.Contains(u.screen(), "Unlocked by: Buffered vs unbuffered blocking ✗") {
 		t.Errorf("panel doesn't give a locked Concept's Needs:\n%s", u.screen())
 	}
 	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
@@ -152,7 +152,7 @@ func TestMapPanelIsFixed(t *testing.T) {
 		return strings.ReplaceAll(ansi.Strip(u.m.ov.GetContent()), " ▸ ", "   ")
 	}
 	before, heightBefore := rows(), len(u.screenLines())
-	if strings.Contains(before, "Needs:") || strings.Contains(before, "Not started") {
+	if strings.Contains(before, "Unlocked by:") || strings.Contains(before, "Not started") {
 		t.Fatalf("details between the rows:\n%s", before)
 	}
 	u.key(tea.KeyPressMsg{Code: tea.KeyDown}) // close-and-range, locked
@@ -160,7 +160,7 @@ func TestMapPanelIsFixed(t *testing.T) {
 		t.Errorf("rows moved with the highlight:\n%s\nthen\n%s", before, after)
 	}
 	screen := u.screen()
-	if !strings.Contains(screen, "Needs: Buffered vs unbuffered blocking ✗") {
+	if !strings.Contains(screen, "Unlocked by: Buffered vs unbuffered blocking ✗") {
 		t.Errorf("no panel on the screen:\n%s", screen)
 	}
 	if len(u.screenLines()) != heightBefore {
@@ -261,7 +261,7 @@ func TestMapLockedNeedsSecondEnter(t *testing.T) {
 	if l := u.mapLine("Closing and ranging over channels"); !strings.HasPrefix(l, " ▸ 🔒") {
 		t.Fatalf("not on the locked Concept: %q", l)
 	}
-	const ask = "Enter again to practise anyway, before its Needs are ✓ · Esc cancels"
+	const ask = "Enter again to practise anyway, before it's unlocked · Esc cancels"
 	u.key(tea.KeyPressMsg{Code: tea.KeyEnter})
 	if !u.m.overlay || !strings.Contains(u.screen(), ask) {
 		t.Fatalf("first Enter didn't ask:\n%s", u.screen())

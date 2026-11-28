@@ -381,7 +381,7 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, states []sche
 				r.glyph = st(faintStyle, glyphLocked)
 				r.noteStyle = faintStyle
 				if ms.confirm == k.ID {
-					r.status, r.statusStyle = "Enter again to practise anyway, before its Needs are ✓ · Esc cancels", dueStyle
+					r.status, r.statusStyle = "Enter again to practise anyway, before it's unlocked · Esc cancels", dueStyle
 				}
 			case k.ID == current:
 				r.glyph = st(dueStyle, glyphNext)
@@ -408,10 +408,10 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, states []sche
 			needs = append(needs, c.Title+" "+mark)
 		}
 		if len(needs) > 0 {
-			r.needs = "Needs: " + strings.Join(needs, " · ")
+			r.needs = "Unlocked by: " + strings.Join(needs, " · ")
 		}
 		if d := tagged[k.ID]; len(d) > 0 {
-			r.drills = "Drills: " + strings.Join(d, " · ")
+			r.drills = "Drills that help: " + strings.Join(d, " · ")
 		}
 		ms.order = append(ms.order, k.ID)
 		ms.locked[k.ID] = r.locked
@@ -650,12 +650,12 @@ func drillGlyph(ds schedule.DrillState, now time.Time, st mapStyler) string {
 
 // printPanel prints the selected row's panel and the legend, and returns
 // how many lines it took. It's as tall for every row, so nothing below it
-// moves either: its Needs (or Concepts) lines are padded to the most any
+// moves either: its Unlocked by and Drills lines are padded to the most any
 // row has, and a Drill's maintenance line is kept, blank, when it has
 // none.
 func printPanel(out io.Writer, byID map[string]roadmapRow, selected string, legendItems []string, width int, drills bool, st mapStyler) int {
 	room := max(width-len(panelIndent), 10)
-	// A row's Needs, then its Drills from a line of their own, each
+	// A row's Unlocked by, then its Drills from a line of their own, each
 	// wrapped in full.
 	body := func(r roadmapRow) []string {
 		var lines []string

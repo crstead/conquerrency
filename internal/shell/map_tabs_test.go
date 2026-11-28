@@ -605,18 +605,18 @@ func TestMapConceptPanelListsItsDrills(t *testing.T) {
 	lines := strings.Split(p, "\n")
 	own := false
 	for i, l := range lines {
-		if strings.HasPrefix(strings.TrimSpace(l), "Drills: ") {
+		if strings.HasPrefix(strings.TrimSpace(l), "Drills that help: ") {
 			own = true
 		}
-		if strings.Contains(l, "Needs:") && strings.Contains(l, "Drills:") {
-			t.Errorf("Drills share a line with Needs: %q", l)
+		if strings.Contains(l, "Unlocked by:") && strings.Contains(l, "Drills that help:") {
+			t.Errorf("Drills share a line with Unlocked by: %q", l)
 		}
 		if i > 1 && strings.Contains(l, "…") { // the title may be cut, nothing below it
 			t.Errorf("cut short: %q", l)
 		}
 	}
 	if !own {
-		t.Errorf("no line starts with Drills:\n%s", p)
+		t.Errorf("no line starts with Drills that help:\n%s", p)
 	}
 	flat := strings.Join(strings.Fields(p), " ")
 	for _, title := range tags[most] {
