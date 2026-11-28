@@ -242,3 +242,50 @@ func TestMapMatchIsStrict(t *testing.T) {
 		t.Errorf("scores: prefix %d, run %d, initials %d", pre, run, ini)
 	}
 }
+
+// In the hint bars each key is bold and what it does isn't: the map's
+// footer, a view's and the main screen's.
+func TestHintKeysBold(t *testing.T) {
+	e := drillEnv(t)
+	u := newTUI(t, e)
+	u.update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	raw := func() string { l := strings.Split(u.m.View().Content, "\n"); return l[len(l)-1] }
+	for _, k := range []string{"tab", "pgup/pgdn"} {
+		if !strings.Contains(raw(), hintKeyStyle.Render(k)) {
+			t.Errorf("main bar: %q isn't bold: %q", k, raw())
+		}
+	}
+	u.send("/map")
+	for _, k := range []string{"←/→", "↑/↓", "/", "enter", "esc"} {
+		if !strings.Contains(raw(), hintKeyStyle.Render(k)) {
+			t.Errorf("map footer: %q isn't bold: %q", k, raw())
+		}
+	}
+	for _, word := range []string{"practise", "back", "/map"} {
+		if strings.Contains(raw(), hintKeyStyle.Render(word)) {
+			t.Errorf("map footer: %q is bold: %q", word, raw())
+		}
+	}
+	u.key(tea.KeyPressMsg{Code: '/', Text: "/"})
+	if strings.Contains(raw(), hintKeyStyle.Render("type")) {
+		t.Errorf("'type to find' has no key, yet: %q", raw())
+	}
+	u.key(keyEsc)
+	u.key(keyEsc)
+	u.send("/help")
+	for _, k := range []string{"esc", "pgup/pgdn", "↑/↓", "home/end"} {
+		if !strings.Contains(raw(), hintKeyStyle.Render(k)) {
+			t.Errorf("/help footer: %q isn't bold: %q", k, raw())
+		}
+	}
+}
+
+// The slash menu's hint bolds its keys too.
+func TestSlashMenuHintKeysBold(t *testing.T) {
+	u := newTUI(t, drillEnv(t))
+	u.m.input.SetValue("/")
+	u.update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	if v := u.m.View().Content; !strings.Contains(v, hintKeyStyle.Render("tab")) || !strings.Contains(v, hintStyle.Render("complete")) {
+		t.Errorf("slash menu hint: %q", v)
+	}
+}

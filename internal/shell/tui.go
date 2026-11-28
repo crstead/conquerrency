@@ -263,6 +263,7 @@ var (
 	menuStyle    = lipgloss.NewStyle().Foreground(soft)
 	menuSelStyle = lipgloss.NewStyle().Background(accent).Foreground(lipgloss.Color("234")).Bold(true)
 	hintStyle    = lipgloss.NewStyle().Foreground(muted)
+	hintKeyStyle = lipgloss.NewStyle().Foreground(muted).Bold(true)
 	unseenStyle  = lipgloss.NewStyle().Background(callout).Foreground(lipgloss.Color("234"))
 )
 
@@ -1210,10 +1211,55 @@ func (m *model) withHint(left, hint string) string {
 	hw := ansi.StringWidth(hint)
 	room := w - hw - 2
 	if room < 10 {
-		return ansi.Truncate(left+hintStyle.Render("  "+hint), w, "…")
+		return ansi.Truncate(left+hintStyle.Render("  ")+styleHint(hint), w, "…")
 	}
 	left = ansi.Truncate(left, room, "…")
-	return left + strings.Repeat(" ", w-ansi.StringWidth(left)-hw) + hintStyle.Render(hint)
+	return left + strings.Repeat(" ", w-ansi.StringWidth(left)-hw) + styleHint(hint)
+}
+
+// styleHint styles a key hint, "←/→ tab · enter practise · esc back":
+// the keys that start each part bold, the rest muted.
+func styleHint(hint string) string {
+	var b strings.Builder
+	for i, part := range strings.Split(hint, " · ") {
+		if i > 0 {
+			b.WriteString(hintStyle.Render(" · "))
+		}
+		words := strings.Split(part, " ")
+		keys := 0
+		for keys < len(words) && (words[keys] == "" || isHintKey(words[keys])) {
+			keys++
+		}
+		for j, w := range words {
+			if j > 0 {
+				b.WriteString(hintStyle.Render(" "))
+			}
+			switch {
+			case w == "":
+			case j < keys:
+				b.WriteString(hintKeyStyle.Render(w))
+			default:
+				b.WriteString(hintStyle.Render(w))
+			}
+		}
+	}
+	return b.String()
+}
+
+// isHintKey reports whether a hint's word names a key or keys: "esc",
+// "ctrl+t", "/", or names joined by slashes, "pgup/pgdn" and "↑/↓".
+func isHintKey(w string) bool {
+	if w == "/" || strings.HasPrefix(w, "ctrl+") {
+		return true
+	}
+	for _, k := range strings.Split(w, "/") {
+		switch k {
+		case "esc", "enter", "tab", "pgup", "pgdn", "home", "end", "←", "→", "↑", "↓":
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // menuBar renders the actions, highlighting the selection when the menu
@@ -1320,7 +1366,7 @@ func (m *model) slashMenu(ms []command) string {
 	if len(ms) > last-first {
 		hint = fmt.Sprintf("  %d of %d · type to filter ·", last-first, len(ms)) + hint[1:]
 	}
-	lines = append(lines, hintStyle.Render(hint))
+	lines = append(lines, styleHint(hint))
 	return strings.Join(lines, "\n")
 }
 
@@ -1368,7 +1414,7 @@ func (m *model) View() tea.View {
 			hint = fmt.Sprintf(" %d–%d of %d ·", first, min(first+h-1, total), total) + hint
 		}
 		hint = " " + m.view + " ·" + hint
-		hint = hintStyle.Render(ansi.Truncate(hint, max(m.width-1, 10), "…"))
+		hint = ansi.Truncate(styleHint(hint), max(m.width-1, 10), hintStyle.Render("…"))
 		content = ""
 		if len(m.ovHead) > 0 {
 			content = strings.Join(m.ovHead, "\n") + "\n"
