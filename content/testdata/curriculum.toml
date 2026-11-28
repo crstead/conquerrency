@@ -2,9 +2,11 @@
 # New Concepts are introduced in the order they appear here.
 #
 # Each Concept has a roadmap level (1 Primitives, 2 Patterns, 3 Composition,
-# 4 Systems; default 1) and may list the earlier Concepts it requires, as
-# a record of why the order is what it is (the loader checks each comes
-# earlier). Nothing is held back on them: /next goes in this order.
+# 4 Systems; default 1) and may list the earlier Concepts it requires
+# (the loader checks each comes earlier). Those are its Prerequisites: it
+# stays locked until each has had a pass Verdict since its latest Reset
+# (ADR 0007). /next offers new Concepts in this order, passing over
+# locked ones; /practice can start a locked one anyway.
 
 [[topic]]
 id = "channels"
