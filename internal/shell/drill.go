@@ -269,7 +269,7 @@ func repStanding(st schedule.DrillState, maintenance bool) string {
 	case maintenance:
 		return "Fluent · maintenance Rep: a clean one keeps it fluent"
 	case st.Reps == 0:
-		return "Learning · first Rep: a clean one makes it fluent at once"
+		return "New"
 	}
 	return fmt.Sprintf("Learning · clean on %d of %d days", st.CleanDays, schedule.FluentDays)
 }

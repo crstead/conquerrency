@@ -478,7 +478,7 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, width int, st
 		st(mutedStyle, glyphReady) + st(faintStyle, " available"),
 		st(faintStyle, glyphLocked+" locked"),
 	}
-	ms.panel = printPanel(out, byID, ms.selected, legend, width, st)
+	ms.panel = printPanel(out, byID, ms.selected, legend, width, false, st)
 }
 
 // drillsTab lists every Drill, in katas.toml order under Primitives and
@@ -507,32 +507,26 @@ func (s *Session) drillsTab(out io.Writer, states []schedule.DrillState, width i
 			case ds.DueAt(now):
 				r.glyph = st(dueStyle, glyphDue)
 				r.note, r.noteStyle = "due for maintenance", dueStyle
-				r.status, r.statusStyle = "Due for maintenance: a clean Rep keeps it fluent", dueStyle
 				r.more = "Next maintenance: due now"
 			case ds.Status == schedule.DrillFluent:
 				r.glyph = st(goodStyle, glyphTop)
 				r.note = "maintenance " + s.shortWhen(ds.Due) // ✓ says fluent
-				r.status = "Fluent: writing it has become automatic"
 				r.more = "Next maintenance: " + s.when(ds.Due)
 			case ds.Status == schedule.DrillLearning:
 				r.glyph = st(mutedStyle, glyphActive)
 				r.note = fmt.Sprintf("clean on %d of %d days", ds.CleanDays, schedule.FluentDays)
-				r.status = fmt.Sprintf("Learning · passed first try on %d of %d days", ds.CleanDays, schedule.FluentDays)
 			default:
 				r.glyph = st(mutedStyle, glyphReady)
 				r.note, r.noteStyle = "new", faintStyle
-				r.status = "New · no Rep yet: a clean first one makes it fluent at once"
 			}
 			if ds.Status == schedule.DrillFluent {
 				fluent[gi]++
 			}
 			if ds.Reps > 0 && !ds.Last.Before(today) {
 				r.tail = " · today"
-				r.status += " · had its Rep today"
 			}
 			if k.ID == active {
-				r.noteStyle = nowStyle // the Now line and the panel say so
-				r.status = "In progress now · " + strings.ToLower(r.status[:1]) + r.status[1:]
+				r.noteStyle = nowStyle // the Now line says so
 			}
 			// Every name here is a row of the Concepts tab.
 			r.needs = "Concepts: none tagged"
@@ -588,7 +582,7 @@ func (s *Session) drillsTab(out io.Writer, states []schedule.DrillState, width i
 		st(mutedStyle, glyphReady) + st(faintStyle, " new"),
 		st(dueStyle, glyphDue) + st(faintStyle, " due for maintenance"),
 	}
-	ms.panel = printPanel(out, byID, ms.drill, legend, width, st)
+	ms.panel = printPanel(out, byID, ms.drill, legend, width, true, st)
 }
 
 // groupHeading is a group's heading: its label, a rule and a summary at the
@@ -649,7 +643,7 @@ func printRows(out io.Writer, rs []roadmapRow, titleW, noteRoom int, selected st
 // moves either: its Needs (or Concepts) lines are padded to the most any
 // row has, and a Drill's maintenance line is kept, blank, when it has
 // none.
-func printPanel(out io.Writer, byID map[string]roadmapRow, selected string, legendItems []string, width int, st mapStyler) int {
+func printPanel(out io.Writer, byID map[string]roadmapRow, selected string, legendItems []string, width int, drills bool, st mapStyler) int {
 	room := max(width-len(panelIndent), 10)
 	needsH, more := 0, false
 	for _, r := range byID {
@@ -658,6 +652,9 @@ func printPanel(out io.Writer, byID map[string]roadmapRow, selected string, lege
 		}
 		more = more || r.more != ""
 	}
+	// A Drill's row says where it stands, so its panel has no status
+	// line, and always the maintenance line, which carries a question.
+	more = more || drills
 	sel := byID[selected]
 	title := sel.title + sel.suffix
 	if ansi.StringWidth(title) > room && room-ansi.StringWidth(sel.suffix) >= 8 {
@@ -666,7 +663,9 @@ func printPanel(out io.Writer, byID map[string]roadmapRow, selected string, lege
 	panel := []string{
 		" " + st(ruleStyle, strings.Repeat("─", max(width-2, 2))),
 		panelIndent + st(boldStyle, ansi.Truncate(title, room, "…")),
-		panelIndent + st(sel.statusStyle, ansi.Truncate(sel.status, room, "…")),
+	}
+	if !drills {
+		panel = append(panel, panelIndent+st(sel.statusStyle, ansi.Truncate(sel.status, room, "…")))
 	}
 	var needs []string
 	if sel.needs != "" {
@@ -680,9 +679,12 @@ func printPanel(out io.Writer, byID map[string]roadmapRow, selected string, lege
 		}
 	}
 	if more {
-		if sel.more != "" {
+		switch {
+		case drills && sel.status != "": // a question
+			panel = append(panel, panelIndent+st(sel.statusStyle, ansi.Truncate(sel.status, room, "…")))
+		case sel.more != "":
 			panel = append(panel, panelIndent+st(mutedStyle, ansi.Truncate(sel.more, room, "…")))
-		} else {
+		default:
 			panel = append(panel, " ")
 		}
 	}

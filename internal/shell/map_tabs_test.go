@@ -129,7 +129,7 @@ func TestMapTabs(t *testing.T) {
 	if !strings.Contains(out, "[Drills]") {
 		t.Errorf("the map doesn't open on Drills during a Rep:\n%s", out)
 	}
-	if l := drillLine(t, out, e.s.rep.k.ID); !strings.HasPrefix(l, " ▸ ") || !strings.Contains(out, "In progress now") {
+	if l := drillLine(t, out, e.s.rep.k.ID); !strings.HasPrefix(l, " ▸ ") || !strings.Contains(out, "Now: Drill") {
 		t.Errorf("the active Drill's row: %q", l)
 	}
 	if line, _ := e.s.MapChoice(); line != "/drill "+e.s.rep.k.ID {
@@ -214,8 +214,9 @@ func TestMapDrillNotes(t *testing.T) {
 	}
 }
 
-// The panel shows the highlighted Drill's status in words, its Concepts
-// by title and, if it's fluent, its next maintenance.
+// The panel shows the highlighted Drill's Concepts by title and, if it's
+// fluent, its next maintenance. It has no status line: the row says where
+// the Drill stands.
 func TestMapDrillPanel(t *testing.T) {
 	e := drillEnv(t)
 	drillHistory(e)
@@ -240,14 +241,14 @@ func TestMapDrillPanel(t *testing.T) {
 		return e.panelOf(e.do("/map"))
 	}
 	p := sel("wait-for-all")
-	for _, w := range []string{"Start N goroutines and wait for them (wait-for-all)", "Fluent", "Concepts: WaitGroup fan-in with close", "Next maintenance: Sun 22 Nov (in 5 days)"} {
+	for _, w := range []string{"Start N goroutines and wait for them (wait-for-all)", "Concepts: WaitGroup fan-in with close", "Next maintenance: Sun 22 Nov (in 5 days)"} {
 		if !strings.Contains(p, w) {
 			t.Errorf("wait-for-all's panel lacks %q:\n%s", w, p)
 		}
 	}
 	h := strings.Count(p, "\n")
 	p = sel("ping-pong")
-	for _, w := range []string{"(ping-pong)", "Learning · passed first try on 1 of 3 days", "Concepts: none tagged"} {
+	for _, w := range []string{"(ping-pong)", "Concepts: none tagged"} {
 		if !strings.Contains(p, w) {
 			t.Errorf("ping-pong's panel lacks %q:\n%s", w, p)
 		}
@@ -259,16 +260,21 @@ func TestMapDrillPanel(t *testing.T) {
 		t.Error("the panel's height changed")
 	}
 	p = sel("generator")
-	for _, w := range []string{"Due for maintenance", "Concepts: Closing and ranging over channels", "Next maintenance: due now"} {
+	for _, w := range []string{"Concepts: Closing and ranging over channels", "Next maintenance: due now"} {
 		if !strings.Contains(p, w) {
 			t.Errorf("generator's panel lacks %q:\n%s", w, p)
 		}
 	}
-	if p = sel("detect-closed"); !strings.Contains(p, "had its Rep today") {
-		t.Errorf("detect-closed's panel:\n%s", p)
-	}
-	if p = sel("buffered-queue"); !strings.Contains(p, "New") {
-		t.Errorf("buffered-queue's panel:\n%s", p)
+	for _, id := range []string{"wait-for-all", "ping-pong", "generator", "detect-closed", "buffered-queue"} {
+		p = sel(id)
+		for _, w := range []string{"Fluent", "Learning", "Due for maintenance", "New", "had its Rep today"} {
+			if strings.Contains(p, w) {
+				t.Errorf("%s's panel still has a status line (%q):\n%s", id, w, p)
+			}
+		}
+		if strings.Count(p, "\n") != h {
+			t.Errorf("%s: the panel's height changed", id)
+		}
 	}
 }
 
@@ -575,3 +581,4 @@ func TestMapUpDownWrap(t *testing.T) {
 		}
 	}
 }
+

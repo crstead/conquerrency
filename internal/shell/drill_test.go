@@ -78,7 +78,7 @@ func TestDrillCardShowsTitleAndID(t *testing.T) {
 func TestDrillSessionEndToEnd(t *testing.T) {
 	e := drillEnv(t)
 	out := e.must("/drill", "Drill · Start N goroutines and wait for them (wait-for-all)", "Drill session · Rep 1",
-		"first Rep: a clean one makes it fluent at once", "Concepts: WaitGroup fan-in with close", "YOUR TASK", "HOW TO FINISH", "No tests are provided")
+		"New", "Concepts: WaitGroup fan-in with close", "YOUR TASK", "HOW TO FINISH", "No tests are provided")
 	if strings.Contains(out, "one after the other") || strings.Contains(out, "Rep 1 of") {
 		t.Error("/drill says more than the card, or counts the Reps")
 	}
