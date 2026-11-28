@@ -112,7 +112,11 @@ func TestStatsProgressByLevel(t *testing.T) {
 		"Composition  ░░░░░░░░░░░░  0 of 8 Concepts · 0 passed",
 		fmt.Sprintf("1 of %d fluent · 1 learning", len(e.cat.Drills)),
 		fmt.Sprintf("Exercises    4 of %d seen", len(e.cat.Exercises)))
-	has(t, p, "green: passed (Drills: fluent)")
+	lacks(t, p, "green:") // the colours speak for themselves
+	// A blank line still parts the bars from the Exercises line.
+	if !regexp.MustCompile(`fluent · 1 learning\n\s*\n\s*Exercises`).MatchString(p) {
+		t.Errorf("no blank line before Exercises:\n%s", p)
+	}
 	lacks(t, p, "/next starts")
 }
 

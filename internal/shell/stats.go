@@ -185,7 +185,7 @@ func (p *statsPage) progress() {
 			seen[a.Exercise] = true
 		}
 	}
-	p.line("%s", s.text.muted("green: passed (Drills: fluent)"))
+	p.line("") // parts the bars from the counts below; indented, it stays in the section
 	p.line("%-11s  %d of %d seen", "Exercises", len(seen), len(s.catalog.Exercises))
 	if len(p.masteries) == 0 {
 		p.line("No Concepts started yet (%d to go).", len(s.catalog.Concepts))
