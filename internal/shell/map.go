@@ -65,8 +65,8 @@ type roadmapRow struct {
 	// next maintenance ("" if it isn't fluent).
 	status      string
 	statusStyle lipgloss.Style
-	needs       string
-	drills      string // a Concept's tagged Drills, each with its mark
+	needs       []string // a Concept's Prerequisites, each with ✓ or ✗
+	drills      []string // a Concept's tagged Drills, each with its mark
 	more        string
 }
 
@@ -407,12 +407,7 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, states []sche
 			}
 			needs = append(needs, c.Title+" "+mark)
 		}
-		if len(needs) > 0 {
-			r.needs = "Unlocked by: " + strings.Join(needs, " · ")
-		}
-		if d := tagged[k.ID]; len(d) > 0 {
-			r.drills = "Drills that help: " + strings.Join(d, " · ")
-		}
+		r.needs, r.drills = needs, tagged[k.ID]
 		ms.order = append(ms.order, k.ID)
 		ms.locked[k.ID] = r.locked
 		rows[k.Level] = append(rows[k.Level], r)
@@ -655,9 +650,9 @@ func drillGlyph(ds schedule.DrillState, now time.Time, st mapStyler) string {
 func printPanel(out io.Writer, byID map[string]roadmapRow, selected string, legendItems []string, width int, drills bool, st mapStyler) int {
 	room := max(width-len(panelIndent), 10)
 	sel := byID[selected]
-	// A Concept's sections: Unlocked by and Drills that help, each
-	// wrapped in full, and its status (none before it's started) or a
-	// question. A Drill's row says where it stands, so its one section is
+	// A Concept's sections: Unlocked by and Drills that help, each a
+	// header with its items below, one a line, indented and wrapped in
+	// full; and its status (none before it's started) or a question. A Drill's row says where it stands, so its one section is
 	// a question or its next maintenance.
 	var sections [][]string
 	if drills {
@@ -668,10 +663,24 @@ func printPanel(out io.Writer, byID map[string]roadmapRow, selected string, lege
 			sections = append(sections, []string{st(mutedStyle, ansi.Truncate(sel.more, room, "…"))})
 		}
 	} else {
-		for _, text := range []string{sel.needs, sel.drills} {
-			if text != "" {
-				sections = append(sections, wrapWords(text, room))
+		for _, list := range []struct {
+			header string
+			items  []string
+		}{{"Unlocked by", sel.needs}, {"Drills that help", sel.drills}} {
+			if len(list.items) == 0 {
+				continue
 			}
+			sec := []string{list.header}
+			for _, it := range list.items {
+				for i, l := range wrapWords(it, max(room-4, 8)) {
+					indent := "  "
+					if i > 0 {
+						indent = "    " // a long item's next lines hang below its start
+					}
+					sec = append(sec, indent+l)
+				}
+			}
+			sections = append(sections, sec)
 		}
 		if sel.status != "" {
 			sections = append(sections, []string{st(sel.statusStyle, ansi.Truncate(sel.status, room, "…"))})

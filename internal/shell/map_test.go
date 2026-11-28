@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -35,6 +36,28 @@ func TestMap(t *testing.T) {
 }
 
 // mapPanel is the part of /map's output below the last level's heading.
+// panelList is the list under a header line in a panel: the lines after
+// it, indented deeper, up to the first blank line; nil if there's no
+// such header.
+func panelList(panel, header string) []string {
+	lines := strings.Split(ansi.Strip(panel), "\n")
+	indent := func(l string) int { return len(l) - len(strings.TrimLeft(l, " ")) }
+	for i, l := range lines {
+		if strings.TrimSpace(l) != header {
+			continue
+		}
+		var items []string
+		for _, m := range lines[i+1:] {
+			if strings.TrimSpace(m) == "" || indent(m) <= indent(l) {
+				break
+			}
+			items = append(items, strings.TrimSpace(m))
+		}
+		return items
+	}
+	return nil
+}
+
 func mapPanel(t *testing.T, out string) string {
 	t.Helper()
 	i := strings.Index(out, "4 · SYSTEMS")
@@ -61,12 +84,12 @@ func TestMapPanel(t *testing.T) {
 	e.s.MapMove(1)
 	p = mapPanel(t, e.must("/map"))
 	if !strings.Contains(p, "Closing and ranging over channels") || strings.Contains(p, "Not started") ||
-		!strings.Contains(p, "Unlocked by: Buffered vs unbuffered blocking ✗") {
+		!slices.Contains(panelList(p, "Unlocked by"), "Buffered vs unbuffered blocking ✗") {
 		t.Errorf("panel on close-and-range:\n%s", p)
 	}
 	e.pass("buffered-vs-unbuffered")
 	out := e.must("/map", "◆  Closing and ranging over channels")
-	if p = mapPanel(t, out); !strings.Contains(p, "Unlocked by: Buffered vs unbuffered blocking ✓") {
+	if p = mapPanel(t, out); !slices.Contains(panelList(p, "Unlocked by"), "Buffered vs unbuffered blocking ✓") {
 		t.Errorf("panel after the pass:\n%s", p)
 	}
 	// The legend comes last.
@@ -121,7 +144,7 @@ func TestMapChoose(t *testing.T) {
 	}
 	u.key(tea.KeyPressMsg{Code: tea.KeyUp})
 	u.key(tea.KeyPressMsg{Code: tea.KeyUp}) // Closing and ranging over channels
-	if !strings.Contains(u.screen(), "Unlocked by: Buffered vs unbuffered blocking ✗") {
+	if !slices.Contains(panelList(u.screen(), "Unlocked by"), "Buffered vs unbuffered blocking ✗") {
 		t.Errorf("panel doesn't give a locked Concept's Needs:\n%s", u.screen())
 	}
 	u.key(tea.KeyPressMsg{Code: tea.KeyDown})
@@ -152,7 +175,7 @@ func TestMapPanelIsFixed(t *testing.T) {
 		return strings.ReplaceAll(ansi.Strip(u.m.ov.GetContent()), " ▸ ", "   ")
 	}
 	before, heightBefore := rows(), len(u.screenLines())
-	if strings.Contains(before, "Unlocked by:") || strings.Contains(before, "Not started") {
+	if strings.Contains(before, "Unlocked by") || strings.Contains(before, "Not started") {
 		t.Fatalf("details between the rows:\n%s", before)
 	}
 	u.key(tea.KeyPressMsg{Code: tea.KeyDown}) // close-and-range, locked
@@ -160,7 +183,7 @@ func TestMapPanelIsFixed(t *testing.T) {
 		t.Errorf("rows moved with the highlight:\n%s\nthen\n%s", before, after)
 	}
 	screen := u.screen()
-	if !strings.Contains(screen, "Unlocked by: Buffered vs unbuffered blocking ✗") {
+	if !slices.Contains(panelList(screen, "Unlocked by"), "Buffered vs unbuffered blocking ✗") {
 		t.Errorf("no panel on the screen:\n%s", screen)
 	}
 	if len(u.screenLines()) != heightBefore {

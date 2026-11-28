@@ -575,8 +575,9 @@ func TestMapUpDownWrap(t *testing.T) {
 	}
 }
 
-// A Concept's panel lists its tagged Drills by title, each with its mark
-// as on the Drills tab, starting on a line of its own and never cut short.
+// A Concept's panel lists its tagged Drills under a header, one a line,
+// indented, each with its mark as on the Drills tab, never cut short; its
+// Prerequisites likewise under Unlocked by.
 func TestMapConceptPanelListsItsDrills(t *testing.T) {
 	e := drillEnv(t)
 	drillHistory(e)
@@ -595,32 +596,28 @@ func TestMapConceptPanelListsItsDrills(t *testing.T) {
 	e.s.SetWidth(50)
 	e.s.mapState.selected = most
 	p := e.panelOf(e.do("/map"))
-	lines := strings.Split(p, "\n")
-	own := false
-	for i, l := range lines {
-		if strings.HasPrefix(strings.TrimSpace(l), "Drills that help: ") {
-			own = true
-		}
-		if strings.Contains(l, "Unlocked by:") && strings.Contains(l, "Drills that help:") {
-			t.Errorf("Drills share a line with Unlocked by: %q", l)
-		}
+	for i, l := range strings.Split(p, "\n") {
 		if i > 1 && strings.Contains(l, "…") { // the title may be cut, nothing below it
 			t.Errorf("cut short: %q", l)
 		}
 	}
-	if !own {
-		t.Errorf("no line starts with Drills that help:\n%s", p)
+	// A header, then one Drill a line, indented below it.
+	items := panelList(p, "Drills that help")
+	if len(items) != len(tags[most]) {
+		t.Errorf("%d Drills listed, want %d, one a line:\n%s", len(items), len(tags[most]), p)
 	}
-	flat := strings.Join(strings.Fields(p), " ")
 	for _, title := range tags[most] {
-		if !strings.Contains(flat, title) {
-			t.Errorf("%s's panel lacks %q:\n%s", most, title, p)
+		if !slices.ContainsFunc(items, func(it string) bool { return strings.HasPrefix(it, title+" ") }) {
+			t.Errorf("%s's list lacks %q:\n%s", most, title, p)
 		}
+	}
+	if u := panelList(p, "Unlocked by"); len(u) == 0 {
+		t.Errorf("no Unlocked by list:\n%s", p)
 	}
 	// Marks: wait-for-all is fluent, ping-pong learning.
 	e.s.SetWidth(200)
 	e.s.mapState.selected = "waitgroup-fan-in"
-	if p := e.panelOf(e.do("/map")); !strings.Contains(p, "Start N goroutines and wait for them ✔") {
+	if p := e.panelOf(e.do("/map")); !slices.Contains(panelList(p, "Drills that help"), "Start N goroutines and wait for them ✔") {
 		t.Errorf("waitgroup-fan-in's panel lacks wait-for-all with its mark:\n%s", p)
 	}
 }
@@ -643,7 +640,7 @@ func TestMapConceptPanelSections(t *testing.T) {
 		t.Fatalf("no %q line:\n%s", prefix, strings.Join(lines, "\n"))
 		return -1
 	}
-	for _, prefix := range []string{"Drills that help:", "Mastery"} {
+	for _, prefix := range []string{"Drills that help", "Mastery"} {
 		if i := at(prefix); strings.TrimSpace(lines[i-1]) != "" {
 			t.Errorf("no blank line above %q:\n%s", prefix, strings.Join(lines, "\n"))
 		}
