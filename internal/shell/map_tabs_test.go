@@ -246,7 +246,6 @@ func TestMapDrillPanel(t *testing.T) {
 			t.Errorf("wait-for-all's panel lacks %q:\n%s", w, p)
 		}
 	}
-	h := strings.Count(p, "\n")
 	p = sel("ping-pong")
 	for _, w := range []string{"(ping-pong)"} {
 		if !strings.Contains(p, w) {
@@ -255,9 +254,6 @@ func TestMapDrillPanel(t *testing.T) {
 	}
 	if strings.Contains(p, "Next maintenance") {
 		t.Errorf("a learning Drill's panel gives a maintenance date:\n%s", p)
-	}
-	if strings.Count(p, "\n") != h {
-		t.Error("the panel's height changed")
 	}
 	p = sel("generator")
 	for _, w := range []string{"Next maintenance: due now"} {
@@ -271,9 +267,6 @@ func TestMapDrillPanel(t *testing.T) {
 			if strings.Contains(p, w) {
 				t.Errorf("%s's panel still has a status line (%q):\n%s", id, w, p)
 			}
-		}
-		if strings.Count(p, "\n") != h {
-			t.Errorf("%s: the panel's height changed", id)
 		}
 	}
 }
@@ -376,8 +369,8 @@ func TestMapRowsAreFixed(t *testing.T) {
 		if after := rows(); after != before {
 			t.Fatalf("Drill rows moved after %d down", i+1)
 		}
-		if len(u.screenLines()) != height || len(u.m.ovPanel) != strings.Count(panel, "\n")+1 {
-			t.Fatal("the screen or panel changed height")
+		if len(u.screenLines()) != height {
+			t.Fatal("the screen changed height")
 		}
 	}
 	if !strings.Contains(u.screen(), "▸") {
@@ -657,20 +650,39 @@ func TestMapConceptPanelSections(t *testing.T) {
 	}
 }
 
-// On day one, with no Concept started, the question a first Enter on a
-// locked Concept asks doesn't make the panel taller.
-func TestMapQuestionKeepsPanelHeight(t *testing.T) {
+// The panel is as tall as its row needs: the title, a blank line, then
+// the row's sections, with the legend straight after the last, and no
+// padding. So its height varies from row to row.
+func TestMapPanelFitsItsRow(t *testing.T) {
 	e := drillEnv(t)
-	e.s.mapState.selected = "close-and-range" // locked
-	e.do("/map")
-	before := e.s.MapPanelLines()
-	if e.s.MapConfirm() {
-		t.Fatal("the first Enter on a locked Concept went ahead")
+	drillHistory(e)
+	e.pass("waitgroup-fan-in")
+	e.s.SetWidth(80)
+	heights := map[int]bool{}
+	for _, tab := range []int{tabConcepts, tabDrills} {
+		e.s.mapState.tab = tab
+		ids := []string{"waitgroup-fan-in", "race-shared-state", "buffered-vs-unbuffered"}
+		if tab == tabDrills {
+			ids = []string{"wait-for-all", "ping-pong", "generator"}
+		}
+		for _, id := range ids {
+			if tab == tabDrills {
+				e.s.mapState.drill = id
+			} else {
+				e.s.mapState.selected = id
+			}
+			lines := strings.Split(e.panelOf(e.do("/map")), "\n")
+			heights[len(lines)] = true
+			// lines: the rule, the title, then the rest; the legend last.
+			if len(lines) > 3 && strings.TrimSpace(lines[2]) != "" {
+				t.Errorf("%s: no blank line after the title:\n%s", id, strings.Join(lines, "\n"))
+			}
+			if n := len(lines); n >= 2 && strings.TrimSpace(lines[n-2]) == "" {
+				t.Errorf("%s: a blank line above the legend:\n%s", id, strings.Join(lines, "\n"))
+			}
+		}
 	}
-	if out := e.do("/map"); !strings.Contains(out, "Enter again to practise anyway") {
-		t.Fatalf("no question:\n%s", e.panelOf(out))
-	}
-	if after := e.s.MapPanelLines(); after != before {
-		t.Errorf("the panel grew from %d to %d lines with the question", before, after)
+	if len(heights) < 2 {
+		t.Error("every panel is the same height: still padded")
 	}
 }

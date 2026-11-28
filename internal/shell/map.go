@@ -649,47 +649,34 @@ func drillGlyph(ds schedule.DrillState, now time.Time, st mapStyler) string {
 }
 
 // printPanel prints the selected row's panel and the legend, and returns
-// how many lines it took. It's as tall for every row, so nothing below it
-// moves either: a Concept's sections are padded at the bottom to the most
-// any row has, and a Drill's maintenance line is kept, blank, when it has
-// none.
+// how many lines it took. It's as tall as the row needs, so its rule moves
+// as the highlight does: the title, then a blank line and the row's
+// sections, a blank line apart, then the legend.
 func printPanel(out io.Writer, byID map[string]roadmapRow, selected string, legendItems []string, width int, drills bool, st mapStyler) int {
 	room := max(width-len(panelIndent), 10)
-	// A Concept's sections, a blank line apart: Unlocked by and Drills
-	// that help, each wrapped in full, and its status (none before it's
-	// started) or a question.
-	body := func(r roadmapRow) []string {
-		var lines []string
-		section := func(l ...string) {
-			if len(lines) > 0 {
-				lines = append(lines, " ")
-			}
-			lines = append(lines, l...)
-		}
-		for _, text := range []string{r.needs, r.drills} {
-			if text != "" {
-				section(wrapWords(text, room)...)
-			}
-		}
-		if !drills && r.status != "" {
-			section(st(r.statusStyle, ansi.Truncate(r.status, room, "…")))
-		}
-		return lines
-	}
-	needsH, more := 0, false
-	for _, r := range byID {
-		if !drills {
-			// Room for a status section on every row, so a question
-			// never makes the panel taller.
-			r.status = "x"
-		}
-		needsH = max(needsH, len(body(r)))
-		more = more || r.more != ""
-	}
-	// A Drill's row says where it stands, so its panel has no status
-	// line, and always the maintenance line, which carries a question.
-	more = more || drills
 	sel := byID[selected]
+	// A Concept's sections: Unlocked by and Drills that help, each
+	// wrapped in full, and its status (none before it's started) or a
+	// question. A Drill's row says where it stands, so its one section is
+	// a question or its next maintenance.
+	var sections [][]string
+	if drills {
+		switch {
+		case sel.status != "": // a question
+			sections = append(sections, []string{st(sel.statusStyle, ansi.Truncate(sel.status, room, "…"))})
+		case sel.more != "":
+			sections = append(sections, []string{st(mutedStyle, ansi.Truncate(sel.more, room, "…"))})
+		}
+	} else {
+		for _, text := range []string{sel.needs, sel.drills} {
+			if text != "" {
+				sections = append(sections, wrapWords(text, room))
+			}
+		}
+		if sel.status != "" {
+			sections = append(sections, []string{st(sel.statusStyle, ansi.Truncate(sel.status, room, "…"))})
+		}
+	}
 	title := sel.title + sel.suffix
 	if ansi.StringWidth(title) > room && room-ansi.StringWidth(sel.suffix) >= 8 {
 		title = ansi.Truncate(sel.title, room-ansi.StringWidth(sel.suffix), "…") + sel.suffix
@@ -698,22 +685,10 @@ func printPanel(out io.Writer, byID map[string]roadmapRow, selected string, lege
 		" " + st(ruleStyle, strings.Repeat("─", max(width-2, 2))),
 		panelIndent + st(boldStyle, ansi.Truncate(title, room, "…")),
 	}
-	needs := body(sel)
-	for i := range needsH {
-		if i < len(needs) && needs[i] != " " {
-			panel = append(panel, panelIndent+needs[i])
-		} else {
-			panel = append(panel, " ")
-		}
-	}
-	if more {
-		switch {
-		case drills && sel.status != "": // a question
-			panel = append(panel, panelIndent+st(sel.statusStyle, ansi.Truncate(sel.status, room, "…")))
-		case sel.more != "":
-			panel = append(panel, panelIndent+st(mutedStyle, ansi.Truncate(sel.more, room, "…")))
-		default:
-			panel = append(panel, " ")
+	for _, sec := range sections {
+		panel = append(panel, " ")
+		for _, l := range sec {
+			panel = append(panel, panelIndent+l)
 		}
 	}
 	for _, l := range legend(legendItems, room) {
