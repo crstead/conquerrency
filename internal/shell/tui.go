@@ -1408,7 +1408,7 @@ func (m *model) View() tea.View {
 	if m.overlay {
 		hint := " esc back · pgup/pgdn ↑/↓ scroll · home/end top/bottom"
 		if m.view == "/help" {
-			hint = " ←/→ tab · esc back · pgup/pgdn ↑/↓ scroll" // fits 80 columns with the counter
+			hint = " ←/→ tab · esc back · pgup/pgdn ↑/↓ scroll · home/end top/bottom"
 		}
 		if m.view == "/map" {
 			enter := "enter practise"
@@ -1430,10 +1430,6 @@ func (m *model) View() tea.View {
 			if m.s.MapTabs() {
 				hint = " ←/→ tab ·" + hint
 			}
-		}
-		if total, h := m.ov.TotalLineCount(), m.ov.Height(); total > h && m.view != "/map" {
-			first := m.ov.YOffset() + 1
-			hint = fmt.Sprintf(" %d–%d of %d ·", first, min(first+h-1, total), total) + hint
 		}
 		hint = " " + m.view + " ·" + hint
 		hint = ansi.Truncate(styleHint(hint), max(m.width-1, 10), hintStyle.Render("…"))

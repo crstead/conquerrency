@@ -574,28 +574,25 @@ func firstConcept(t *testing.T) string {
 	return e.s.curriculum[0].ID
 }
 
-// A full-screen view taller than the screen shows where you are in it on
-// the hint bar; one that fits doesn't.
-func TestOverlayScrollPosition(t *testing.T) {
+// No full-screen view's hint bar has a line counter, even one taller
+// than the screen; /help's has room for every key, Home/End too.
+func TestOverlayHasNoCounter(t *testing.T) {
 	u := newTUI(t, newEnv(t))
 	u.update(tea.WindowSizeMsg{Width: 80, Height: 10})
-	u.send("/help")
 	bar := func() string { l := u.screenLines(); return l[len(l)-1] }
-	total, h := u.m.ov.TotalLineCount(), u.m.ov.Height() // the pinned tabs take some of the screen
-	if want := fmt.Sprintf("1–%d of %d", h, total); !strings.Contains(bar(), want) {
-		t.Errorf("at the top: bar %q lacks %q", bar(), want)
+	for _, view := range []string{"/help", "/stats"} {
+		u.send(view)
+		if u.m.ov.TotalLineCount() <= u.m.ov.Height() && view == "/help" {
+			t.Fatal("/help fits: the test needs a taller one")
+		}
+		if strings.Contains(bar(), " of ") {
+			t.Errorf("%s: bar %q has a counter", view, bar())
+		}
+		u.key(keyEsc)
 	}
-	u.key(tea.KeyPressMsg{Code: tea.KeyPgDown})
-	if want := fmt.Sprintf("%d–%d of %d", h+1, 2*h, total); !strings.Contains(bar(), want) {
-		t.Errorf("a page down: bar %q lacks %q", bar(), want)
-	}
-	u.key(keyEnd)
-	if want := fmt.Sprintf("%d–%d of %d", total-h+1, total, total); !strings.Contains(bar(), want) {
-		t.Errorf("at the end: bar %q lacks %q", bar(), want)
-	}
-	u.update(tea.WindowSizeMsg{Width: 80, Height: 200})
-	if strings.Contains(bar(), " of ") {
-		t.Errorf("everything fits, yet bar %q has a position", bar())
+	u.send("/help")
+	if b := bar(); !strings.Contains(b, "home/end top/bottom") || strings.Contains(b, "…") {
+		t.Errorf("/help bar: %q", b)
 	}
 }
 
