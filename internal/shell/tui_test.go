@@ -3,6 +3,7 @@ package shell
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -679,7 +680,26 @@ func TestContinue(t *testing.T) {
 		t.Error("/continue didn't bring the card back")
 	}
 
+	// The slash menu offers it only when there's a card to go back to.
+	slash := func(u *tui) bool {
+		u.m.input.SetValue("/con")
+		return slices.ContainsFunc(u.m.slashMatches(), func(c command) bool { return c.name == "/continue" })
+	}
+	if slash(u) {
+		t.Error("/continue offered with the card showing")
+	}
+	u.m.input.SetValue("")
+	u.send("/run")
+	if !slash(u) {
+		t.Error("/continue not offered on a command's page")
+	}
+	u.m.input.SetValue("")
+
 	u2 := newTUI(t, newEnv(t))
+	if slash(u2) {
+		t.Error("/continue offered with nothing active")
+	}
+	u2.m.input.SetValue("")
 	u2.send("/continue")
 	if !strings.Contains(u2.transcript(), "Nothing to continue. /next starts an exercise, /drill a Drill.") {
 		t.Errorf("with nothing active: %q", u2.transcript())

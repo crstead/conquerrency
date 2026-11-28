@@ -1146,11 +1146,17 @@ func (m *model) placeholder() string {
 	return "/ for commands · tab for the menu"
 }
 
+// canContinue reports whether /continue has a card to bring back: one
+// that isn't the page, and no question waiting for its answer.
+func (m *model) canContinue() bool {
+	return m.card != "" && !m.home && !m.grading && !m.resetting
+}
+
 // menuItems are the action menu's items: the session's, led by Continue
 // while there's a card that isn't the page (after a Rep, say), which
 // brings it back as Esc does.
 func (m *model) menuItems() []Action {
-	if m.card == "" || m.home || m.grading || m.resetting {
+	if !m.canContinue() {
 		return m.actions
 	}
 	return append([]Action{{Label: "Continue", Line: "/continue"}}, m.actions...)
@@ -1194,7 +1200,14 @@ func (m *model) slashMatches() []command {
 	if name, arg, ok := strings.Cut(v, " "); ok {
 		return m.s.argChoices(name, arg)
 	}
-	return m.s.matchCommands(v)
+	var ms []command
+	for _, c := range m.s.matchCommands(v) {
+		if c.name == "/continue" && !m.canContinue() {
+			continue // only with a card to go back to
+		}
+		ms = append(ms, c)
+	}
+	return ms
 }
 
 // slashKey handles keys for the slash menu while it's open; ok is false
