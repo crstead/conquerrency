@@ -631,3 +631,46 @@ func TestMapConceptPanelListsItsDrills(t *testing.T) {
 		t.Errorf("waitgroup-fan-in's panel lacks wait-for-all with its mark:\n%s", p)
 	}
 }
+
+// A Concept's panel has three sections, Unlocked by, Drills that help and
+// its status, with a blank line between each.
+func TestMapConceptPanelSections(t *testing.T) {
+	e := drillEnv(t)
+	drillHistory(e)
+	e.pass("waitgroup-fan-in")
+	e.s.SetWidth(80)
+	e.s.mapState.selected = "waitgroup-fan-in"
+	lines := strings.Split(e.panelOf(e.do("/map")), "\n")
+	at := func(prefix string) int {
+		for i, l := range lines {
+			if strings.HasPrefix(strings.TrimSpace(l), prefix) {
+				return i
+			}
+		}
+		t.Fatalf("no %q line:\n%s", prefix, strings.Join(lines, "\n"))
+		return -1
+	}
+	for _, prefix := range []string{"Drills that help:", "Mastery"} {
+		if i := at(prefix); strings.TrimSpace(lines[i-1]) != "" {
+			t.Errorf("no blank line above %q:\n%s", prefix, strings.Join(lines, "\n"))
+		}
+	}
+}
+
+// On day one, with no Concept started, the question a first Enter on a
+// locked Concept asks doesn't make the panel taller.
+func TestMapQuestionKeepsPanelHeight(t *testing.T) {
+	e := drillEnv(t)
+	e.s.mapState.selected = "close-and-range" // locked
+	e.do("/map")
+	before := e.s.MapPanelLines()
+	if e.s.MapConfirm() {
+		t.Fatal("the first Enter on a locked Concept went ahead")
+	}
+	if out := e.do("/map"); !strings.Contains(out, "Enter again to practise anyway") {
+		t.Fatalf("no question:\n%s", e.panelOf(out))
+	}
+	if after := e.s.MapPanelLines(); after != before {
+		t.Errorf("the panel grew from %d to %d lines with the question", before, after)
+	}
+}

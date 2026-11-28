@@ -650,24 +650,39 @@ func drillGlyph(ds schedule.DrillState, now time.Time, st mapStyler) string {
 
 // printPanel prints the selected row's panel and the legend, and returns
 // how many lines it took. It's as tall for every row, so nothing below it
-// moves either: its Unlocked by and Drills lines are padded to the most any
-// row has, and a Drill's maintenance line is kept, blank, when it has
+// moves either: a Concept's sections are padded at the bottom to the most
+// any row has, and a Drill's maintenance line is kept, blank, when it has
 // none.
 func printPanel(out io.Writer, byID map[string]roadmapRow, selected string, legendItems []string, width int, drills bool, st mapStyler) int {
 	room := max(width-len(panelIndent), 10)
-	// A row's Unlocked by, then its Drills from a line of their own, each
-	// wrapped in full.
+	// A Concept's sections, a blank line apart: Unlocked by and Drills
+	// that help, each wrapped in full, and its status (none before it's
+	// started) or a question.
 	body := func(r roadmapRow) []string {
 		var lines []string
+		section := func(l ...string) {
+			if len(lines) > 0 {
+				lines = append(lines, " ")
+			}
+			lines = append(lines, l...)
+		}
 		for _, text := range []string{r.needs, r.drills} {
 			if text != "" {
-				lines = append(lines, wrapWords(text, room)...)
+				section(wrapWords(text, room)...)
 			}
+		}
+		if !drills && r.status != "" {
+			section(st(r.statusStyle, ansi.Truncate(r.status, room, "…")))
 		}
 		return lines
 	}
 	needsH, more := 0, false
 	for _, r := range byID {
+		if !drills {
+			// Room for a status section on every row, so a question
+			// never makes the panel taller.
+			r.status = "x"
+		}
 		needsH = max(needsH, len(body(r)))
 		more = more || r.more != ""
 	}
@@ -685,16 +700,11 @@ func printPanel(out io.Writer, byID map[string]roadmapRow, selected string, lege
 	}
 	needs := body(sel)
 	for i := range needsH {
-		if i < len(needs) {
+		if i < len(needs) && needs[i] != " " {
 			panel = append(panel, panelIndent+needs[i])
 		} else {
 			panel = append(panel, " ")
 		}
-	}
-	// A Concept's status (blank before it's started) or a question, last,
-	// just above the legend.
-	if !drills {
-		panel = append(panel, panelIndent+st(sel.statusStyle, ansi.Truncate(sel.status, room, "…")))
 	}
 	if more {
 		switch {
