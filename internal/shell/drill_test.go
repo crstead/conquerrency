@@ -106,12 +106,12 @@ func TestDrillSessionEndToEnd(t *testing.T) {
 	// The page is about the Rep just done; the next one waits behind Esc.
 	out = e.must("/check", "✓ all checks passed", "Passed, not clean: 1 /check(s) failed first",
 		"Your first pass", "CANONICAL VERSION", "NOTES", "learning, clean on 0 of 3 days",
-		"Next: Rep 2. Esc or /continue opens it")
+		"Next: Rep 2. /continue opens it")
 	if strings.Contains(out, "Drill · Wait for N goroutines with WaitGroup.Go (wait-for-all-go)") {
 		t.Error("the next Rep's card follows the results")
 	}
 	// Esc is the way on; /next isn't offered, since it ends the session.
-	if !strings.Contains(out, "Next: Rep 2. Esc or /continue opens it.\n") || strings.Contains(out, "/next") {
+	if !strings.Contains(out, "Next: Rep 2. /continue opens it.\n") || strings.Contains(out, "/next") {
 		t.Errorf("the Rep's last line offers /next:\n%s", out[strings.LastIndex(out, "Next: Rep"):])
 	}
 	e.mustCard("Drill · Wait for N goroutines with WaitGroup.Go (wait-for-all-go)", "Rep 2")
@@ -119,7 +119,7 @@ func TestDrillSessionEndToEnd(t *testing.T) {
 		t.Error("first Rep's workspace not deleted")
 	}
 	// Open-ended: a third Rep follows the second.
-	e.must("/giveup", "CANONICAL VERSION", "Next: Rep 3. Esc or /continue opens it")
+	e.must("/giveup", "CANONICAL VERSION", "Next: Rep 3. /continue opens it")
 	if e.s.rep == nil {
 		t.Fatal("the Drill session stopped after two Reps")
 	}

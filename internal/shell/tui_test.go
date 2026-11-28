@@ -598,21 +598,54 @@ func TestOverlayHasNoCounter(t *testing.T) {
 }
 
 // Ending a Rep with more of the Drill session to come leaves its page alone;
-// Esc then opens the next Rep's card, at the top as any card opens.
-func TestNextRepWaitsBehindEsc(t *testing.T) {
+// After a Rep the next one waits behind /continue: Esc means back, so it
+// leaves the results be, and the hint doesn't offer it. Esc still goes
+// back to the card after a command's page.
+func TestNextRepWaitsBehindContinue(t *testing.T) {
 	e := drillEnv(t)
 	u := newTUI(t, e)
 	u.send("/drill")
+	u.send("/run")
+	u.key(keyEsc)
+	if !u.m.home {
+		t.Fatal("Esc after /run didn't go back to the card")
+	}
 	u.send("/giveup")
-	if s := u.transcript(); !strings.Contains(s, "CANONICAL VERSION") || !strings.Contains(s, "Esc or /continue opens it") || strings.Contains(s, "Rep 2 ·") {
+	if s := u.transcript(); !strings.Contains(s, "CANONICAL VERSION") || !strings.Contains(s, "Next: Rep 2. /continue opens it.") || strings.Contains(s, "Rep 2 ·") {
 		t.Error("the page isn't only the Rep just given up")
 	}
+	if bar := u.screenLines()[23]; strings.Contains(bar, "esc card") {
+		t.Errorf("the hint offers Esc for the next Rep: %q", bar)
+	}
 	u.key(keyEsc)
+	if u.m.home {
+		t.Fatal("Esc opened the next Rep")
+	}
+	u.send("/stats")
+	u.key(keyEsc) // closes the view, and that's all
+	if u.m.home {
+		t.Fatal("Esc from a view opened the next Rep")
+	}
+	u.send("/continue")
 	if !u.m.home || u.m.vp.YOffset() != 0 {
-		t.Fatal("Esc didn't open the next card at its top")
+		t.Fatal("/continue didn't open the next card at its top")
 	}
 	if first := strings.TrimSpace(u.screenLines()[0]); !strings.Contains(first, "Drill · Wait for N goroutines with WaitGroup.Go (wait-for-all-go)") || !strings.Contains(u.screen(), "Drill session · Rep 2") {
 		t.Errorf("the next card isn't at the top: %q", first)
+	}
+	// Seen once, it's the card again: Esc goes back to it after a command.
+	u.send("/run")
+	u.key(keyEsc)
+	if !u.m.home {
+		t.Error("Esc after /run on Rep 2 didn't go back to its card")
+	}
+	// /skip with a Rep waiting opens the one after on its own card.
+	u.send("/giveup")
+	u.send("/skip")
+	u.send("/run")
+	u.key(keyEsc)
+	if !u.m.home {
+		t.Error("Esc after /run on the Rep /skip opened didn't go back to its card")
 	}
 }
 
@@ -655,7 +688,7 @@ func TestContinue(t *testing.T) {
 		t.Error("Continue offered with the card showing")
 	}
 	u.send("/giveup")
-	if !strings.Contains(u.transcript(), "Next: Rep 2. Esc or /continue opens it.") {
+	if !strings.Contains(u.transcript(), "Next: Rep 2. /continue opens it.") {
 		t.Errorf("the Rep's last line doesn't offer /continue:\n%s", u.transcript()[strings.LastIndex(u.transcript(), "Next: Rep"):])
 	}
 	if items := u.m.menuItems(); items[0].Label != "Continue" || items[0].Line != "/continue" {

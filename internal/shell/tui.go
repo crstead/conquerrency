@@ -436,6 +436,7 @@ func (m *model) goHome() bool {
 	m.vp.GotoTop()
 	m.scrolled()
 	m.home = true
+	m.s.CardShown()
 	return true
 }
 
@@ -726,8 +727,9 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			if cmd, ok := m.slashKey(msg); ok {
 				return cmd
 			}
-			// Esc on a command's page goes back to the card.
-			if msg.String() == "esc" && m.input.Value() == "" && m.goHome() {
+			// Esc on a command's page goes back to the card; not
+			// forward to a Rep waiting behind the last one's results.
+			if msg.String() == "esc" && m.input.Value() == "" && !m.s.RepWaiting() && m.goHome() {
 				return nil
 			}
 		}
@@ -1027,7 +1029,8 @@ func (m *model) submit() tea.Cmd {
 	if strings.TrimSpace(text) == "/edit" {
 		return m.openEditor("")
 	}
-	// /continue is Esc's: back to the card, without a page of its own.
+	// /continue goes back to the card, or on to the next Rep, without a
+	// page of its own.
 	if strings.TrimSpace(text) == "/continue" {
 		if m.card == "" {
 			m.notice(noContinue)
@@ -1332,6 +1335,9 @@ func (m *model) menuBar() string {
 		hint = "esc close · pgup/pgdn scroll"
 	case m.card != "" && !m.home:
 		hint = "tab menu · esc card · ctrl+t chat"
+		if m.s.RepWaiting() {
+			hint = "tab menu · ctrl+t chat" // Esc doesn't go forward
+		}
 	case m.card != "":
 		hint = "tab menu · ctrl+t chat · pgup/pgdn scroll"
 	}

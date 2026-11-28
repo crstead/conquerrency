@@ -216,6 +216,7 @@ func nextMaintenance(states []schedule.DrillState) time.Time {
 // session came before it, which offers Drills skipped from since on no
 // more.
 func (s *Session) startRep(p schedule.RepPick, done int, since time.Time, out io.Writer) {
+	s.repWaiting = false // set again by the caller when this one waits behind results
 	k, ok := s.catalog.Drill(p.Drill)
 	if !ok {
 		fmt.Fprintf(out, "No Drill %q.\n", p.Drill)
@@ -477,8 +478,9 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer, next bool) (ok bool)
 	}
 	s.startRep(picks[0], rs.Done+1, rs.Since, io.Discard)
 	if s.rep != nil {
+		s.repWaiting = true
 		// /next isn't named here: read as the way on, it ends the session.
-		fmt.Fprintf(out, "\nNext: Rep %d. Esc or /continue opens it.\n", rs.Done+2)
+		fmt.Fprintf(out, "\nNext: Rep %d. /continue opens it.\n", rs.Done+2)
 	}
 	return true
 }
@@ -604,3 +606,10 @@ func firstSessionToday(path string, now time.Time) bool {
 	}
 	return true
 }
+
+// RepWaiting reports whether a Rep has started behind the last one's
+// results, its card not shown yet: /continue opens it, Esc doesn't.
+func (s *Session) RepWaiting() bool { return s.repWaiting && s.rep != nil }
+
+// CardShown records that the card is the page again.
+func (s *Session) CardShown() { s.repWaiting = false }

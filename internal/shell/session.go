@@ -51,6 +51,9 @@ type Session struct {
 
 	mapState mapState // the roadmap's highlight
 	helpTab  int      // /help's tab, Guide or Commands, kept for the session
+	// repWaiting: a Rep ended and the next one started behind its
+	// results; only /continue opens its card, since Esc means back.
+	repWaiting bool
 }
 
 type active struct {
