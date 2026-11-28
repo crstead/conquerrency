@@ -211,3 +211,34 @@ func TestMapFooterHasNoCounter(t *testing.T) {
 		t.Errorf("footer %q has a counter", f)
 	}
 }
+
+// The map's find matches a row only on a run of letters (a prefix, a
+// word's start or anywhere) or on the starts of its words in order, never
+// on letters scattered through it; a query with spaces needs every word.
+func TestMapMatchIsStrict(t *testing.T) {
+	for _, c := range []struct {
+		query, s string
+		want     bool
+	}{
+		{"chan", "A nil channel to disable a select case", true},
+		{"chan", "Hot-swap a config with atomic.Pointer", false},
+		{"chan", "Cancel with a cause and context.Cause", false},
+		{"wfa", "wait-for-all", true},
+		{"WFA", "wait-for-all", true},
+		{"shared map", "Data race on a shared map or counter", true},
+		{"map race", "Data race on a shared map or counter", true},
+		{"map zebra", "Data race on a shared map or counter", false},
+		{"zzz", "wait-for-all", false},
+	} {
+		if _, got := mapMatch(c.query, c.s); got != c.want {
+			t.Errorf("mapMatch(%q, %q) = %v, want %v", c.query, c.s, got, c.want)
+		}
+	}
+	// A run beats initials, and a prefix beats a run.
+	run, _ := mapMatch("for", "wait-for-all")
+	ini, _ := mapMatch("wfa", "wait-for-all")
+	pre, _ := mapMatch("wait", "wait-for-all")
+	if pre <= run || run <= ini {
+		t.Errorf("scores: prefix %d, run %d, initials %d", pre, run, ini)
+	}
+}

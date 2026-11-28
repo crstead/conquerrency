@@ -102,11 +102,46 @@ func (ms *mapState) match(id, title string) (int, bool) {
 	if ms.query == "" {
 		return 0, true
 	}
-	best, ok := fuzzy(ms.query, title)
-	if sc, ok2 := fuzzy(ms.query, id); ok2 && (!ok || sc > best) {
+	best, ok := mapMatch(ms.query, title)
+	if sc, ok2 := mapMatch(ms.query, id); ok2 && (!ok || sc > best) {
 		best, ok = sc, true
 	}
 	return best, ok
+}
+
+// mapMatch is the map's find, stricter than the suggestions' fuzzy match,
+// since the map keeps every match in view in list order: each word of
+// query must occur in s as a run of letters (scored as fuzzy scores it:
+// a prefix, then a word's start, then anywhere) or as the starts of
+// words of s in order ("wfa" in "wait-for-all"), which scores below any
+// run. The score is the words' total.
+func mapMatch(query, s string) (int, bool) {
+	t := strings.ToLower(s)
+	total, any := 0, false
+	for _, w := range strings.Fields(strings.ToLower(query)) {
+		any = true
+		if strings.Contains(t, w) {
+			sc, _ := fuzzy(w, t)
+			total += sc
+			continue
+		}
+		if !initials(w, t) {
+			return 0, false
+		}
+		total += 1500 - len(t)
+	}
+	return total, any
+}
+
+// initials reports whether the letters of q start words of t, in order.
+func initials(q, t string) bool {
+	i := 0
+	for j := 0; j < len(t) && i < len(q); j++ {
+		if wordStart(t, j) && t[j] == q[i] {
+			i++
+		}
+	}
+	return i == len(q)
 }
 
 // MapFinding reports whether the map is taking a query.
