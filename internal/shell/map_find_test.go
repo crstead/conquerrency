@@ -289,3 +289,15 @@ func TestSlashMenuHintKeysBold(t *testing.T) {
 		t.Errorf("slash menu hint: %q", v)
 	}
 }
+
+// A part's last word is what its keys do, even when it's a key's name:
+// in "←/→ tab" the tab is the map's, not the Tab key.
+func TestHintLastWordIsNeverAKey(t *testing.T) {
+	got := styleHint("←/→ tab · tab menu · pgup/pgdn ↑/↓ scroll")
+	want := hintKeyStyle.Render("←/→") + hintStyle.Render(" ") + hintStyle.Render("tab") + hintStyle.Render(" · ") +
+		hintKeyStyle.Render("tab") + hintStyle.Render(" ") + hintStyle.Render("menu") + hintStyle.Render(" · ") +
+		hintKeyStyle.Render("pgup/pgdn") + hintStyle.Render(" ") + hintKeyStyle.Render("↑/↓") + hintStyle.Render(" ") + hintStyle.Render("scroll")
+	if got != want {
+		t.Errorf("styleHint:\n got %q\nwant %q", got, want)
+	}
+}

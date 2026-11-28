@@ -1227,7 +1227,9 @@ func styleHint(hint string) string {
 		}
 		words := strings.Split(part, " ")
 		keys := 0
-		for keys < len(words) && (words[keys] == "" || isHintKey(words[keys])) {
+		// The last word is what the keys do, even one named like a key:
+		// "←/→ tab" switches the map's tabs.
+		for keys < len(words)-1 && (words[keys] == "" || isHintKey(words[keys])) {
 			keys++
 		}
 		for j, w := range words {
