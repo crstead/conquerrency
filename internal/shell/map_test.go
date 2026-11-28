@@ -352,3 +352,22 @@ func TestMapDayOneOnlyFirstConceptOpen(t *testing.T) {
 		}
 	}
 }
+
+// Every legend item's word starts the same distance from the start of its
+// glyph, two cells, whether the glyph is one cell wide or two (🔒).
+func TestMapLegendSpacing(t *testing.T) {
+	e := newEnv(t)
+	e.s.SetWidth(200)
+	out := strings.TrimRight(e.do("/map"), "\n")
+	legend := strings.TrimSpace(out[strings.LastIndex(out, "\n")+1:])
+	for _, item := range strings.Split(legend, "  ") {
+		item = strings.TrimSpace(item)
+		i := strings.IndexFunc(item, func(r rune) bool { return r >= 'a' && r <= 'z' })
+		if i < 0 {
+			continue
+		}
+		if w := ansi.StringWidth(item[:i]); w != 2 {
+			t.Errorf("%q: its word starts %d cells after its glyph, not 2", item, w)
+		}
+	}
+}

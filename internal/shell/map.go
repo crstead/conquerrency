@@ -480,7 +480,7 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, states []sche
 		st(mutedStyle, glyphActive) + st(faintStyle, " not passed yet"),
 		st(dueStyle, glyphNext) + st(faintStyle, " current"),
 		st(mutedStyle, glyphReady) + st(faintStyle, " available"),
-		st(faintStyle, glyphLocked+" locked"),
+		st(faintStyle, glyphLocked+"locked"), // 🔒 is two cells wide: its word starts where the others do
 	}
 	ms.panel = printPanel(out, byID, ms.selected, legend, width, false, st)
 }
