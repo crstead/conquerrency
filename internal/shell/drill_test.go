@@ -110,6 +110,10 @@ func TestDrillSessionEndToEnd(t *testing.T) {
 	if strings.Contains(out, "Drill · Wait for N goroutines with WaitGroup.Go (wait-for-all-go)") {
 		t.Error("the next Rep's card follows the results")
 	}
+	// Esc is the way on; /next isn't offered, since it ends the session.
+	if !strings.Contains(out, "Next: Rep 2. Esc opens it.\n") || strings.Contains(out, "/next") {
+		t.Errorf("the Rep's last line offers /next:\n%s", out[strings.LastIndex(out, "Next: Rep"):])
+	}
 	e.mustCard("Drill · Wait for N goroutines with WaitGroup.Go (wait-for-all-go)", "Rep 2")
 	if _, err := os.Stat(ws); !os.IsNotExist(err) {
 		t.Error("first Rep's workspace not deleted")

@@ -67,6 +67,10 @@ func TestHelpTabs(t *testing.T) {
 	if strings.Contains(out, "WHILE WORKING") {
 		t.Error("the Guide tab shows the commands")
 	}
+	// The Rep results don't say that /next ends a Drill session, so the Guide does.
+	if !strings.Contains(out, "`/next` ends the session") {
+		t.Error("the Guide doesn't say /next ends a Drill session")
+	}
 	for _, l := range strings.Split(out, "\n") {
 		if w := ansi.StringWidth(l); w > 80 {
 			t.Errorf("guide line %d wide: %q", w, l)

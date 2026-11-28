@@ -477,7 +477,8 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer, next bool) (ok bool)
 	}
 	s.startRep(picks[0], rs.Done+1, rs.Since, io.Discard)
 	if s.rep != nil {
-		fmt.Fprintf(out, "\nNext: Rep %d. Esc opens it; /next or /practice ends the Drill session.\n", rs.Done+2)
+		// /next isn't named here: read as the way on, it ends the session.
+		fmt.Fprintf(out, "\nNext: Rep %d. Esc opens it.\n", rs.Done+2)
 	}
 	return true
 }
