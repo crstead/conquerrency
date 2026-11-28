@@ -67,6 +67,7 @@ type roadmapRow struct {
 	statusStyle lipgloss.Style
 	needs       []string // a Concept's Prerequisites, each with ✓ or ✗
 	drills      []string // a Concept's tagged Drills, each with its mark
+	drillsHint  string   // after the Drills that help header: " · d shows them"
 	more        string
 }
 
@@ -90,6 +91,94 @@ type mapState struct {
 	head     int    // the first lines of the last map drawn: the Now line and the tabs
 	confirm  string // a locked Concept Enter was pressed on once
 	waiting  string // a row Enter was pressed on once with an exercise open
+	finding  bool   // / was pressed: keys typed go to query
+	query    string // what the rows are narrowed to, on both tabs
+	helps    string // the Concept whose Drills the Drills tab is narrowed to
+}
+
+// match reports whether the row with id and title passes the find, and
+// how well: the better of its title's and its id's fuzzy scores.
+func (ms *mapState) match(id, title string) (int, bool) {
+	if ms.query == "" {
+		return 0, true
+	}
+	best, ok := fuzzy(ms.query, title)
+	if sc, ok2 := fuzzy(ms.query, id); ok2 && (!ok || sc > best) {
+		best, ok = sc, true
+	}
+	return best, ok
+}
+
+// MapFinding reports whether the map is taking a query.
+func (s *Session) MapFinding() bool { return s.mapState.finding }
+
+// MapFind starts a find, with an empty query.
+func (s *Session) MapFind() {
+	ms := &s.mapState
+	ms.finding, ms.query, ms.confirm, ms.waiting = true, "", "", ""
+}
+
+// MapType adds text to the query, and MapBackspace takes its last
+// character off; either puts the highlight on the best match.
+func (s *Session) MapType(text string) { s.setQuery(s.mapState.query + text) }
+
+// MapBackspace takes the query's last character off.
+func (s *Session) MapBackspace() {
+	q := []rune(s.mapState.query)
+	if len(q) > 0 {
+		s.setQuery(string(q[:len(q)-1]))
+	}
+}
+
+func (s *Session) setQuery(q string) {
+	ms := &s.mapState
+	ms.query, ms.confirm, ms.waiting = q, "", ""
+	ms.selected, ms.drill = "", "" // the next map drawn picks the best match
+}
+
+// MapHelps narrows the Drills tab to the Drills that help the highlighted
+// Concept and opens it, reporting whether there are any.
+func (s *Session) MapHelps() bool {
+	ms := &s.mapState
+	if ms.tab != tabConcepts || !s.MapTabs() || len(s.helpingDrills(ms.selected)) == 0 {
+		return false
+	}
+	ms.helps, ms.tab, ms.drill, ms.confirm, ms.waiting = ms.selected, tabDrills, "", "", ""
+	return true
+}
+
+// helpingDrills are the ids of the Drills tagged with the Concept.
+func (s *Session) helpingDrills(concept string) []string {
+	var ids []string
+	for _, k := range s.catalog.Drills {
+		if slices.Contains(k.Concepts, concept) {
+			ids = append(ids, k.ID)
+		}
+	}
+	return ids
+}
+
+// MapFiltered reports whether the rows are narrowed, by a find or to a
+// Concept's Drills.
+func (s *Session) MapFiltered() bool {
+	ms := &s.mapState
+	return ms.finding || ms.helps != "" && ms.tab == tabDrills
+}
+
+// MapClearFilter ends a find, or else shows every Drill again, keeping
+// the highlight; it reports whether there was one, so Esc clears it
+// instead of closing the map.
+func (s *Session) MapClearFilter() bool {
+	ms := &s.mapState
+	switch {
+	case ms.finding:
+		ms.finding, ms.query = false, ""
+	case ms.helps != "" && ms.tab == tabDrills:
+		ms.helps = ""
+	default:
+		return false
+	}
+	return true
 }
 
 // MapReset puts the highlights back where they start, for a newly opened
@@ -97,6 +186,7 @@ type mapState struct {
 func (s *Session) MapReset() {
 	ms := &s.mapState
 	ms.selected, ms.drill, ms.tab, ms.confirm, ms.waiting = "", "", tabConcepts, "", ""
+	ms.finding, ms.query, ms.helps = false, "", ""
 	if s.rep != nil && s.MapTabs() {
 		ms.tab = tabDrills
 	}
@@ -121,6 +211,9 @@ func (s *Session) MapTab(delta int) {
 	s.mapState.confirm, s.mapState.waiting = "", ""
 	if s.MapTabs() {
 		s.mapState.tab = min(max(s.mapState.tab+delta, tabConcepts), tabDrills)
+	}
+	if s.mapState.tab == tabConcepts {
+		s.mapState.helps = ""
 	}
 }
 
@@ -289,11 +382,78 @@ func (s *Session) roadmap(out io.Writer) {
 		fmt.Fprintln(out)
 		ms.head += 2
 	}
+	if lines := s.filterLines(width, st); len(lines) > 0 {
+		for _, l := range lines {
+			fmt.Fprintln(out, l)
+		}
+		fmt.Fprintln(out)
+		ms.head += len(lines) + 1
+	}
 	if ms.tab == tabDrills {
 		s.drillsTab(out, states, width, st)
 		return
 	}
 	s.conceptsTab(out, h, states, width, st)
+}
+
+// filterLines are the head's lines saying what the rows are narrowed to:
+// the find, with a cursor, and when it matches nothing on this tab, how
+// many it matches on the other; and on Drills, the Concept whose Drills
+// they are.
+func (s *Session) filterLines(width int, st mapStyler) []string {
+	ms := &s.mapState
+	var lines []string
+	if ms.helps != "" && ms.tab == tabDrills {
+		k, _ := s.catalog.Concept(ms.helps)
+		tail := " · esc shows all"
+		if ms.finding {
+			tail = ""
+		}
+		title := ansi.Truncate(k.Title, max(width-len(" Drills that help: ")-len(tail)-1, 10), "…")
+		lines = append(lines, " "+st(boldStyle, "Drills that help:")+" "+title+st(mutedStyle, tail))
+	}
+	if ms.finding {
+		concepts, drills := 0, 0
+		for _, k := range s.catalog.Concepts {
+			if _, ok := ms.match(k.ID, k.Title); ok {
+				concepts++
+			}
+		}
+		for _, k := range s.catalog.Drills {
+			if _, ok := ms.match(k.ID, k.Title); ok && (ms.tab != tabDrills || ms.helps == "" || slices.Contains(k.Concepts, ms.helps)) {
+				drills++
+			}
+		}
+		here, there, other := concepts, drills, "Drills"
+		if ms.tab == tabDrills {
+			here, there, other = drills, concepts, "Concepts"
+		}
+		if !s.MapTabs() {
+			there = 0
+		}
+		note := ""
+		if here == 0 {
+			note = "  no matches"
+			if there > 0 {
+				note += fmt.Sprintf(" · %d on %s", there, other)
+			}
+		}
+		q := ansi.Truncate(ms.query, max(width-len(" Find: ")-ansi.StringWidth(note)-2, 10), "…")
+		lines = append(lines, " "+st(boldStyle, "Find:")+" "+q+st(nowStyle, "▏")+st(mutedStyle, note))
+	}
+	return lines
+}
+
+// bestMatch is the id of the best-matching row of ids (titled by titles),
+// the first of equals; "" if none.
+func (ms *mapState) bestMatch(ids, titles []string) string {
+	best, id := 0, ""
+	for i := range ids {
+		if sc, ok := ms.match(ids[i], titles[i]); ok && (id == "" || sc > best) {
+			best, id = sc, ids[i]
+		}
+	}
+	return id
 }
 
 // nowLine says what's in progress, what then title then suffix (a
@@ -351,6 +511,8 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, states []sche
 	ms.order, ms.locked = nil, map[string]bool{}
 	rows := map[int][]roadmapRow{}
 	byID := map[string]roadmapRow{}
+	var all []roadmapRow // every row, matched or not, so the columns stay put
+	var ids, titles []string
 	for _, k := range s.catalog.Concepts {
 		r := roadmapRow{id: k.ID, title: k.Title, suffix: " (" + k.ID + ")"} // the id, for /practice, is in the panel
 		unmet := schedule.Unmet(s.curriculum, h, k.ID)
@@ -410,12 +572,23 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, states []sche
 			needs = append(needs, c.Title+" "+mark)
 		}
 		r.needs, r.drills = needs, tagged[k.ID]
-		ms.order = append(ms.order, k.ID)
+		if len(r.drills) > 0 && s.MapTabs() && !ms.finding {
+			r.drillsHint = " · d shows them"
+		}
 		ms.locked[k.ID] = r.locked
+		all = append(all, r)
+		if _, ok := ms.match(k.ID, k.Title); !ok {
+			continue
+		}
+		ms.order = append(ms.order, k.ID)
+		ids, titles = append(ids, k.ID), append(titles, k.Title)
 		rows[k.Level] = append(rows[k.Level], r)
 		byID[k.ID] = r
 	}
-	if !slices.Contains(ms.order, ms.selected) {
+	if ms.query != "" && !slices.Contains(ms.order, ms.selected) {
+		ms.selected = ms.bestMatch(ids, titles)
+	}
+	if !slices.Contains(ms.order, ms.selected) && len(ms.order) > 0 {
 		// The Concept in progress; failing that, the current Concept;
 		// failing that, whatever /next offers (an unmet Prerequisite,
 		// say); failing that, the first.
@@ -428,23 +601,31 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, states []sche
 				ms.selected = p.Concept
 			}
 		}
-		if ms.selected == "" && len(ms.order) > 0 {
+		if !slices.Contains(ms.order, ms.selected) {
 			ms.selected = ms.order[0]
 		}
+	}
+	if len(ms.order) == 0 {
+		ms.selected = ""
+		byID[""] = roadmapRow{title: "No matches"}
 	}
 
 	// Every level is listed in full, reached or not, so no row moves as
 	// the highlight crosses levels.
-	var all []roadmapRow
-	for _, rs := range rows {
-		all = append(all, rs...)
-	}
 	titleW, noteRoom := rowColumns(all, width, 40)
+	first := true
 	for i, name := range exercise.Levels {
 		level := i + 1
 		rs := rows[level]
+		// The summary is the whole level's, matched or not.
+		var whole []roadmapRow
+		for _, r := range all {
+			if k, _ := s.catalog.Concept(r.id); k.Level == level {
+				whole = append(whole, r)
+			}
+		}
 		started, locked, reached := 0, 0, false
-		for _, r := range rs {
+		for _, r := range whole {
 			if r.started {
 				started++
 			}
@@ -455,18 +636,22 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, states []sche
 		}
 		var summary string
 		switch {
-		case len(rs) == 0:
+		case len(whole) == 0:
 			summary = "coming later"
-		case locked == len(rs):
-			summary = fmt.Sprintf("locked · %d Concepts", len(rs))
+		case locked == len(whole):
+			summary = fmt.Sprintf("locked · %d Concepts", len(whole))
 		case !reached:
-			summary = fmt.Sprintf("%d Concepts", len(rs))
+			summary = fmt.Sprintf("%d Concepts", len(whole))
 		default:
-			summary = fmt.Sprintf("%d of %d started", started, len(rs))
+			summary = fmt.Sprintf("%d of %d started", started, len(whole))
 		}
-		if level > 1 {
+		if len(rs) == 0 && s.MapFiltered() {
+			continue // no match: the heading goes too
+		}
+		if !first {
 			fmt.Fprintln(out)
 		}
+		first = false
 		headStyle, sumStyle := levelStyle, mutedStyle
 		if !reached {
 			headStyle, sumStyle = faintStyle, faintStyle
@@ -498,6 +683,9 @@ func (s *Session) drillsTab(out io.Writer, states []schedule.DrillState, width i
 	}
 	groups := []struct{ group, name string }{{exercise.GroupPrimitive, "PRIMITIVES"}, {exercise.GroupPattern, "PATTERNS"}}
 	rows := make([][]roadmapRow, len(groups))
+	whole := make([]int, len(groups)) // matched or not
+	var all []roadmapRow
+	var ids, titles []string
 	fluent := make([]int, len(groups))
 	byID := map[string]roadmapRow{}
 	ms := &s.mapState
@@ -534,12 +722,21 @@ func (s *Session) drillsTab(out io.Writer, states []schedule.DrillState, width i
 			if ms.waiting == k.ID && s.active != nil {
 				r.status, r.statusStyle = s.skipAsk(), dueStyle
 			}
+			whole[gi]++
+			all = append(all, r)
+			if _, ok := ms.match(k.ID, k.Title); !ok || ms.helps != "" && !slices.Contains(k.Concepts, ms.helps) {
+				continue
+			}
 			rows[gi] = append(rows[gi], r)
 			ms.drills = append(ms.drills, k.ID)
+			ids, titles = append(ids, k.ID), append(titles, k.Title)
 			byID[k.ID] = r
 		}
 	}
-	if !slices.Contains(ms.drills, ms.drill) {
+	if ms.query != "" && !slices.Contains(ms.drills, ms.drill) {
+		ms.drill = ms.bestMatch(ids, titles)
+	}
+	if !slices.Contains(ms.drills, ms.drill) && len(ms.drills) > 0 {
 		// The active Drill; failing that, the one a Drill session would
 		// offer first; failing that, the first.
 		ms.drill = active
@@ -548,20 +745,29 @@ func (s *Session) drillsTab(out io.Writer, states []schedule.DrillState, width i
 				ms.drill = picks[0].Drill
 			}
 		}
-		if !slices.Contains(ms.drills, ms.drill) && len(ms.drills) > 0 {
+		if !slices.Contains(ms.drills, ms.drill) {
 			ms.drill = ms.drills[0]
 		}
+	}
+	if len(ms.drills) == 0 {
+		ms.drill = ""
+		byID[""] = roadmapRow{title: "No matches"}
 	}
 
 	// The notes get more of the row than on the Concepts tab: they say
 	// how far each Drill has got, which the panel only repeats.
-	titleW, noteRoom := rowColumns(slices.Concat(rows...), width, 55)
+	titleW, noteRoom := rowColumns(all, width, 55)
+	first := true
 	for gi, g := range groups {
-		if gi > 0 {
+		if len(rows[gi]) == 0 && s.MapFiltered() {
+			continue // no match: the heading goes too
+		}
+		if !first {
 			fmt.Fprintln(out)
 		}
-		summary := fmt.Sprintf("%d of %d fluent", fluent[gi], len(rows[gi]))
-		if len(rows[gi]) == 0 {
+		first = false
+		summary := fmt.Sprintf("%d of %d fluent", fluent[gi], whole[gi])
+		if whole[gi] == 0 {
 			summary = "none yet"
 		}
 		fmt.Fprintln(out, groupHeading(g.name, summary, levelStyle, mutedStyle, width, st))
@@ -668,11 +874,12 @@ func printPanel(out io.Writer, byID map[string]roadmapRow, selected string, lege
 		for _, list := range []struct {
 			header string
 			items  []string
-		}{{"Unlocked by", sel.needs}, {"Drills that help", sel.drills}} {
+			hint   string
+		}{{"Unlocked by", sel.needs, ""}, {"Drills that help", sel.drills, sel.drillsHint}} {
 			if len(list.items) == 0 {
 				continue
 			}
-			sec := []string{st(boldStyle, list.header)}
+			sec := []string{st(boldStyle, list.header) + st(faintStyle, list.hint)}
 			for _, it := range list.items {
 				for i, l := range wrapWords(it, max(room-4, 8)) {
 					indent := "  "

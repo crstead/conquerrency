@@ -43,7 +43,8 @@ func panelList(panel, header string) []string {
 	lines := strings.Split(ansi.Strip(panel), "\n")
 	indent := func(l string) int { return len(l) - len(strings.TrimLeft(l, " ")) }
 	for i, l := range lines {
-		if strings.TrimSpace(l) != header {
+		// A header may end with a key's hint: "Drills that help · d shows them".
+		if h, _, _ := strings.Cut(strings.TrimSpace(l), " · "); h != header {
 			continue
 		}
 		var items []string

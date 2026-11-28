@@ -786,9 +786,38 @@ func (m *model) scrollKey(msg tea.KeyPressMsg) bool {
 // overlayKey handles a key while a view is open: Esc (or q) closes it,
 // leaving the transcript where it was; the rest scroll it. On the map,
 // ←/→ switch tabs, ↑/↓ move the highlight and Enter practises the
-// highlighted Concept or starts a Rep of the highlighted Drill.
+// highlighted Concept or starts a Rep of the highlighted Drill. / starts
+// a find, which takes every key typed (q too) until Esc; d on a Concept
+// shows the Drills that help it. Esc clears a question, then a find or
+// that filter, before it closes the map.
 func (m *model) overlayKey(msg tea.KeyPressMsg) tea.Cmd {
+	if m.view == "/map" && m.s.MapFinding() {
+		switch k := msg.String(); {
+		case k == "backspace":
+			m.s.MapBackspace()
+			m.redrawMap(0)
+			return nil
+		case k == "up" || k == "down" || k == "left" || k == "right" || k == "enter" || k == "esc" || k == "ctrl+c":
+		case msg.Text != "":
+			m.s.MapType(msg.Text)
+			m.redrawMap(0)
+			return nil
+		default:
+			return nil
+		}
+	}
 	if m.view == "/map" {
+		switch k := msg.String(); {
+		case k == "/" && !m.s.MapFinding():
+			m.s.MapFind()
+			m.redrawMap(m.ov.YOffset())
+			return nil
+		case k == "d" && !m.s.MapFinding():
+			if m.s.MapHelps() {
+				m.redrawMap(0)
+			}
+			return nil
+		}
 		switch msg.String() {
 		case "up", "k":
 			m.moveMap(-1)
@@ -799,6 +828,10 @@ func (m *model) overlayKey(msg tea.KeyPressMsg) tea.Cmd {
 		case "esc":
 			if m.s.MapCancel() {
 				m.redrawMap(m.ov.YOffset())
+				return nil
+			}
+			if m.s.MapClearFilter() {
+				m.redrawMap(0)
 				return nil
 			}
 		case "left", "h":
@@ -1316,12 +1349,19 @@ func (m *model) View() tea.View {
 			}
 			// The list scrolls to follow the highlight, so the scroll
 			// keys are left out.
-			hint = " ↑/↓ move · " + enter + " · esc back"
+			esc := "esc back"
+			if m.s.MapFiltered() && !m.s.MapFinding() {
+				esc = "esc shows all"
+			}
+			hint = " ↑/↓ move · / find · " + enter + " · " + esc
+			if m.s.MapFinding() {
+				hint = " type to find · ↑/↓ move · " + enter + " · esc clears"
+			}
 			if m.s.MapTabs() {
 				hint = " ←/→ tab ·" + hint
 			}
 		}
-		if total, h := m.ov.TotalLineCount(), m.ov.Height(); total > h {
+		if total, h := m.ov.TotalLineCount(), m.ov.Height(); total > h && m.view != "/map" {
 			first := m.ov.YOffset() + 1
 			hint = fmt.Sprintf(" %d–%d of %d ·", first, min(first+h-1, total), total) + hint
 		}

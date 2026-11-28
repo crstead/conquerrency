@@ -1,0 +1,213 @@
+package shell
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+)
+
+var keyBackspace = tea.KeyPressMsg{Code: tea.KeyBackspace}
+
+// typeKeys types text into the TUI a key at a time.
+func (u *tui) typeKeys(text string) {
+	for _, r := range text {
+		u.key(tea.KeyPressMsg{Code: r, Text: string(r)})
+	}
+}
+
+// mapList is the map's list as shown, without the pinned head and panel.
+func (u *tui) mapList() string { return ansi.Strip(u.m.ov.GetContent()) }
+
+// mapHead is the map's pinned head: the Now line, the tabs and the find line.
+func (u *tui) mapHead() string { return ansi.Strip(strings.Join(u.m.ovHead, "\n")) }
+
+// footer is the hint bar, the screen's last line.
+func (u *tui) footer() string { l := u.screenLines(); return l[len(l)-1] }
+
+// / starts a find: each key typed narrows the tab to the rows whose title
+// or id matches, the highlight on the best match; ↑/↓ and Enter work as
+// before; letters that are keys elsewhere on the map (q, j, h) are typed.
+// Esc clears the find and keeps the highlight; a second Esc closes the map.
+func TestMapFind(t *testing.T) {
+	e := drillEnv(t)
+	u := newTUI(t, e)
+	u.update(tea.WindowSizeMsg{Width: 90, Height: 40})
+	u.send("/map")
+	if !strings.Contains(u.footer(), "/ find") {
+		t.Errorf("footer lacks / find: %q", u.footer())
+	}
+	target := e.cat.Concepts[2]
+	other := e.cat.Concepts[0]
+	u.key(tea.KeyPressMsg{Code: '/', Text: "/"})
+	if !strings.Contains(u.mapHead(), "Find:") {
+		t.Fatalf("no find line in the head:\n%s", u.mapHead())
+	}
+	if !strings.Contains(u.footer(), "type to find") || !strings.Contains(u.footer(), "esc clears") {
+		t.Errorf("find footer: %q", u.footer())
+	}
+	u.typeKeys(target.Title)
+	if !strings.Contains(u.mapHead(), "Find: "+target.Title) {
+		t.Errorf("the find line doesn't show the query:\n%s", u.mapHead())
+	}
+	if !strings.Contains(u.mapList(), target.Title) || strings.Contains(u.mapList(), other.Title) {
+		t.Errorf("the list isn't narrowed to %q:\n%s", target.Title, u.mapList())
+	}
+	if got, _ := e.s.MapChoice(); got != "/practice "+target.ID {
+		t.Errorf("highlight on %q, want the match", got)
+	}
+	if !u.m.overlay {
+		t.Fatal("typing closed the map")
+	}
+	u.key(keyBackspace)
+	if !strings.Contains(u.mapHead(), "Find: "+target.Title[:len(target.Title)-1]) {
+		t.Errorf("backspace didn't delete:\n%s", u.mapHead())
+	}
+	u.key(keyEsc)
+	if !u.m.overlay {
+		t.Fatal("the first Esc closed the map")
+	}
+	if strings.Contains(u.mapHead(), "Find:") || !strings.Contains(u.mapList(), other.Title) {
+		t.Errorf("Esc didn't clear the find:\n%s\n%s", u.mapHead(), u.mapList())
+	}
+	if got, _ := e.s.MapChoice(); got != "/practice "+target.ID {
+		t.Errorf("after Esc the highlight is %q, not the match", got)
+	}
+	u.key(keyEsc)
+	if u.m.overlay {
+		t.Error("the second Esc didn't close the map")
+	}
+}
+
+// Enter on a match starts it; with no match Enter does nothing, and the
+// find line says so, and how many the other tab has.
+func TestMapFindEnterAndNoMatches(t *testing.T) {
+	e := drillEnv(t)
+	u := newTUI(t, e)
+	u.update(tea.WindowSizeMsg{Width: 90, Height: 40})
+	u.send("/map")
+	u.key(tea.KeyPressMsg{Code: '/', Text: "/"})
+	u.typeKeys("zqxzqx")
+	if !strings.Contains(u.mapHead(), "no matches") {
+		t.Errorf("no 'no matches':\n%s", u.mapHead())
+	}
+	u.key(keyEnter)
+	if !u.m.overlay {
+		t.Fatal("Enter with no match closed the map")
+	}
+	for range 6 {
+		u.key(keyBackspace)
+	}
+	// A Drill's id: on Concepts nothing matches, and the line points to Drills.
+	u.typeKeys("wait-for-all")
+	if h := u.mapHead(); !strings.Contains(h, "no matches") || !strings.Contains(h, "on Drills") {
+		t.Errorf("no pointer to the Drills tab:\n%s", h)
+	}
+	u.key(keyRight) // the find carries over
+	if got, _ := e.s.MapChoice(); got != "/drill wait-for-all" {
+		t.Fatalf("on Drills the highlight is %q", got)
+	}
+	u.key(keyEnter)
+	if u.m.overlay || e.s.rep == nil || e.s.rep.k.ID != "wait-for-all" {
+		t.Error("Enter didn't start the match")
+	}
+}
+
+// On a Concept, d opens the Drills tab showing only the Drills that help
+// it, the head naming the Concept; Esc shows every Drill again, and a
+// second Esc closes the map. The panel says d does it, and a Concept
+// without Drills ignores d.
+func TestMapDrillsThatHelp(t *testing.T) {
+	e := drillEnv(t)
+	drillHistory(e)
+	tags := map[string][]string{}
+	for _, d := range e.cat.Drills {
+		for _, c := range d.Concepts {
+			tags[c] = append(tags[c], d.ID)
+		}
+	}
+	u := newTUI(t, e)
+	u.update(tea.WindowSizeMsg{Width: 90, Height: 60})
+	u.send("/map")
+	e.s.mapState.selected = "waitgroup-fan-in"
+	u.key(keyEsc) // nothing to clear: closes
+	u.send("/map")
+	e.s.mapState.selected = "waitgroup-fan-in"
+	u.m.redrawMap(0)
+	if p := ansi.Strip(strings.Join(u.m.ovPanel, "\n")); !strings.Contains(p, "Drills that help · d shows them") {
+		t.Errorf("the panel doesn't say what d does:\n%s", p)
+	}
+	u.key(tea.KeyPressMsg{Code: 'd', Text: "d"})
+	k, _ := e.cat.Concept("waitgroup-fan-in")
+	if h := u.mapHead(); !strings.Contains(h, "Drills that help: "+k.Title) || !strings.Contains(h, "esc shows all") {
+		t.Errorf("head:\n%s", h)
+	}
+	if !strings.Contains(u.footer(), "esc shows all") {
+		t.Errorf("footer: %q", u.footer())
+	}
+	if e.s.mapState.tab != tabDrills {
+		t.Fatal("d didn't open the Drills tab")
+	}
+	if got := e.s.mapState.drills; !slices.Equal(got, tags["waitgroup-fan-in"]) {
+		t.Errorf("Drills shown %v, want %v", got, tags["waitgroup-fan-in"])
+	}
+	for _, d := range e.cat.Drills {
+		if shown := strings.Contains(u.mapList(), " "+d.Title+"  "); shown != slices.Contains(tags["waitgroup-fan-in"], d.ID) {
+			t.Errorf("%s shown = %v", d.ID, shown)
+		}
+	}
+	u.key(keyEsc)
+	if !u.m.overlay || len(e.s.mapState.drills) != len(e.cat.Drills) {
+		t.Fatalf("Esc didn't show every Drill (%d shown)", len(e.s.mapState.drills))
+	}
+	u.key(keyEsc)
+	if u.m.overlay {
+		t.Error("the second Esc didn't close the map")
+	}
+
+	// A Concept no Drill helps: d does nothing, and the panel doesn't offer it.
+	none := ""
+	for _, c := range e.cat.Concepts {
+		if len(tags[c.ID]) == 0 {
+			none = c.ID
+			break
+		}
+	}
+	if none == "" {
+		t.Skip("every Concept has a Drill")
+	}
+	u.send("/map")
+	e.s.mapState.selected = none
+	u.key(tea.KeyPressMsg{Code: 'd', Text: "d"})
+	if e.s.mapState.tab != tabConcepts {
+		t.Error("d on a Concept without Drills switched tabs")
+	}
+}
+
+// Leaving the Drills tab drops the Concept's filter.
+func TestMapDrillsThatHelpDroppedOnLeaving(t *testing.T) {
+	e := drillEnv(t)
+	u := newTUI(t, e)
+	u.update(tea.WindowSizeMsg{Width: 90, Height: 60})
+	u.send("/map")
+	e.s.mapState.selected = "waitgroup-fan-in"
+	u.key(tea.KeyPressMsg{Code: 'd', Text: "d"})
+	u.key(keyLeft)
+	u.key(keyRight)
+	if len(e.s.mapState.drills) != len(e.cat.Drills) || strings.Contains(u.mapHead(), "Drills that help") {
+		t.Error("the filter outlived leaving the tab")
+	}
+}
+
+// The map's footer has no line counter: its list scrolls to follow the
+// highlight.
+func TestMapFooterHasNoCounter(t *testing.T) {
+	u := newTUI(t, drillEnv(t))
+	u.update(tea.WindowSizeMsg{Width: 80, Height: 20})
+	u.send("/map")
+	if f := u.footer(); strings.Contains(f, " of ") {
+		t.Errorf("footer %q has a counter", f)
+	}
+}
