@@ -172,8 +172,9 @@ func TestDrillSessionOffersEachDrillOnceADay(t *testing.T) {
 // New Drills tagged with the next new Concept come first.
 func TestDrillSessionPutsTheNextConceptsDrillsFirst(t *testing.T) {
 	e := prereqEnv(t)
-	e.do("/next")
-	e.do("/giveup") // the next new Concept is race-shared-state now
+	e.pass("buffered-vs-unbuffered")
+	e.do("/practice close-and-range")
+	e.do("/giveup") // started, no pass: the next new Concept is race-shared-state now
 	var tagged []string
 	for _, d := range e.cat.Drills {
 		if slices.Contains(d.Concepts, "race-shared-state") {

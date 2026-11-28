@@ -46,6 +46,7 @@ title = "Failure modes"
 
   [[topic.concept]]
   id = "race-shared-state"
+  requires = ["buffered-vs-unbuffered"]
   title = "Data race on a shared map or counter"
 
 # Level 2, Patterns. Topics come back in later blocks so that each level's

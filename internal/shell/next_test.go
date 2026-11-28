@@ -11,7 +11,8 @@ import (
 
 // prereqEnv has exercises for buffered-vs-unbuffered, close-and-range
 // (which requires it), waitgroup-fan-in (which requires close-and-range)
-// and race-shared-state (which requires nothing), and the Drills.
+// and race-shared-state (which requires buffered-vs-unbuffered), and the
+// Drills.
 func prereqEnv(t *testing.T) *env {
 	e := newEnv(t)
 	e.cat = catalogOf(t, "exercises/enqueue-all/", "exercises/ready-latch/", "exercises/ping-all-hosts/",
@@ -48,11 +49,7 @@ func TestNextWaitsForPrerequisites(t *testing.T) {
 		t.Fatalf("first Concept = %s", c)
 	}
 	e.do("/giveup")
-	e.do("/next") // close-and-range and waitgroup-fan-in wait
-	if c := e.activeConcept(); c != "race-shared-state" {
-		t.Fatalf("second Concept = %s, want the first with its Prerequisites met", c)
-	}
-	e.do("/giveup")
+	// Every other Concept waits on a pass of the first.
 	out := e.must("/next", "Prerequisite", "Closing and ranging over channels needs a pass of Buffered vs unbuffered blocking first.")
 	if c := e.activeConcept(); c != "buffered-vs-unbuffered" {
 		t.Fatalf("third Concept = %s, want the unmet Prerequisite", c)
@@ -65,6 +62,11 @@ func TestNextWaitsForPrerequisites(t *testing.T) {
 	e.do("/next")
 	if c := e.activeConcept(); c != "close-and-range" {
 		t.Fatalf("after a pass, Concept = %s, want close-and-range", c)
+	}
+	e.do("/giveup")
+	e.do("/next") // waitgroup-fan-in waits on a pass of close-and-range
+	if c := e.activeConcept(); c != "race-shared-state" {
+		t.Fatalf("next Concept = %s, want the first with its Prerequisites met", c)
 	}
 	e.abandon()
 	e.must("/practice waitgroup-fan-in", "Ping every host") // /practice overrides Prerequisites

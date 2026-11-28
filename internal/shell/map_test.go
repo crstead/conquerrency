@@ -193,7 +193,7 @@ func TestMapFollowsHighlight(t *testing.T) {
 	for range 5 {
 		u.key(tea.KeyPressMsg{Code: tea.KeyDown})
 	}
-	if !strings.Contains(u.screen(), "▸ ○  Data race") {
+	if !strings.Contains(u.screen(), "▸ 🔒 Data race") {
 		t.Errorf("the highlight is off screen:\n%s", u.screen())
 	}
 }
@@ -315,6 +315,20 @@ func TestMapPanelGivesTheConceptID(t *testing.T) {
 		}
 		if n := strings.Count(out, "("+k.ID+")"); n != 1 {
 			t.Errorf("%s's id shows %d times, not once, in the panel", k.ID, n)
+		}
+	}
+}
+
+// On day one, with all the content, only the first Concept is open: every
+// other Concept in the map is locked.
+func TestMapDayOneOnlyFirstConceptOpen(t *testing.T) {
+	e := newEnv(t)
+	e.cat = catalogOf(t, "exercises/")
+	e.s = e.open()
+	out := e.do("/map")
+	for _, k := range e.cat.Concepts[1:] {
+		if l := lineWith(t, out, k.Title); !strings.Contains(l, "🔒") {
+			t.Errorf("open on day one: %q", strings.TrimSpace(l))
 		}
 	}
 }
