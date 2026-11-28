@@ -192,7 +192,7 @@ func TestMapDrillNotes(t *testing.T) {
 	for id, want := range map[string][]string{
 		"wait-for-all":   {"✔", "maintenance in 5 days"},
 		"ping-pong":      {"●", "clean on 1 of 3 days"},
-		"generator":      {"↻", "due for maintenance"},
+		"generator":      {"◷", "due for maintenance"},
 		"detect-closed":  {"●", "clean on 0 of 3 days · today"},
 		"fan-in":         {"✔", "maintenance", "· today"},
 		"buffered-queue": {"○", "new"},
@@ -209,7 +209,7 @@ func TestMapDrillNotes(t *testing.T) {
 	}
 	// The legend explains the glyphs.
 	lines := strings.Split(strings.TrimRight(out, "\n "), "\n")
-	if l := lines[len(lines)-1]; !strings.Contains(l, "✔ fluent") || !strings.Contains(l, "↻ due") || !strings.Contains(l, "○ new") {
+	if l := lines[len(lines)-1]; !strings.Contains(l, "✔ fluent") || !strings.Contains(l, "◷ due") || !strings.Contains(l, "○ new") {
 		t.Errorf("legend: %q", l)
 	}
 }

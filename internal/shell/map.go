@@ -19,7 +19,7 @@ import (
 // current one (the new Concept /next starts), available (its Prerequisites
 // passed) and locked (a Prerequisite hasn't had a pass yet, ADR 0007).
 // The lock is two cells wide, so the glyph column is padded to that.
-// Drills use ✔ for fluent, ● learning, ○ new and ↻ due for maintenance.
+// Drills use ✔ for fluent, ● learning, ○ new and ◷ due for maintenance.
 // Green means passed: a started Concept is green once it has had a pass
 // since its latest Reset, a Drill once it's fluent; until then, grey.
 const (
@@ -28,7 +28,7 @@ const (
 	glyphNext   = "◆"
 	glyphReady  = "○"
 	glyphLocked = "🔒"
-	glyphDue    = "↻"
+	glyphDue    = "◷"
 )
 
 var (
@@ -634,7 +634,7 @@ func printRows(out io.Writer, rs []roadmapRow, titleW, noteRoom int, selected st
 	}
 }
 
-// drillGlyph is a Drill's mark, as on the Drills tab: ↻ due for
+// drillGlyph is a Drill's mark, as on the Drills tab: ◷ due for
 // maintenance, ✔ fluent, ● learning, ○ new.
 func drillGlyph(ds schedule.DrillState, now time.Time, st mapStyler) string {
 	switch {
