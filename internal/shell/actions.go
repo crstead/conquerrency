@@ -45,7 +45,7 @@ var commands = []command{
 	{name: "/map", desc: "the roadmap: where you are and what's left", group: groupProgress},
 	{name: "/stats", desc: "progress, Topics, trends, Reviews ahead, Drills", group: groupProgress},
 	{name: "/reset", arg: "<concept>", desc: "start a Concept over; your history is kept", group: groupProgress},
-	{name: "/edit", desc: "write a long message in $EDITOR", group: groupShell},
+	{name: "/edit", desc: "write a longer message in $EDITOR", group: groupShell},
 	{name: "/tutor", arg: "[codex|claude|none]", desc: "show or switch the Tutor (saved)", group: groupShell},
 	{name: "/help", desc: "how conquerrency works, and the commands", group: groupShell},
 	{name: "/quit", desc: "leave (an active Attempt resumes next time)", group: groupShell},
