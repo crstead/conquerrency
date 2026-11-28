@@ -1027,6 +1027,15 @@ func (m *model) submit() tea.Cmd {
 	if strings.TrimSpace(text) == "/edit" {
 		return m.openEditor("")
 	}
+	// /continue is Esc's: back to the card, without a page of its own.
+	if strings.TrimSpace(text) == "/continue" {
+		if m.card == "" {
+			m.notice(noContinue)
+		} else {
+			m.goHome()
+		}
+		return nil
+	}
 	// A message goes to the chat, which shows it and the reply: the page
 	// behind stays as it is.
 	if !strings.HasPrefix(strings.TrimSpace(line), "/") && !m.grading && m.card != "" {
@@ -1137,18 +1146,28 @@ func (m *model) placeholder() string {
 	return "/ for commands · tab for the menu"
 }
 
+// menuItems are the action menu's items: the session's, led by Continue
+// while there's a card that isn't the page (after a Rep, say), which
+// brings it back as Esc does.
+func (m *model) menuItems() []Action {
+	if m.card == "" || m.home || m.grading || m.resetting {
+		return m.actions
+	}
+	return append([]Action{{Label: "Continue", Line: "/continue"}}, m.actions...)
+}
+
 // menuKey handles a key while the action menu has the focus.
 func (m *model) menuKey(msg tea.KeyPressMsg) tea.Cmd {
 	switch msg.String() {
 	case "left", "h", "shift+tab":
-		m.menuSel = (m.menuSel + len(m.actions) - 1) % len(m.actions)
+		m.menuSel = (m.menuSel + len(m.menuItems()) - 1) % len(m.menuItems())
 	case "right", "l", "tab":
-		m.menuSel = (m.menuSel + 1) % len(m.actions)
+		m.menuSel = (m.menuSel + 1) % len(m.menuItems())
 	case "esc", "ctrl+c":
 		m.menu = false
 		return m.input.Focus()
 	case "enter", "space":
-		a := m.actions[m.menuSel]
+		a := m.menuItems()[min(m.menuSel, len(m.menuItems())-1)]
 		m.menu = false
 		if a.Arg {
 			m.input.SetValue(a.Line + " ")
@@ -1285,7 +1304,7 @@ func isHintKey(w string) bool {
 // has the focus, with the keys that matter now at the right.
 func (m *model) menuBar() string {
 	var items []string
-	for i, a := range m.actions {
+	for i, a := range m.menuItems() {
 		if m.menu && i == m.menuSel {
 			items = append(items, menuSelStyle.Render(" "+a.Label+" "))
 		} else {

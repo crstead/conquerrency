@@ -603,7 +603,7 @@ func TestNextRepWaitsBehindEsc(t *testing.T) {
 	u := newTUI(t, e)
 	u.send("/drill")
 	u.send("/giveup")
-	if s := u.transcript(); !strings.Contains(s, "CANONICAL VERSION") || !strings.Contains(s, "Esc opens it") || strings.Contains(s, "Rep 2 ·") {
+	if s := u.transcript(); !strings.Contains(s, "CANONICAL VERSION") || !strings.Contains(s, "Esc or /continue opens it") || strings.Contains(s, "Rep 2 ·") {
 		t.Error("the page isn't only the Rep just given up")
 	}
 	u.key(keyEsc)
@@ -640,5 +640,48 @@ func TestGiveUpOpensAtTheTop(t *testing.T) {
 				t.Error("the page still follows new output to the bottom")
 			}
 		})
+	}
+}
+
+// After a Rep, /continue opens the next card as Esc does, and the menu
+// offers it first while the card isn't the page; with nothing active it
+// says so.
+func TestContinue(t *testing.T) {
+	e := drillEnv(t)
+	u := newTUI(t, e)
+	u.send("/drill")
+	if u.m.menuItems()[0].Label == "Continue" {
+		t.Error("Continue offered with the card showing")
+	}
+	u.send("/giveup")
+	if !strings.Contains(u.transcript(), "Next: Rep 2. Esc or /continue opens it.") {
+		t.Errorf("the Rep's last line doesn't offer /continue:\n%s", u.transcript()[strings.LastIndex(u.transcript(), "Next: Rep"):])
+	}
+	if items := u.m.menuItems(); items[0].Label != "Continue" || items[0].Line != "/continue" {
+		t.Errorf("the menu doesn't start with Continue: %v", items[0])
+	}
+	if bar := u.screenLines()[23]; !strings.Contains(bar, "Continue") {
+		t.Errorf("the action bar lacks Continue: %q", bar)
+	}
+	u.key(tea.KeyPressMsg{Code: tea.KeyTab}) // the menu, on Continue
+	u.key(keyEnter)
+	if !u.m.home || !strings.Contains(u.screen(), "Drill session · Rep 2") {
+		t.Fatal("Continue didn't open the next card")
+	}
+	if u.m.menuItems()[0].Label == "Continue" {
+		t.Error("Continue still offered on the card")
+	}
+	u.send("/stats")
+	u.key(keyEsc) // the view closes; the card is still the page
+	u.send("/run")
+	u.send("/continue")
+	if !u.m.home {
+		t.Error("/continue didn't bring the card back")
+	}
+
+	u2 := newTUI(t, newEnv(t))
+	u2.send("/continue")
+	if !strings.Contains(u2.transcript(), "Nothing to continue. /next starts an exercise, /drill a Drill.") {
+		t.Errorf("with nothing active: %q", u2.transcript())
 	}
 }

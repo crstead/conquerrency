@@ -388,6 +388,11 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 		s.switchTutor(arg, out)
 	case "/help":
 		s.help(out)
+	case "/continue":
+		// The full-screen shell brings the card back itself.
+		if s.active == nil && s.rep == nil {
+			fmt.Fprintln(out, noContinue)
+		}
 	case "/quit", "/exit":
 		if s.active != nil {
 			fmt.Fprintln(out, "Your Attempt is saved; it resumes next time you start conq.")
