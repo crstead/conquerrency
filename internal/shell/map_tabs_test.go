@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -73,22 +74,30 @@ func drillTitle(t *testing.T, id string) string {
 	return k.Title
 }
 
-// Idle, the map's top line is the Drills bar; during a Rep it says which
-// Drill is in progress, and during an exercise which Concept, never the
-// exercise (ADR 0003).
+// Idle, the map's top line sums up the tab: on Concepts the Concepts bar
+// (passes, Reviews due, /next), on Drills the Drills bar. During a Rep it
+// says which Drill is in progress, and during an exercise which Concept,
+// never the exercise (ADR 0003).
 func TestMapNowLine(t *testing.T) {
 	e := drillEnv(t)
 	out := e.openMap()
-	if !strings.Contains(out, "DRILLS  [") || !strings.Contains(out, "/drill practises them") || strings.Contains(out, "Now:") {
-		t.Errorf("idle map's top:\n%s", out)
+	first := strings.Split(out, "\n")[0]
+	want := fmt.Sprintf("0 of %d passed · /next gives the next one", len(e.cat.Concepts))
+	if !strings.HasPrefix(first, " CONCEPTS  [") || !strings.HasSuffix(first, want) || strings.Contains(out, "DRILLS  [") {
+		t.Errorf("idle Concepts tab's top line: %q", first)
+	}
+	e.s.MapTab(1)
+	out = e.do("/map")
+	if first := strings.Split(out, "\n")[0]; !strings.HasPrefix(first, " DRILLS  [") || !strings.Contains(first, "/drill practises them") || strings.Contains(out, "CONCEPTS  [") {
+		t.Errorf("idle Drills tab's top line: %q", first)
 	}
 	e.do("/drill")
 	out = e.openMap()
 	if first := strings.Split(out, "\n")[0]; first != "Now: Drill "+e.s.rep.k.Title+" · Esc returns to it" {
 		t.Errorf("top line during a Rep: %q", first)
 	}
-	if strings.Contains(out, "DRILLS  [") {
-		t.Error("the Drills bar shows during a Rep")
+	if strings.Contains(out, "DRILLS  [") || strings.Contains(out, "CONCEPTS  [") {
+		t.Error("a bar shows during a Rep")
 	}
 	e.do("/next") // ends the Drill session, starts an exercise
 	ex := e.s.active.ex
@@ -97,7 +106,7 @@ func TestMapNowLine(t *testing.T) {
 	if first := strings.Split(out, "\n")[0]; first != "Now: an exercise on "+k.Title+" · Esc returns to it" {
 		t.Errorf("top line during an exercise: %q", first)
 	}
-	if strings.Contains(out, ex.ID) || strings.Contains(out, ex.Title) || strings.Contains(out, "DRILLS  [") {
+	if strings.Contains(out, ex.ID) || strings.Contains(out, ex.Title) || strings.Contains(out, "DRILLS  [") || strings.Contains(out, "CONCEPTS  [") {
 		t.Error("the map names the exercise, or shows the Drills bar, during an exercise")
 	}
 	if l := lineWith(t, out, "  "+k.Title); !strings.HasSuffix(l, "in progress") {
@@ -695,5 +704,22 @@ func TestMapPanelHeadersBold(t *testing.T) {
 		if !strings.Contains(p, boldStyle.Render(h)) {
 			t.Errorf("%q isn't bold:\n%q", h, p)
 		}
+	}
+}
+
+// The Concepts bar counts passes and the Reviews due.
+func TestMapConceptBarCounts(t *testing.T) {
+	e := drillEnv(t)
+	// A pass, then four days on, past its Review: one pass, one Review due.
+	e.pass("buffered-vs-unbuffered")
+	e.now = e.now.AddDate(0, 0, 4)
+	e.s.SetWidth(80)
+	first := strings.Split(e.openMap(), "\n")[0]
+	if !strings.Contains(first, fmt.Sprintf("1 of %d passed · 1 Review due · /next", len(e.cat.Concepts))) {
+		t.Errorf("top line with a pass and a Review due: %q", first)
+	}
+	// Room for two-digit counts too.
+	if w := ansi.StringWidth(first) + 2; w > 80 {
+		t.Errorf("the Concepts bar is %d wide with two-digit counts, over 80: %q", w, first)
 	}
 }

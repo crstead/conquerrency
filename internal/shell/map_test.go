@@ -97,14 +97,15 @@ func TestMapPanel(t *testing.T) {
 	if last := lines[len(lines)-1]; !strings.Contains(last, "top Mastery") || !strings.Contains(last, "🔒") {
 		t.Errorf("the legend isn't last: %q", last)
 	}
-	// Drills aren't listed under any row; the Drills bar points to /drill.
+	// Drills aren't listed under any row, and the Concepts tab doesn't
+	// point to /drill: the Drills tab's bar does.
 	for _, d := range e.cat.Drills {
 		if strings.Contains(out, "("+d.ID+")") {
 			t.Errorf("the map lists Drill %s", d.ID)
 		}
 	}
-	if n := strings.Count(out, "/drill"); n != 1 {
-		t.Errorf("/drill is on the map %d times", n)
+	if n := strings.Count(out, "/drill"); n != 0 {
+		t.Errorf("/drill is on the Concepts tab %d times", n)
 	}
 }
 
@@ -195,7 +196,7 @@ func TestMapPanelIsFixed(t *testing.T) {
 	if !strings.Contains(screen, "enter practise anyway") {
 		t.Errorf("hint bar on a locked Concept:\n%s", screen)
 	}
-	if n := strings.Count(screen, "/drill"); n != 1 {
+	if n := strings.Count(screen, "/drill"); n != 0 {
 		t.Errorf("/drill is on the screen %d times:\n%s", n, screen)
 	}
 	u.key(tea.KeyPressMsg{Code: tea.KeyEnter}) // asks first

@@ -262,8 +262,10 @@ func (s *Session) roadmap(out io.Writer) {
 	case s.active != nil:
 		k, _ := s.catalog.Concept(s.active.ex.Concept)
 		top = nowLine("an exercise on ", k.Title, "", width, st)
-	case len(s.drills) > 0:
+	case ms.tab == tabDrills && len(s.drills) > 0:
 		top = s.drillBar(states, width)
+	default:
+		top = s.conceptBar(h, width)
 	}
 	ms.head = 0
 	if top != "" {
@@ -769,16 +771,44 @@ func (s *Session) drillBar(states []schedule.DrillState, width int) string {
 	if fluent < n || due > 0 {
 		text += " · /drill practises them"
 	}
-	// The bar takes what the text leaves, so the line fits.
-	barW := min(24, max(width-ansi.StringWidth(text)-14, 6))
+	return s.progressBar("DRILLS", fluent, n, text, width)
+}
+
+// conceptBar is the Concepts tab's top line when nothing is in progress:
+// a bar of the Concepts passed (since their latest Reset), the Reviews
+// due, and /next when it has something to give. Only counts, so no
+// Concept is named (ADR 0008).
+func (s *Session) conceptBar(h []attempts.Attempt, width int) string {
+	met := schedule.Met(h)
+	passed := 0
+	for _, k := range s.catalog.Concepts {
+		if met[k.ID] {
+			passed++
+		}
+	}
+	n := len(s.catalog.Concepts)
+	text := fmt.Sprintf("%d of %d passed", passed, n)
+	if due := s.reviewsDueNow(h); due > 0 {
+		text += " · " + reviewsDue(due)
+	}
+	if _, ok := schedule.Next(s.curriculum, h, s.now()); ok {
+		text += " · /next gives the next one"
+	}
+	return s.progressBar("CONCEPTS", passed, n, text, width)
+}
+
+// progressBar is a top line: a label, a bar of done out of n, and text.
+// The bar takes what the text leaves, so the line fits.
+func (s *Session) progressBar(label string, done, n int, text string, width int) string {
+	barW := min(24, max(width-ansi.StringWidth(label+text)-8, 6))
 	filled := 0
 	if n > 0 {
-		filled = fluent * barW / n
+		filled = done * barW / n
 	}
 	if !s.text.styled.Load() {
-		return " DRILLS  [" + strings.Repeat("#", filled) + strings.Repeat("-", barW-filled) + "]  " + text
+		return " " + label + "  [" + strings.Repeat("#", filled) + strings.Repeat("-", barW-filled) + "]  " + text
 	}
-	return " " + levelStyle.Render("DRILLS") + "  " + goodStyle.Render(strings.Repeat("█", filled)) + ruleStyle.Render(strings.Repeat("░", barW-filled)) + "  " + mutedStyle.Render(text)
+	return " " + levelStyle.Render(label) + "  " + goodStyle.Render(strings.Repeat("█", filled)) + ruleStyle.Render(strings.Repeat("░", barW-filled)) + "  " + mutedStyle.Render(text)
 }
 
 // plural is "1 Drill", "2 Drills" and so on.
