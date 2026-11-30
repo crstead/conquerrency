@@ -763,3 +763,25 @@ func TestSkipQuestionThenNextCard(t *testing.T) {
 		t.Errorf("the next card didn't open at its top:\n%s", u.screen())
 	}
 }
+
+// A capped /verdict asks on its page, with a placeholder for the answer,
+// and y is the answer, not a message to the Tutor.
+func TestVerdictQuestion(t *testing.T) {
+	e := newEnv(t)
+	u := newTUI(t, e)
+	u.send("/next")
+	u.send("/verdict")
+	if !strings.Contains(u.screen(), "Get the Verdict anyway?") {
+		t.Fatalf("the question isn't on the page:\n%s", u.screen())
+	}
+	if p := u.m.input.Placeholder; p != "type y to get the Verdict, anything else keeps working" {
+		t.Errorf("placeholder = %q", p)
+	}
+	if u.m.canContinue() {
+		t.Error("/continue is offered while the question waits")
+	}
+	u.send("y")
+	if u.m.chat || e.s.Prompt() != "grade> " {
+		t.Fatalf("y didn't answer the question: chat %v, prompt %q", u.m.chat, e.s.Prompt())
+	}
+}

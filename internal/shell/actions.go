@@ -247,6 +247,8 @@ func (s *Session) Actions() []Action {
 		return []Action{{Label: "Yes, reset", Line: "y"}, {Label: "No", Line: "n"}}
 	case s.skipping:
 		return []Action{{Label: "Yes, skip", Line: "y"}, {Label: "No", Line: "n"}}
+	case s.askingVerdict:
+		return []Action{{Label: "Yes, get the Verdict", Line: "y"}, {Label: "No, keep working", Line: "n"}}
 	case s.grading != nil:
 		var a []Action
 		if s.grading.allowPass {

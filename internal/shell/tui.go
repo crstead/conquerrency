@@ -224,6 +224,8 @@ type model struct {
 	grading   bool   // at the grade prompt
 	resetting bool   // at the /reset confirmation
 	skipping  bool   // at the /skip confirmation
+	// askingVerdict: at /verdict's question about a capped Verdict.
+	askingVerdict bool
 
 	// openEditor opens $EDITOR on a message; a field for the tests.
 	openEditor func(text string) tea.Cmd
@@ -1043,7 +1045,7 @@ func (m *model) submit() tea.Cmd {
 	}
 	// A message goes to the chat, which shows it and the reply: the page
 	// behind stays as it is.
-	if !strings.HasPrefix(strings.TrimSpace(line), "/") && !m.grading && !m.resetting && !m.skipping && m.card != "" {
+	if !strings.HasPrefix(strings.TrimSpace(line), "/") && !m.grading && !m.resetting && !m.skipping && !m.askingVerdict && m.card != "" {
 		m.pending = line
 		m.openChat()
 		m.input.Blur()
@@ -1115,6 +1117,7 @@ func (m *model) refresh() {
 	m.grading = m.s.Prompt() == "grade> "
 	m.resetting = m.s.Prompt() == resetPrompt
 	m.skipping = m.s.Prompt() == skipPrompt
+	m.askingVerdict = m.s.Prompt() == verdictPrompt
 	m.input.Placeholder = m.placeholder()
 	m.chatTitle, m.chatTurns, m.chatOK = m.s.Chat()
 	m.pending = ""
@@ -1130,6 +1133,8 @@ func (m *model) placeholder() string {
 		return "type y to reset, anything else cancels"
 	case m.skipping:
 		return "type y to skip, anything else keeps it"
+	case m.askingVerdict:
+		return "type y to get the Verdict, anything else keeps working"
 	case m.grading:
 		// The grades on offer are the one-letter actions.
 		var grades []string
@@ -1159,7 +1164,7 @@ func (m *model) placeholder() string {
 // canContinue reports whether /continue has a card to bring back: one
 // that isn't the page, and no question waiting for its answer.
 func (m *model) canContinue() bool {
-	return m.card != "" && !m.home && !m.grading && !m.resetting && !m.skipping
+	return m.card != "" && !m.home && !m.grading && !m.resetting && !m.skipping && !m.askingVerdict
 }
 
 // menuItems are the action menu's items: the session's, led by Continue

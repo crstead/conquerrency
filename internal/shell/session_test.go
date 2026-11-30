@@ -291,17 +291,34 @@ func TestAnalysisSelfGradedPass(t *testing.T) {
 func TestVerdictWithoutCheckShowsOnlyTheSummary(t *testing.T) {
 	e := newEnv(t)
 	e.do("/next")
-	out := e.must("/verdict", "Running checks", "✗ ", "(/check shows the details)", "best possible Verdict is partly correct")
+	out := e.must("/verdict", "Running checks", "✗ ", "(/check shows the details)", "best possible Verdict is partly correct",
+		"Get the Verdict anyway? [y]es / [n]o")
 	if goroutineDump.MatchString(out) || strings.Contains(out, "more lines") {
 		t.Errorf("/verdict showed the failure in full:\n%s", out)
 	}
-	e.must("/cancel", "Back to the exercise")
+	e.must("n", "No Verdict yet: enqueue-all is still open.")
 	// Changed code is checked again.
 	ws := filepath.Join(e.root, "enqueue-all")
 	if err := os.WriteFile(filepath.Join(ws, "notes.go"), []byte("package exercise\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	e.must("/verdict", "Running checks", "(/check shows the details)")
+}
+
+// Passing checks but no reasoning: /verdict asks, and y goes on without
+// running the checks again.
+func TestVerdictWithoutReasoningAsksFirst(t *testing.T) {
+	e := newEnv(t)
+	e.do("/next")
+	ex, _ := e.cat.Exercise("enqueue-all")
+	if err := os.WriteFile(filepath.Join(e.root, "enqueue-all", "enqueue.go"), ex.Solution["enqueue.go"], 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.must("/verdict", "✓ all checks passed", "You haven't stated your reasoning in the chat", "Get the Verdict anyway? [y]es / [n]o")
+	out := e.must("y", "[c] partly correct")
+	if strings.Contains(out, "Running checks") || strings.Contains(out, "haven't stated") {
+		t.Errorf("y reran the checks or repeated the cap:\n%s", out)
+	}
 }
 
 func TestConstructionPassNeedsPassingChecksAndReasoning(t *testing.T) {
@@ -313,9 +330,19 @@ func TestConstructionPassNeedsPassingChecksAndReasoning(t *testing.T) {
 		t.Errorf("no check log: %v", err)
 	}
 	// The code hasn't changed since /check: no rerun, no repeat.
-	out := e.must("/verdict", "Checks still fail, as at your last /check.", "best possible Verdict is partly correct", "[c] partly correct")
-	if strings.Contains(out, "Running checks") || goroutineDump.MatchString(out) {
-		t.Errorf("/verdict reran or repeated the checks:\n%s", out)
+	out := e.must("/verdict", "Checks still fail, as at your last /check.", "best possible Verdict is partly correct", "Get the Verdict anyway?")
+	if strings.Contains(out, "Running checks") || goroutineDump.MatchString(out) || strings.Contains(out, "RUBRIC") {
+		t.Errorf("/verdict reran or repeated the checks, or didn't wait:\n%s", out)
+	}
+	if e.s.Prompt() != verdictPrompt {
+		t.Fatalf("prompt = %q, want the question's", e.s.Prompt())
+	}
+	if got := e.s.Actions(); len(got) != 2 || got[0].Line != "y" || got[1].Line != "n" {
+		t.Errorf("actions = %+v, want yes and no", got)
+	}
+	out = e.must("y", "[c] partly correct")
+	if strings.Contains(out, "Running checks") || strings.Contains(out, "Get the Verdict anyway") {
+		t.Errorf("y reran the checks or asked again:\n%s", out)
 	}
 	e.must("p", "Pass isn't available")
 	e.must("/cancel", "Back to the exercise")
@@ -326,7 +353,10 @@ func TestConstructionPassNeedsPassingChecksAndReasoning(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.do("An unbuffered send blocks until a receiver is ready; buffer len(jobs).")
-	e.must("/verdict", "✓ all checks passed", "[p]ass")
+	out = e.must("/verdict", "✓ all checks passed", "[p]ass")
+	if strings.Contains(out, "anyway") {
+		t.Errorf("/verdict asked with nothing capping it:\n%s", out)
+	}
 	e.must("p", "REFERENCE SOLUTION", "Recorded: pass")
 	last := e.attempts()[0]
 	if last.Outcome != attempts.Pass || !strings.Contains(last.FinalCode["enqueue.go"], "len(jobs)") {
@@ -440,7 +470,8 @@ func TestTutorFailureFallsBackToSelfGrading(t *testing.T) {
 	e := withTutor(t, &scripted{err: errors.New("codex: not logged in")})
 	e.do("/next")
 	e.must("my reasoning", "The Tutor couldn't reply", "not logged in", "counts as stated reasoning")
-	e.must("/verdict", "couldn't give a Verdict", "RUBRIC", "[c] partly correct")
+	e.must("/verdict", "Get the Verdict anyway?")
+	e.must("y", "couldn't give a Verdict", "RUBRIC", "[c] partly correct")
 	e.must("c", "Recorded: partly correct")
 	if a := e.attempts()[0]; !a.SelfGraded || a.Tutor != "" {
 		t.Fatalf("recorded %+v", a)

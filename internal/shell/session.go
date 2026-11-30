@@ -44,6 +44,9 @@ type Session struct {
 	resetting string
 	// skipping: /skip waits for a yes before it ends the exercise.
 	skipping bool
+	// askingVerdict: /verdict waits for a yes to a Verdict that would be
+	// capped (failing checks, no stated reasoning).
+	askingVerdict bool
 	// skipForPick: the map's second Enter asked for the open exercise to
 	// be skipped before the /practice or /drill it sends.
 	skipForPick bool
@@ -313,6 +316,8 @@ func (s *Session) Prompt() string {
 		return resetPrompt
 	case s.skipping:
 		return skipPrompt
+	case s.askingVerdict:
+		return verdictPrompt
 	case s.rep != nil:
 		return "drill/" + s.rep.k.ID + "> "
 	case s.active != nil:
@@ -355,6 +360,15 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 		s.confirmSkip(line, out)
 		return false
 	}
+	if s.askingVerdict {
+		s.askingVerdict = false
+		if a := strings.ToLower(strings.TrimSpace(line)); a != "y" && a != "yes" {
+			fmt.Fprintf(out, "No Verdict yet: %s is still open.\n", s.active.ex.ID)
+			return false
+		}
+		s.verdict(ctx, out, true)
+		return false
+	}
 	cmd, arg, _ := strings.Cut(line, " ")
 	arg = strings.TrimSpace(arg)
 	if s.skipForPick {
@@ -380,7 +394,7 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 	case "/run":
 		s.run(ctx, out)
 	case "/verdict":
-		s.verdict(ctx, out)
+		s.verdict(ctx, out, false)
 	case "/skip":
 		s.askSkip(out)
 	case "/giveup":
@@ -884,7 +898,14 @@ func (s *Session) poseWhatIf(ctx context.Context, out io.Writer) bool {
 	return true
 }
 
-func (s *Session) verdict(ctx context.Context, out io.Writer) {
+// verdictPrompt is the prompt while /verdict waits for a yes to a capped
+// Verdict.
+const verdictPrompt = "verdict? "
+
+// verdict ends the Attempt with a Verdict. A Verdict that would be capped
+// asks first, unless confirmed: the answer was yes, so the caps have been
+// shown and the checks needn't run again on unchanged code.
+func (s *Session) verdict(ctx context.Context, out io.Writer, confirmed bool) {
 	if !s.requireActive(out) {
 		return
 	}
@@ -908,9 +929,13 @@ func (s *Session) verdict(ctx context.Context, out io.Writer) {
 		}
 		// The learner has just seen any failure at /check: don't show it
 		// again, nor rerun checks on the same code.
-		if a.lastCheck != nil && !a.lastCheck.Passed && maps.EqualFunc(code, a.checked, bytes.Equal) {
+		unchanged := a.lastCheck != nil && maps.EqualFunc(code, a.checked, bytes.Equal)
+		switch {
+		case confirmed && unchanged:
+			// Shown with the question just answered.
+		case unchanged && !a.lastCheck.Passed:
 			fmt.Fprintln(out, "Checks still fail, as at your last /check.")
-		} else {
+		default:
 			o, _, ok := s.runChecks(ctx, code, out)
 			if !ok {
 				return
@@ -924,13 +949,22 @@ func (s *Session) verdict(ctx context.Context, out io.Writer) {
 		g.code = code
 		if !a.lastCheck.Passed {
 			g.allowPass = false
-			fmt.Fprintln(out, "The checks don't pass, so the best possible Verdict is partly correct.")
+			if !confirmed {
+				fmt.Fprintln(out, "The checks don't pass, so the best possible Verdict is partly correct.")
+			}
 		}
 	}
 	reasoned := s.hasReasoning()
 	if !reasoned {
 		g.allowPass = false
-		fmt.Fprintln(out, "You haven't stated your reasoning in the chat, so the best possible Verdict is partly correct.")
+		if !confirmed {
+			fmt.Fprintln(out, "You haven't stated your reasoning in the chat, so the best possible Verdict is partly correct.")
+		}
+	}
+	if !g.allowPass && !confirmed {
+		s.askingVerdict = true
+		fmt.Fprintln(out, "Get the Verdict anyway? [y]es / [n]o")
+		return
 	}
 	switch {
 	case noTutor:

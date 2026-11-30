@@ -180,7 +180,8 @@ func TestSelfGradedReviewRevealsTheConcept(t *testing.T) {
 	e.reviewDue()
 	e.must("/next", "no What-if")
 	e.do("my reasoning")
-	e.must("/verdict", "Concept: "+e.conceptTitle(), "RUBRIC")
+	e.must("/verdict", "Get the Verdict anyway?")
+	e.must("y", "Concept: "+e.conceptTitle(), "RUBRIC")
 	e.must("c", "Recorded: partly correct")
 	last := e.last()
 	if !last.ConceptHidden || last.WhatIf != "" || last.WhatIfStatus != "" {
@@ -282,7 +283,8 @@ func TestWhatIfFailureFallsBackToSelfGrading(t *testing.T) {
 	e.reviewDue()
 	e.do("/next")
 	b.err = fmt.Errorf("codex: not logged in")
-	e.must("/verdict", "couldn't pose a What-if", "not logged in", "RUBRIC", "[c] partly correct")
+	e.must("/verdict", "Get the Verdict anyway?")
+	e.must("y", "couldn't pose a What-if", "not logged in", "RUBRIC", "[c] partly correct")
 }
 
 // While a Review is hidden, "Needs work" names no Concept: one that failed
