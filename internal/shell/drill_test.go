@@ -257,8 +257,8 @@ func TestNextAndPracticeLeaveTheDrillSession(t *testing.T) {
 			if strings.Count(out, "Drill session ended") != 1 || strings.Contains(out, "Skipped;") {
 				t.Error("more than one line about leaving the session")
 			}
-			if reps := e.reps(); len(reps) != 1 || reps[0].Outcome != attempts.Skip || reps[0].Drill != "wait-for-all" {
-				t.Fatalf("reps = %+v, want one skip", reps)
+			if reps := e.reps(); len(reps) != 1 || reps[0].Outcome != attempts.Skip || reps[0].Drill != "wait-for-all" || !reps[0].Switched {
+				t.Fatalf("reps = %+v, want one switched skip", reps)
 			}
 			if _, err := os.Stat(filepath.Join(e.root, "wait-for-all")); !os.IsNotExist(err) {
 				t.Error("the Rep's workspace is still there")

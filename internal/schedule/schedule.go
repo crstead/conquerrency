@@ -237,7 +237,7 @@ func targetDifficulty(mastery int) int {
 
 // choose picks an exercise of c for a Concept at the given Mastery: it
 // leaves out the exercises used in the Concept's last ⌊n/2⌋ Attempts (Skips
-// included), then prefers the Difficulty closest to the Mastery's target, then the least
+// included, but not those that switched to something else), then prefers the Difficulty closest to the Mastery's target, then the least
 // recently seen, then the lowest id. It sees the whole history, Resets or
 // not, so a Concept started over gets exercises it hasn't seen recently.
 func choose(c ConceptExercises, mastery int, history []attempts.Attempt) string {
@@ -246,7 +246,9 @@ func choose(c ConceptExercises, mastery int, history []attempts.Attempt) string 
 	for i, a := range history {
 		if a.Concept == c.ID && a.Outcome != attempts.Reset {
 			lastSeen[a.Exercise] = i
-			used = append(used, a.Exercise)
+			if !a.Switched {
+				used = append(used, a.Exercise)
+			}
 		}
 	}
 	recent := map[string]bool{}

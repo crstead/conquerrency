@@ -1057,6 +1057,7 @@ type ending struct {
 	tutor         string // backend/prompt version, for Tutor Verdicts
 	showAnswer    bool   // the expected answer wasn't shown during grading
 	whatIfStatus  string // the Tutor's judgement of the What-if, if it judged one
+	switched      bool   // a Skip because something else was picked from the map
 }
 
 // showVerdict prints a Tutor Verdict.
@@ -1118,6 +1119,7 @@ func (s *Session) end(o attempts.Outcome, how ending, code check.Files, out io.W
 		Independence:  how.independence,
 		Tutor:         how.tutor,
 		ConceptHidden: a.st.HideConcept,
+		Switched:      o == attempts.Skip && how.switched,
 		WhatIfStatus:  how.whatIfStatus,
 		Transcript:    a.st.Transcript,
 		Started:       a.st.Started,
@@ -1206,12 +1208,13 @@ func (s *Session) skip(out io.Writer) {
 	}
 }
 
-// skipForMap ends the open exercise as a skip, for a pick from the map,
-// with one line saying so. It reports whether the exercise ended.
+// skipForMap ends the open exercise as a skip marked switched, for a pick
+// from the map, with one line saying so. It reports whether the exercise
+// ended.
 func (s *Session) skipForMap(out io.Writer) bool {
 	id := s.active.ex.ID
 	var ended strings.Builder
-	s.end(attempts.Skip, ending{}, nil, &ended)
+	s.end(attempts.Skip, ending{switched: true}, nil, &ended)
 	if s.active != nil {
 		fmt.Fprint(out, ended.String()) // it couldn't be recorded
 		return false

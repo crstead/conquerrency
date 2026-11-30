@@ -159,6 +159,17 @@ func TestSkippedExerciseCountsAsRecentlySeen(t *testing.T) {
 	}
 }
 
+// A Skip from switching to something else (a pick from /map) isn't
+// declining: the exercise can be offered straight away.
+func TestSwitchedSkipDoesNotRuleOutAnExercise(t *testing.T) {
+	switched := at(0, "c1", "c1-b", skip)
+	switched.Switched = true
+	got, _ := Next(cur, []attempts.Attempt{switched}, on(0))
+	if got.Exercise != "c1-b" {
+		t.Fatalf("got %+v, want c1-b (the only Difficulty 1 exercise)", got)
+	}
+}
+
 func TestSkippedNewConceptIsOfferedAgain(t *testing.T) {
 	history := []attempts.Attempt{at(0, "c1", "c1-b", skip)}
 	got, _ := Next(cur, history, on(0))

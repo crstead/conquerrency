@@ -463,6 +463,19 @@ func skipped(t *testing.T, e *env, id string) bool {
 	})
 }
 
+// switchedFrom reports whether exercise id was recorded as a Skip marked
+// switched: left for a pick from the map, not declined.
+func switchedFrom(t *testing.T, e *env, id string) bool {
+	t.Helper()
+	h, err := e.log.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return slices.ContainsFunc(h, func(a attempts.Attempt) bool {
+		return a.Exercise == id && a.Outcome == attempts.Skip && a.Switched
+	})
+}
+
 // With an exercise open, a first Enter on a Drill only asks: the map
 // stays open, nothing changes, and the panel says a second Enter skips the
 // exercise; moving on clears it. A second Enter skips the exercise and
@@ -498,8 +511,8 @@ func TestMapDrillSkipsTheExerciseOnSecondEnter(t *testing.T) {
 	if e.s.active != nil || e.s.rep == nil || e.s.rep.k.ID != drill {
 		t.Fatalf("the second Enter didn't start a Rep of %s", drill)
 	}
-	if !skipped(t, e, id) {
-		t.Errorf("%s wasn't recorded as skipped", id)
+	if !switchedFrom(t, e, id) {
+		t.Errorf("%s wasn't recorded as a switched skip", id)
 	}
 	if !strings.Contains(u.transcript(), id+" skipped; no effect on your schedule.") {
 		t.Errorf("no line says the exercise was skipped:\n%s", u.transcript())
@@ -539,8 +552,8 @@ func TestMapConceptSkipsTheExerciseOnSecondEnter(t *testing.T) {
 	if e.s.active == nil || e.s.active.ex.Concept != concept {
 		t.Fatalf("the second Enter didn't practise %s:\n%s", concept, u.transcript())
 	}
-	if !skipped(t, e, id) {
-		t.Errorf("%s wasn't recorded as skipped", id)
+	if !switchedFrom(t, e, id) {
+		t.Errorf("%s wasn't recorded as a switched skip", id)
 	}
 }
 

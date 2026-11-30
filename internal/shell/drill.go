@@ -67,9 +67,11 @@ func (s *Session) handleRep(ctx context.Context, cmd, line, msg string, out io.W
 	case "/verdict":
 		fmt.Fprintln(out, "Drills have no Verdict: a passing /check ends the Rep.")
 	case "/next", "/practice":
-		// Leaving the session: the Rep ends as a Skip, then the command
-		// runs as usual.
+		// Leaving the session: the Rep ends as a Skip, marked switched
+		// as it isn't declining the Drill, then the command runs as usual.
+		s.rep.switched = true
 		if !s.endRep(attempts.Skip, io.Discard, false) {
+			s.rep.switched = false
 			fmt.Fprintln(out, "Couldn't end the Rep, so the Drill session goes on.")
 			return true
 		}

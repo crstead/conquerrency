@@ -66,6 +66,9 @@ type Attempt struct {
 	// ConceptHidden: a Review whose Concept wasn't named until the
 	// Verdict (ADR 0008).
 	ConceptHidden bool `json:"concept_hidden,omitempty"`
+	// Switched: a Skip because you picked something else from /map, not
+	// a /skip; it doesn't keep the exercise from being offered.
+	Switched bool `json:"switched,omitempty"`
 	// WhatIf is the What-if question the Tutor posed on a repeat, if any;
 	// WhatIfStatus its judgement in the Verdict: matched, missed or wrong
 	// ("" if the Verdict didn't judge it, e.g. self-graded).
