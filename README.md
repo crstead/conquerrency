@@ -11,7 +11,7 @@
 - **Checks that catch real bugs.** Your code runs under the race detector, many times over on 1, 2 and 4 CPUs, with leak and deadlock detection. Hidden tests reject the tempting wrong fix.
 - **Two ways to practise.**
   - *Exercises* are a new problem each time. Some ask you to write or fix code, others to read a program and judge it: will it deadlock, and where's the race?
-  - *Drills* are short, fixed forms (a worker pool, a `sync.Once` setup, a select loop) that you repeat until you write them without thinking.
+  - *Drills* are short, fixed forms (a worker pool, a `sync.Once` setup, a select loop, etc.) that you repeat until you write them without thinking.
 - **A Tutor that asks for your reasoning.** An LLM, through the Codex or Claude CLI you already use, gives hints but never the fix. It grades your explanation as well as your code. You can also run without one and grade yourself.
 - **Spaced repetition.** Each Concept has a Mastery from 1 to 5. A pass pushes its next Review further out (about 1, 3, 7, 16 and 35 days), and a fail brings it back tomorrow.
 - **A path you can see.** `/map` shows the roadmap and what each Concept builds on. `/stats` shows your progress, streak and weak spots.
