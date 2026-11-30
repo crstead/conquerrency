@@ -104,6 +104,12 @@ id = "coordination"
   requires = ["race-shared-state"]
   title = "One-time setup with sync.Once"
 
+  [[topic.concept]]
+  id = "cond-wait"
+  level = 2
+  requires = ["race-shared-state"]
+  title = "Waiting on a condition with sync.Cond"
+
 [[topic]]
 id = "cancellation"
 
@@ -175,6 +181,12 @@ id = "coordination"
   level = 3
   requires = ["errgroup-first-error"]
   title = "Single-flight: callers share one result"
+
+  [[topic.concept]]
+  id = "first-response-wins"
+  level = 3
+  requires = ["ctx-propagation", "leak-abandoned-send"]
+  title = "First response wins"
 
 [[topic]]
 id = "channels"

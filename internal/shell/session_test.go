@@ -509,11 +509,11 @@ func TestSwitchTutorOnCard(t *testing.T) {
 
 func TestOverview(t *testing.T) {
 	e := newEnv(t)
-	if got := e.s.overview(); got != "25 of 25 Concepts not started." {
+	if got := e.s.overview(); got != "27 of 27 Concepts not started." {
 		t.Errorf("idle overview = %q", got)
 	}
 	e.must("/next", "Concept: Buffered vs unbuffered blocking · Mastery not set yet")
-	e.must("/giveup", "Next Review tomorrow · 24 of 25 Concepts not started.")
+	e.must("/giveup", "Next Review tomorrow · 26 of 27 Concepts not started.")
 }
 
 // A message keeps its leading indentation (a pasted snippet that isn't

@@ -1,0 +1,6 @@
+id = "city-car-park"
+title = "A car park barrier"
+kind = "analysis"
+concept = "cond-wait"
+difficulty = 1
+output = "full: 2 of 2 spaces taken\nafter one car left: 4 cars inside\n"

@@ -83,8 +83,8 @@ func TestStatsProgressBeforeAnything(t *testing.T) {
 	p := section(t, out, "PROGRESS")
 	has(t, p,
 		"Primitives   ░░░░░░░░░░░░  0 of 6 Concepts · 0 passed",
-		"Patterns     ░░░░░░░░░░░░  0 of 11 Concepts · 0 passed",
-		"Composition  ░░░░░░░░░░░░  0 of 8 Concepts · 0 passed",
+		"Patterns     ░░░░░░░░░░░░  0 of 12 Concepts · 0 passed",
+		"Composition  ░░░░░░░░░░░░  0 of 9 Concepts · 0 passed",
 		fmt.Sprintf("Drills       ░░░░░░░░░░░░  0 of %d fluent · 0 learning", len(e.cat.Drills)),
 		fmt.Sprintf("Exercises    0 of %d seen", len(e.cat.Exercises)),
 		"/next starts your first exercise.")
@@ -108,8 +108,8 @@ func TestStatsProgressByLevel(t *testing.T) {
 	p := section(t, out, "PROGRESS")
 	has(t, p,
 		"Primitives   ██░░░░░░░░░░  2 of 6 Concepts · 1 passed",
-		"Patterns     ░░░░░░░░░░░░  1 of 11 Concepts · 0 passed",
-		"Composition  ░░░░░░░░░░░░  0 of 8 Concepts · 0 passed",
+		"Patterns     ░░░░░░░░░░░░  1 of 12 Concepts · 0 passed",
+		"Composition  ░░░░░░░░░░░░  0 of 9 Concepts · 0 passed",
 		fmt.Sprintf("1 of %d fluent · 1 learning", len(e.cat.Drills)),
 		fmt.Sprintf("Exercises    4 of %d seen", len(e.cat.Exercises)))
 	lacks(t, p, "green:") // the colours speak for themselves

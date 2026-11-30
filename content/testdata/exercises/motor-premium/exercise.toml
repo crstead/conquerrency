@@ -1,0 +1,9 @@
+id = "motor-premium"
+title = "Pricing a motor insurance quote"
+kind = "analysis"
+concept = "cond-wait"
+difficulty = 2
+claims = ["deadlock"]
+
+[check]
+timeout = "3s"

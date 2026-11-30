@@ -1,3 +1,4 @@
 id = "first-done"
 title = "The or-channel: done when any is done"
 group = "pattern"
+concepts = ["first-response-wins"]
