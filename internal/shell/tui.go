@@ -223,6 +223,7 @@ type model struct {
 	tutor     bool   // a Tutor is configured
 	grading   bool   // at the grade prompt
 	resetting bool   // at the /reset confirmation
+	skipping  bool   // at the /skip confirmation
 
 	// openEditor opens $EDITOR on a message; a field for the tests.
 	openEditor func(text string) tea.Cmd
@@ -651,7 +652,8 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		}
 		m.refresh()
 		m.setPrompt()
-		if m.starting && m.card != "" && m.s.Prompt() != m.lastPrompt {
+		// /skip's question isn't a card: it stays on its page.
+		if m.starting && m.card != "" && m.s.Prompt() != m.lastPrompt && m.s.Prompt() != skipPrompt {
 			m.openOnCard()
 		}
 		m.starting = false
@@ -1041,7 +1043,7 @@ func (m *model) submit() tea.Cmd {
 	}
 	// A message goes to the chat, which shows it and the reply: the page
 	// behind stays as it is.
-	if !strings.HasPrefix(strings.TrimSpace(line), "/") && !m.grading && m.card != "" {
+	if !strings.HasPrefix(strings.TrimSpace(line), "/") && !m.grading && !m.resetting && !m.skipping && m.card != "" {
 		m.pending = line
 		m.openChat()
 		m.input.Blur()
@@ -1053,7 +1055,9 @@ func (m *model) submit() tea.Cmd {
 	m.newPage()
 	m.appendOutput(promptStyle.Render(prompt) + echoStyle.Render(body) + "\n")
 	cmd, _, _ := strings.Cut(strings.TrimSpace(line), " ")
-	m.starting, m.lastPrompt = startsCard[cmd], prompt
+	// A yes to /skip's question starts the next exercise.
+	yes := strings.EqualFold(cmd, "y") || strings.EqualFold(cmd, "yes")
+	m.starting, m.lastPrompt = startsCard[cmd] || prompt == skipPrompt && yes, prompt
 	m.toTop = opensAtTop[cmd]
 	m.input.Blur()
 	return m.start(line)
@@ -1110,6 +1114,7 @@ func (m *model) refresh() {
 	m.tutor = m.s.tutorName() != "none"
 	m.grading = m.s.Prompt() == "grade> "
 	m.resetting = m.s.Prompt() == resetPrompt
+	m.skipping = m.s.Prompt() == skipPrompt
 	m.input.Placeholder = m.placeholder()
 	m.chatTitle, m.chatTurns, m.chatOK = m.s.Chat()
 	m.pending = ""
@@ -1123,6 +1128,8 @@ func (m *model) placeholder() string {
 	switch {
 	case m.resetting:
 		return "type y to reset, anything else cancels"
+	case m.skipping:
+		return "type y to skip, anything else keeps it"
 	case m.grading:
 		// The grades on offer are the one-letter actions.
 		var grades []string
@@ -1152,7 +1159,7 @@ func (m *model) placeholder() string {
 // canContinue reports whether /continue has a card to bring back: one
 // that isn't the page, and no question waiting for its answer.
 func (m *model) canContinue() bool {
-	return m.card != "" && !m.home && !m.grading && !m.resetting
+	return m.card != "" && !m.home && !m.grading && !m.resetting && !m.skipping
 }
 
 // menuItems are the action menu's items: the session's, led by Continue

@@ -42,6 +42,8 @@ type Session struct {
 	grading   *grading // non-nil while waiting for a self-graded Verdict
 	// resetting is the Concept /reset waits to confirm, "" if none.
 	resetting string
+	// skipping: /skip waits for a yes before it ends the exercise.
+	skipping bool
 	// skipForPick: the map's second Enter asked for the open exercise to
 	// be skipped before the /practice or /drill it sends.
 	skipForPick bool
@@ -309,6 +311,8 @@ func (s *Session) Prompt() string {
 		return "grade> "
 	case s.resetting != "":
 		return resetPrompt
+	case s.skipping:
+		return skipPrompt
 	case s.rep != nil:
 		return "drill/" + s.rep.k.ID + "> "
 	case s.active != nil:
@@ -347,6 +351,10 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 		s.confirmReset(line, out)
 		return false
 	}
+	if s.skipping {
+		s.confirmSkip(line, out)
+		return false
+	}
 	cmd, arg, _ := strings.Cut(line, " ")
 	arg = strings.TrimSpace(arg)
 	if s.skipForPick {
@@ -374,7 +382,7 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 	case "/verdict":
 		s.verdict(ctx, out)
 	case "/skip":
-		s.skip(out)
+		s.askSkip(out)
 	case "/giveup":
 		s.giveUp(out)
 	case "/drill":
@@ -1151,6 +1159,30 @@ func (s *Session) end(o attempts.Outcome, how ending, code check.Files, out io.W
 		fmt.Fprintln(out, s.text.muted(ov))
 	}
 	fmt.Fprintln(out, "/next for the next exercise.")
+}
+
+// skipPrompt is the prompt while /skip waits for a yes or no.
+const skipPrompt = "skip? "
+
+// askSkip asks before /skip ends the active exercise: its workspace goes,
+// and there's no undo.
+func (s *Session) askSkip(out io.Writer) {
+	if !s.requireActive(out) {
+		return
+	}
+	s.skipping = true
+	fmt.Fprintf(out, "Skip %s? Its workspace is deleted, and there's no undo. [y]es / [n]o\n", s.active.ex.ID)
+}
+
+// confirmSkip takes the answer to /skip: y skips, anything else keeps the
+// exercise.
+func (s *Session) confirmSkip(line string, out io.Writer) {
+	s.skipping = false
+	if a := strings.ToLower(strings.TrimSpace(line)); a != "y" && a != "yes" {
+		fmt.Fprintf(out, "Not skipped: %s is still open.\n", s.active.ex.ID)
+		return
+	}
+	s.skip(out)
 }
 
 // skip abandons the active exercise, without effect on the schedule, and

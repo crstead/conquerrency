@@ -152,7 +152,11 @@ func TestNextCreatesWorkspaceAndSkipRemovesIt(t *testing.T) {
 		t.Error("hidden tests leaked into the workspace")
 	}
 	e.must("/next", "still active")
-	out := e.do("/skip") // and straight on to the next exercise
+	e.must("/skip", "Skip enqueue-all? Its workspace is deleted, and there's no undo. [y]es / [n]o")
+	if _, err := os.Stat(ws); err != nil || e.s.Prompt() != skipPrompt {
+		t.Fatal("/skip didn't wait for an answer")
+	}
+	out := e.do("y") // and straight on to the next exercise
 	if _, err := os.Stat(ws); !os.IsNotExist(err) {
 		t.Error("workspace not deleted")
 	}
@@ -164,6 +168,23 @@ func TestNextCreatesWorkspaceAndSkipRemovesIt(t *testing.T) {
 	}
 	if strings.Contains(out, "Skipped") || strings.Contains(out, "/next for") {
 		t.Error("/skip says more than the next card")
+	}
+}
+
+// Anything but y keeps the exercise as it was.
+func TestSkipAsksFirst(t *testing.T) {
+	e := newEnv(t)
+	e.do("/next")
+	e.do("/skip")
+	if got := e.s.Actions(); len(got) != 2 || got[0].Line != "y" || got[1].Line != "n" {
+		t.Errorf("actions = %+v, want yes and no", got)
+	}
+	e.must("n", "Not skipped: enqueue-all is still open.")
+	if e.s.active == nil || e.s.active.ex.ID != "enqueue-all" || len(e.attempts()) != 0 {
+		t.Fatal("answering n skipped the exercise")
+	}
+	if e.s.Prompt() != "enqueue-all> " {
+		t.Errorf("prompt = %q", e.s.Prompt())
 	}
 }
 
@@ -246,7 +267,8 @@ func TestResetMarkerDoesNotEndAnAttempt(t *testing.T) {
 func TestAnalysisSelfGradedPass(t *testing.T) {
 	e := newEnv(t)
 	e.do("/next")
-	e.must("/skip", "Two requests, one reply channel") // enqueue-all; the Concept stays new, so request-reply is next
+	e.do("/skip")
+	e.must("y", "Two requests, one reply channel") // enqueue-all; the Concept stays new, so request-reply is next
 	e.must("/run", "Give your answer in the chat first")
 	e.must("/check", "for Construction exercises")
 	e.do("Deadlock: server blocked on reply send, main on second request send. Buffer reply by 1.")
@@ -385,7 +407,8 @@ func TestTutorChatAndVerdict(t *testing.T) {
 	}}
 	e := withTutor(t, b)
 	e.do("/next")
-	e.do("/skip") // on to request-reply, an Analysis exercise
+	e.do("/skip")
+	e.do("y") // on to request-reply, an Analysis exercise
 	e.must("I think it deadlocks", "tutor: What does the server wait for")
 	if !strings.Contains(b.prompts[0], "package main") {
 		t.Error("the first message didn't carry the workspace code")
@@ -528,7 +551,8 @@ func TestSkipWithNothingNext(t *testing.T) {
 	if e.s.active == nil {
 		t.Fatal("/practice started nothing")
 	}
-	e.must("/skip", "Skipped; no effect on your schedule.", "Nothing is due")
+	e.do("/skip")
+	e.must("y", "Skipped; no effect on your schedule.", "Nothing is due")
 	if e.s.active != nil {
 		t.Error("/skip started an exercise with nothing due")
 	}

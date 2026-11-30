@@ -738,3 +738,28 @@ func TestContinue(t *testing.T) {
 		t.Errorf("with nothing active: %q", u2.transcript())
 	}
 }
+
+// /skip shows its question on a page of its own, with a placeholder for
+// the answer; y opens the next exercise on its card, at the top.
+func TestSkipQuestionThenNextCard(t *testing.T) {
+	e := newEnv(t)
+	u := newTUI(t, e)
+	u.send("/next")
+	u.send("/skip")
+	if u.m.home || !strings.Contains(u.screen(), "Skip enqueue-all? Its workspace is deleted") {
+		t.Fatalf("the question isn't on the page:\n%s", u.screen())
+	}
+	if p := u.m.input.Placeholder; p != "type y to skip, anything else keeps it" {
+		t.Errorf("placeholder = %q", p)
+	}
+	if u.m.canContinue() {
+		t.Error("/continue is offered while the question waits")
+	}
+	u.send("y")
+	if e.s.active == nil || e.s.active.ex.ID == "enqueue-all" {
+		t.Fatal("y didn't skip")
+	}
+	if !u.m.home || u.m.vp.YOffset() != 0 || !strings.Contains(u.screen(), e.s.active.ex.Title) {
+		t.Errorf("the next card didn't open at its top:\n%s", u.screen())
+	}
+}
