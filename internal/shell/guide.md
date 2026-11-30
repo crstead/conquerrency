@@ -55,4 +55,4 @@ A **Clean rep** passes on the first `/check`. A Drill is **Fluent** after Clean 
 
 ## Where things live
 
-Your work goes in `workspace/`, inside the folder you start `conq` from. Your history goes in `~/.local/share/conquerrency/`, as a log that's only ever added to. An Attempt in progress resumes next time.
+Your work goes in `workspace/`, inside the folder you start `conq` from. Started inside `workspace/` itself, `conq` uses that one. Your history goes in `~/.local/share/conquerrency/`, as a log that's only ever added to. An Attempt in progress resumes next time.
