@@ -24,7 +24,7 @@ title = "Channels"
   [[topic.concept]]
   id = "select-default-nil"
   requires = ["close-and-range"]
-  title = "select with default and nil channels"
+  title = "Using select's default and nil channels"
 
 [[topic]]
 id = "coordination"
