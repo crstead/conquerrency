@@ -94,3 +94,26 @@ func TestHelpTabs(t *testing.T) {
 	e.s.HelpTab(-1) // already the first
 	e.must("/help", "[Guide]")
 }
+
+// Scrolled to its end, /help leaves a blank line between its last line
+// and the key hints, on both tabs.
+func TestHelpEndsWithABlankLine(t *testing.T) {
+	for _, tab := range []int{0, 1} {
+		e := newEnv(t)
+		e.s.HelpTab(tab)
+		u := newTUI(t, e)
+		u.send("/help")
+		if !u.m.overlay {
+			t.Fatal("/help didn't open")
+		}
+		u.key(keyEnd)
+		lines := u.screenLines()
+		last := len(lines) - 1
+		for last > 0 && !strings.Contains(lines[last], "esc") {
+			last--
+		}
+		if strings.TrimSpace(lines[last-1]) != "" || strings.TrimSpace(lines[last-2]) == "" {
+			t.Errorf("tab %d: the end of /help isn't one blank line above the hints:\n%s", tab, strings.Join(lines[last-3:last+1], "\n"))
+		}
+	}
+}

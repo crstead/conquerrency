@@ -591,6 +591,9 @@ func (m *model) setView(text string) {
 	if n := m.s.MapPanelLines(); m.view == "/map" && n > 0 && n < len(lines) && m.height-1-len(m.ovHead)-n >= mapListMin {
 		lines, m.ovPanel = lines[:len(lines)-n], lines[len(lines)-n:]
 	}
+	if m.view == "/help" {
+		lines = append(lines, "") // its last line clear of the key hints
+	}
 	m.ov.SetContentLines(lines)
 	m.layout()
 }
