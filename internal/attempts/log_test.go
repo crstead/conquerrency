@@ -128,7 +128,7 @@ func TestRepsAndAttemptsShareTheLog(t *testing.T) {
 		t.Fatalf("reps = %+v, want %+v", reps, rep)
 	}
 	data, _ := os.ReadFile(path)
-	if !strings.Contains(string(data), `{"type":"rep","kata":"wait-for-all"`) {
+	if !strings.Contains(string(data), `{"type":"rep","drill":"wait-for-all"`) {
 		t.Errorf("rep record not marked:\n%s", data)
 	}
 }
@@ -177,5 +177,22 @@ func TestWhatIfFieldsAreOptional(t *testing.T) {
 	data, _ := os.ReadFile(path)
 	if strings.Count(string(data), `"what_if`) != 2 || !strings.Contains(string(data), `"concept_hidden":true`) {
 		t.Errorf("record lacks the new fields:\n%s", data)
+	}
+}
+
+// Reps logged before the rename stored the Drill as "kata"; they still read.
+func TestRepLoggedAsKataStillReads(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "attempts.jsonl")
+	line := `{"type":"rep","kata":"wait-for-all","outcome":"pass","clean":true,"started":"2026-11-29T10:00:00Z","ended":"2026-11-29T10:05:00Z"}` + "\n"
+	if err := os.WriteFile(path, []byte(line), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	log, _ := Open(path)
+	reps, err := log.Reps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reps) != 1 || reps[0].Drill != "wait-for-all" {
+		t.Fatalf("reps = %+v", reps)
 	}
 }

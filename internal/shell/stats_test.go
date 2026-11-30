@@ -17,7 +17,7 @@ import (
 // Difficulties are all there.
 func statsEnv(t *testing.T) *env {
 	e := newEnv(t)
-	e.cat = catalogOf(t, "exercises/", "katas/")
+	e.cat = catalogOf(t, "exercises/", "drills/")
 	os.Remove(e.stamp)
 	e.s = e.open()
 	return e

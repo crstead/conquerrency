@@ -76,7 +76,7 @@ func Mark(root string) error {
 type State struct {
 	Exercise   string             `json:"exercise,omitempty"`
 	Concept    string             `json:"concept,omitempty"`
-	Drill      string             `json:"kata,omitempty"` // set for a Rep instead of Exercise
+	Drill      string             `json:"drill,omitempty"` // set for a Rep instead of Exercise
 	Started    time.Time          `json:"started"`
 	Transcript []attempts.Message `json:"transcript,omitempty"`
 	Tutor      tutor.Conversation `json:"tutor,omitzero"`
@@ -177,6 +177,14 @@ func Active(root string) (dir string, st State, ok bool, err error) {
 		}
 		if err := json.Unmarshal(data, &st); err != nil {
 			return "", st, false, fmt.Errorf("%s: %w", d, err)
+		}
+		if st.Drill == "" {
+			// A Rep saved before the rename to Drill kept the id as "kata".
+			var old struct {
+				Kata string `json:"kata"`
+			}
+			_ = json.Unmarshal(data, &old)
+			st.Drill = old.Kata
 		}
 		return d, st, true, nil
 	}

@@ -14,5 +14,6 @@ Katas are renamed **Drills**, and Warm-ups are now **Drill sessions** (`/drill`,
 - The limit of two learning Drills at a time is gone, and there's no daily cap on new ones.
 - A Drill's Concept tags are only hints now. When the next new Concept has tagged Drills that aren't fluent, `/next` mentions them and suggests `/drill`.
 - "Kata" was replaced everywhere the learner reads it. In content paths (`content/testdata/katas/`) and stored log fields it stays as it was, so existing history still reads.
+  - Update (2026-11-30): those went too. The content is in `content/testdata/drills/` (`drills.toml`, and a `drill.toml` per Drill), and the attempt log and workspace state store the id as `drill`. Records written before still read, because `kata` is still accepted when reading.
 
 "Primitives" was considered and rejected as the new name: half the Drills are patterns, and "primitives" already names a batch of Concepts.

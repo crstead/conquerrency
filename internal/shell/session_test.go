@@ -35,7 +35,7 @@ func seedCatalog(t *testing.T) *exercise.Catalog {
 }
 
 // catalogOf loads the curriculum and the content under the given
-// prefixes, e.g. "exercises/enqueue-all/" or "katas/".
+// prefixes, e.g. "exercises/enqueue-all/" or "drills/".
 func catalogOf(t *testing.T, prefixes ...string) *exercise.Catalog {
 	t.Helper()
 	m := fstest.MapFS{}

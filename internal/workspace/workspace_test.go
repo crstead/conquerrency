@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/crstead/conquerrency/internal/check"
@@ -140,5 +141,30 @@ func TestFindUnmarkedWorkspace(t *testing.T) {
 	}
 	if got := Find(root); got != root {
 		t.Errorf("marked, empty: Find = %s, want %s", got, root)
+	}
+}
+
+// A Rep saved before the rename stored its Drill as "kata"; it still
+// resumes, and is saved as "drill" from then on.
+func TestRepSavedAsKataStillResumes(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "wait-for-all")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	old := `{"kata": "wait-for-all", "started": "2026-11-30T19:41:00Z"}`
+	if err := os.WriteFile(filepath.Join(dir, stateFile), []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, st, ok, err := Active(root)
+	if err != nil || !ok || st.Drill != "wait-for-all" {
+		t.Fatalf("Active = %+v, %v, %v", st, ok, err)
+	}
+	if err := Save(dir, st); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(dir, stateFile))
+	if !strings.Contains(string(data), `"drill": "wait-for-all"`) || strings.Contains(string(data), "kata") {
+		t.Errorf("saved state:\n%s", data)
 	}
 }

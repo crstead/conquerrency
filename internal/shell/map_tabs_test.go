@@ -67,7 +67,7 @@ func drillLine(t *testing.T, out string, id string) string {
 // drillTitle is the Drill's title in the catalog.
 func drillTitle(t *testing.T, id string) string {
 	t.Helper()
-	k, ok := catalogOf(t, "katas/").Drill(id)
+	k, ok := catalogOf(t, "drills/").Drill(id)
 	if !ok {
 		t.Fatalf("no Drill %s", id)
 	}
@@ -150,7 +150,7 @@ func TestMapTabs(t *testing.T) {
 	}
 }
 
-// The Drills tab lists every Drill in katas.toml order, under Primitives
+// The Drills tab lists every Drill in drills.toml order, under Primitives
 // and Patterns.
 func TestMapDrillsGrouped(t *testing.T) {
 	e := drillEnv(t)
@@ -172,7 +172,7 @@ func TestMapDrillsGrouped(t *testing.T) {
 			t.Errorf("%s is under the wrong heading", k.ID)
 		}
 		if i < last[k.Group] {
-			t.Errorf("%s is out of katas.toml order", k.ID)
+			t.Errorf("%s is out of drills.toml order", k.ID)
 		}
 		last[k.Group] = i
 	}

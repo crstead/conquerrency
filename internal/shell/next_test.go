@@ -16,7 +16,7 @@ import (
 func prereqEnv(t *testing.T) *env {
 	e := newEnv(t)
 	e.cat = catalogOf(t, "exercises/enqueue-all/", "exercises/ready-latch/", "exercises/ping-all-hosts/",
-		"exercises/any-service-down/", "katas/")
+		"exercises/any-service-down/", "drills/")
 	os.Remove(e.stamp)
 	e.s = e.open()
 	return e

@@ -513,7 +513,7 @@ func (s *Session) shortWhen(due time.Time) string {
 // the highlighted Concept's panel.
 func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, states []schedule.DrillState, width int, st mapStyler) {
 	now := s.now()
-	// Each Concept's tagged Drills, in katas.toml order, as "Title ✔".
+	// Each Concept's tagged Drills, in drills.toml order, as "Title ✔".
 	tagged := map[string][]string{}
 	for _, k := range s.catalog.Drills {
 		mark := drillGlyph(drillState(states, k.ID), now, st)
@@ -696,7 +696,7 @@ func (s *Session) conceptsTab(out io.Writer, h []attempts.Attempt, states []sche
 	ms.panel = printPanel(out, byID, ms.selected, legend, width, false, st)
 }
 
-// drillsTab lists every Drill, in katas.toml order under Primitives and
+// drillsTab lists every Drill, in drills.toml order under Primitives and
 // Patterns, and then the highlighted Drill's panel.
 func (s *Session) drillsTab(out io.Writer, states []schedule.DrillState, width int, st mapStyler) {
 	now := s.now()

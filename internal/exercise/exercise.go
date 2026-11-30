@@ -1,7 +1,7 @@
 // Package exercise loads and validates the embedded exercises and the
 // curriculum.
 //
-// Exercises live under exercises/<id>/, Drills under katas/ (see drill.go),
+// Exercises live under exercises/<id>/, Drills under drills/ (see drill.go),
 // both next to curriculum.toml. Layout of one exercise directory:
 //
 //	exercise.toml    metadata (see Meta)
@@ -137,7 +137,7 @@ type Catalog struct {
 	Topics    []Topic
 	Concepts  []Concept // in curriculum order
 	Exercises []*Exercise
-	Drills    []*Drill // in katas.toml order
+	Drills    []*Drill // in drills.toml order
 	byID      map[string]*Exercise
 	concepts  map[string]Concept
 	drills    map[string]*Drill

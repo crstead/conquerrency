@@ -182,7 +182,7 @@ func TestPromptSections(t *testing.T) {
 	}
 }
 
-// Content outside exercises/ and katas/ is an error, not silently ignored.
+// Content outside exercises/ and drills/ is an error, not silently ignored.
 func TestLoadRejectsStrayTopLevel(t *testing.T) {
 	fsys := validConstruction()
 	fsys["ex-old/exercise.toml"] = &fstest.MapFile{Data: []byte("id = \"ex-old\"\n")}

@@ -14,20 +14,20 @@ import (
 
 // drillsDir holds the Drills, next to exercisesDir:
 //
-//	katas/katas.toml       the Drill ids, in the order they're introduced
-//	katas/<id>/kata.toml   metadata (see DrillMeta)
-//	katas/<id>/spec.md     what to write, shown under "Your task" on the
+//	drills/drills.toml       the Drill ids, in the order they're introduced
+//	drills/<id>/drill.toml   metadata (see DrillMeta)
+//	drills/<id>/spec.md     what to write, shown under "Your task" on the
 //	                       Drill card, with no headings of its own; the app
 //	                       adds "How to finish", so the spec doesn't say it
-//	katas/<id>/starter/    stubs copied to the workspace: signatures and doc
+//	drills/<id>/starter/    stubs copied to the workspace: signatures and doc
 //	                       comments, bodies empty (but compiling); no tests
-//	katas/<id>/tests/      hidden tests, run by /check with the Standard checks
-//	katas/<id>/canonical/  the Canonical version, overlaid on starter/
-//	katas/<id>/notes.md    brief notes on why the Canonical version is shaped
+//	drills/<id>/tests/      hidden tests, run by /check with the Standard checks
+//	drills/<id>/canonical/  the Canonical version, overlaid on starter/
+//	drills/<id>/notes.md    brief notes on why the Canonical version is shaped
 //	                       that way and how it usually goes wrong
-const drillsDir = "katas"
+const drillsDir = "drills"
 
-// DrillMeta is the content of kata.toml.
+// DrillMeta is the content of drill.toml.
 type DrillMeta struct {
 	ID       string         `toml:"id"`
 	Title    string         `toml:"title"`
@@ -66,7 +66,7 @@ func (c *Catalog) Drill(id string) (*Drill, bool) {
 	return k, ok
 }
 
-// DrillIDs lists the Drill ids in katas.toml order.
+// DrillIDs lists the Drill ids in drills.toml order.
 func (c *Catalog) DrillIDs() []string {
 	ids := make([]string, len(c.Drills))
 	for i, k := range c.Drills {
@@ -75,32 +75,32 @@ func (c *Catalog) DrillIDs() []string {
 	return ids
 }
 
-// loadDrills loads katas/ into c, if there is one. Every Drill directory
-// must be listed in katas.toml, and every listed id must have one.
+// loadDrills loads drills/ into c, if there is one. Every Drill directory
+// must be listed in drills.toml, and every listed id must have one.
 func loadDrills(fsys fs.FS, c *Catalog) []error {
 	var errs []error
 	fail := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
 	if _, err := fs.Stat(fsys, drillsDir); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	data, err := fs.ReadFile(fsys, path.Join(drillsDir, "katas.toml"))
+	data, err := fs.ReadFile(fsys, path.Join(drillsDir, "drills.toml"))
 	if err != nil {
 		return []error{err}
 	}
 	var list struct {
-		Drills []string `toml:"katas"`
+		Drills []string `toml:"drills"`
 	}
 	md, err := toml.Decode(string(data), &list)
 	if err != nil {
-		return []error{fmt.Errorf("katas/katas.toml: %w", err)}
+		return []error{fmt.Errorf("drills/drills.toml: %w", err)}
 	}
 	if und := md.Undecoded(); len(und) > 0 {
-		fail("katas/katas.toml: unknown keys %v", und)
+		fail("drills/drills.toml: unknown keys %v", und)
 	}
 	listed := map[string]bool{}
 	for _, id := range list.Drills {
 		if listed[id] {
-			fail("katas/katas.toml: %q is listed twice", id)
+			fail("drills/drills.toml: %q is listed twice", id)
 		}
 		listed[id] = true
 	}
@@ -110,7 +110,7 @@ func loadDrills(fsys fs.FS, c *Catalog) []error {
 	}
 	for _, d := range entries {
 		if d.IsDir() && !listed[d.Name()] {
-			fail("katas/%s isn't listed in katas/katas.toml", d.Name())
+			fail("drills/%s isn't listed in drills/drills.toml", d.Name())
 		}
 	}
 	for _, id := range list.Drills {
@@ -120,7 +120,7 @@ func loadDrills(fsys fs.FS, c *Catalog) []error {
 			_, err = fs.Stat(sub, ".")
 		}
 		if err != nil {
-			fail("katas/katas.toml lists %q, but there's no katas/%s/", id, id)
+			fail("drills/drills.toml lists %q, but there's no drills/%s/", id, id)
 			continue
 		}
 		k, err := loadDrill(sub, id, c)
@@ -138,17 +138,17 @@ func loadDrill(fsys fs.FS, dir string, c *Catalog) (*Drill, error) {
 	var errs []error
 	fail := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
 
-	data, err := fs.ReadFile(fsys, "kata.toml")
+	data, err := fs.ReadFile(fsys, "drill.toml")
 	if err != nil {
 		return nil, err
 	}
 	k := &Drill{}
 	md, err := toml.Decode(string(data), &k.DrillMeta)
 	if err != nil {
-		return nil, fmt.Errorf("kata.toml: %w", err)
+		return nil, fmt.Errorf("drill.toml: %w", err)
 	}
 	if und := md.Undecoded(); len(und) > 0 {
-		fail("kata.toml: unknown keys %v", und)
+		fail("drill.toml: unknown keys %v", und)
 	}
 	if k.ID != dir {
 		fail("id %q doesn't match directory name", k.ID)

@@ -19,7 +19,7 @@ import (
 // (a Concept the first Drills are tagged with) and the Drills.
 func drillEnv(t *testing.T) *env {
 	e := newEnv(t)
-	e.cat = catalogOf(t, "exercises/enqueue-all/", "exercises/request-reply/", "exercises/ping-all-hosts/", "katas/")
+	e.cat = catalogOf(t, "exercises/enqueue-all/", "exercises/request-reply/", "exercises/ping-all-hosts/", "drills/")
 	os.Remove(e.stamp) // newEnv's session doesn't count
 	e.s = e.open()
 	return e

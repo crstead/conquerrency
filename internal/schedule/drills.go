@@ -66,7 +66,7 @@ func (s DrillState) DueAt(now time.Time) bool {
 }
 
 // DrillStates replays the Reps into a state per Drill, in the given order
-// (katas.toml order). Calendar days are in loc.
+// (drills.toml order). Calendar days are in loc.
 //
 // A Drill is Fluent after Clean reps on FluentDays different days, or at
 // once if its very first Rep is clean. A maintenance Rep (any Rep of a

@@ -79,7 +79,7 @@ type Attempt struct {
 
 // Rep is one recorded go at a Drill.
 type Rep struct {
-	Drill   string  `json:"kata"`
+	Drill   string  `json:"drill"`
 	Outcome Outcome `json:"outcome"` // Pass, Skip or GiveUp
 	// Clean: the first /check passed and no message went to the Tutor.
 	Clean bool `json:"clean"`
@@ -101,6 +101,8 @@ const repType = "rep"
 type repRecord struct {
 	Type string `json:"type"`
 	Rep
+	// Kata is where Reps logged before the rename to Drill kept the id.
+	Kata string `json:"kata,omitempty"`
 }
 
 // Log is an append-only log of Attempts and Reps in a JSONL file.
@@ -179,6 +181,9 @@ func (l *Log) Reps() ([]Rep, error) {
 		}
 		var r repRecord
 		err := json.Unmarshal(line, &r)
+		if r.Drill == "" {
+			r.Drill = r.Kata
+		}
 		out = append(out, r.Rep)
 		return err
 	})
