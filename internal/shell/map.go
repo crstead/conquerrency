@@ -56,7 +56,7 @@ type roadmapRow struct {
 	title     string
 	suffix    string // the panel's, after the title: " (id)"
 	started   bool
-	now       string // before the note, in the accent colour: "in progress · "
+	now       string // before the note, in the accent colour, a dot after it: "in progress"
 	note      string // its Mastery and when it's due, or what it is
 	tail      string // kept when note is cut short: " · done today"
 	noteStyle lipgloss.Style
@@ -746,7 +746,7 @@ func (s *Session) drillsTab(out io.Writer, states []schedule.DrillState, width i
 				r.tail = " · today"
 			}
 			if k.ID == active {
-				r.now = "in progress · "
+				r.now = "in progress"
 			}
 			if ms.waiting == k.ID && s.active != nil {
 				r.status, r.statusStyle = s.skipAsk(), dueStyle
@@ -828,7 +828,7 @@ func rowColumns(rs []roadmapRow, width, share int) (titleW, noteRoom int) {
 	noteW := 0
 	for _, r := range rs {
 		titleW = max(titleW, ansi.StringWidth(r.title))
-		noteW = max(noteW, ansi.StringWidth(r.now+r.note+r.tail))
+		noteW = max(noteW, ansi.StringWidth(r.nowLead()+r.note+r.tail))
 	}
 	avail := width - roadmapFixed
 	if titleW+noteW > avail {
@@ -837,11 +837,19 @@ func rowColumns(rs []roadmapRow, width, share int) (titleW, noteRoom int) {
 	return titleW, max(avail-titleW, 1)
 }
 
+// nowLead is what goes before the note: now and a dot, or "".
+func (r roadmapRow) nowLead() string {
+	if r.now == "" {
+		return ""
+	}
+	return r.now + " · "
+}
+
 // printRows prints a group's rows in the tab's columns, the selected one
 // highlighted.
 func printRows(out io.Writer, rs []roadmapRow, titleW, noteRoom int, selected string, width int, st mapStyler) {
 	for _, r := range rs {
-		note, room := r.note+r.tail, noteRoom-ansi.StringWidth(r.now)
+		note, room := r.note+r.tail, noteRoom-ansi.StringWidth(r.nowLead())
 		if ansi.StringWidth(note) > room {
 			note = ansi.Truncate(r.note, max(room-ansi.StringWidth(r.tail), 1), "…") + r.tail
 		}
@@ -863,7 +871,7 @@ func printRows(out io.Writer, rs []roadmapRow, titleW, noteRoom int, selected st
 		}
 		now := ""
 		if r.now != "" {
-			now = st(nowStyle, r.now)
+			now = st(nowStyle, r.now) + st(r.noteStyle, " · ")
 		}
 		line := lead + glyph + " " + t + "  " + now + st(r.noteStyle, note)
 		fmt.Fprintln(out, strings.TrimRight(ansi.Truncate(line, width, "…"), " "))

@@ -758,8 +758,8 @@ func TestNowLineLabelIsBold(t *testing.T) {
 	}
 }
 
-// The Drill you're on reads "in progress" in the accent colour, then its
-// status, muted as on any row.
+// The Drill you're on reads "in progress" in the accent colour, then a
+// dot and its status, styled as on any row.
 func TestMapActiveDrillRowSaysInProgress(t *testing.T) {
 	e := drillEnv(t)
 	e.s.text.styled.Store(true)
@@ -777,7 +777,7 @@ func TestMapActiveDrillRowSaysInProgress(t *testing.T) {
 		if !strings.HasSuffix(ansi.Strip(l), "  in progress · new") {
 			t.Errorf("row = %q, want in progress, then its status", ansi.Strip(l))
 		}
-		if !strings.Contains(l, nowStyle.Render("in progress · ")) || !strings.Contains(l, faintStyle.Render("new")) {
+		if !strings.Contains(l, nowStyle.Render("in progress")) || strings.Contains(l, nowStyle.Render("in progress · ")) || !strings.Contains(l, faintStyle.Render("new")) {
 			t.Errorf("styles: %q", l)
 		}
 	}
