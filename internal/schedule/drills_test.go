@@ -217,16 +217,6 @@ func TestDrillSession(t *testing.T) {
 	}
 }
 
-func TestUnfluentTagged(t *testing.T) {
-	states := DrillStates(drills, reps(rep{0, 0, "k1", pass, true}), time.UTC)
-	if got := UnfluentTagged(drills, states, "c2"); !slices.Equal(got, []string{"k3"}) {
-		t.Fatalf("UnfluentTagged = %v, want k3: k1 is fluent", got)
-	}
-	if got := UnfluentTagged(drills, states, "c1"); len(got) != 0 {
-		t.Fatalf("UnfluentTagged(c1) = %v, want none", got)
-	}
-}
-
 // A Drill picked by hand may have a second Rep the same day, but Fluency
 // counts at most one Clean rep per day: a second clean maintenance Rep
 // that day doesn't move the next maintenance further out.

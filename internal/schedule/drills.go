@@ -186,15 +186,3 @@ func DrillSession(drills []Drill, states []DrillState, reps []attempts.Rep, now,
 	}
 	return out
 }
-
-// UnfluentTagged lists the Drills tagged with the Concept that aren't
-// Fluent, in list order. Tags only hint (ADR 0007): /next names these.
-func UnfluentTagged(drills []Drill, states []DrillState, concept string) []string {
-	var out []string
-	for i, d := range drills {
-		if states[i].Status != DrillFluent && slices.Contains(d.Concepts, concept) {
-			out = append(out, d.ID)
-		}
-	}
-	return out
-}

@@ -465,30 +465,3 @@ func TestTaskActionsKeepMap(t *testing.T) {
 		}
 	}
 }
-
-// /next lists the next new Concept's tagged Drills that aren't fluent,
-// each on its own line, none left out.
-func TestNextListsEveryTaggedDrill(t *testing.T) {
-	e := newEnv(t)
-	e.cat = catalogOf(t, "exercises/enqueue-all/", "drills/")
-	e.s = e.open()
-	k, _ := e.cat.Concept("buffered-vs-unbuffered")
-	var tagged []string
-	for _, d := range e.cat.Drills {
-		if slices.Contains(d.Concepts, k.ID) {
-			tagged = append(tagged, drillName(d))
-		}
-	}
-	if len(tagged) < 3 {
-		t.Fatalf("want at least 3 tagged Drills to list, got %d", len(tagged))
-	}
-	out := e.do("/next")
-	want := k.Title + " builds on Drills that aren't fluent yet:\n"
-	for _, name := range tagged {
-		want += "  • " + name + "\n"
-	}
-	want += "/drill practises them."
-	if !strings.Contains(out, want) {
-		t.Errorf("/next lacks the list:\n%s\nwant:\n%s", out, want)
-	}
-}

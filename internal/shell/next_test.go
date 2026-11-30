@@ -72,37 +72,19 @@ func TestNextWaitsForPrerequisites(t *testing.T) {
 	e.must("/practice waitgroup-fan-in", "Ping every host") // /practice overrides Prerequisites
 }
 
-// Drill tags hold nothing back; /next names the next new Concept's Drills
-// that aren't fluent and suggests /drill.
-func TestNextHintsAtTheNextConceptsDrills(t *testing.T) {
+// Drill tags hold nothing back, and /next doesn't name the next Concept's
+// Drills: by then the exercise has started, and /drill is refused.
+func TestNextLeavesOutTheNextConceptsDrills(t *testing.T) {
 	e := drillEnv(t)
-	e.do("/next") // enqueue-all: its Concept isn't tagged
+	e.do("/next")
 	e.do("/giveup")
-	out := e.must("/next", "Ping every host", "/drill")
-	var tagged []string
+	out := e.must("/next", "Ping every host")
 	for _, d := range e.cat.Drills {
-		if slices.Contains(d.Concepts, "waitgroup-fan-in") {
-			tagged = append(tagged, d.ID)
-			if !strings.Contains(out, d.Title+" ("+d.ID+")") {
-				t.Errorf("the hint doesn't name %s as Title (id):\n%s", d.ID, out)
-			}
+		if slices.Contains(d.Concepts, "waitgroup-fan-in") && strings.Contains(out, d.Title) {
+			t.Errorf("/next names the tagged Drill %s:\n%s", d.ID, out)
 		}
 	}
-	if len(tagged) == 0 {
-		t.Fatal("no Drills tagged with waitgroup-fan-in")
-	}
-	if strings.Contains(out, "waits until") {
-		t.Errorf("still holds the Concept back:\n%s", out)
-	}
-	// Fluent Drills aren't named.
-	e.abandon()
-	for _, id := range tagged {
-		if err := e.log.AppendRep(attempts.Rep{Drill: id, Outcome: attempts.Pass, Clean: true, Started: e.now, Ended: e.now}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	out = e.must("/next", "Ping every host")
-	if strings.Contains(out, "/drill") {
-		t.Errorf("hint with every tagged Drill fluent:\n%s", out)
+	if strings.Contains(out, "waits until") || strings.Contains(out, "/drill") {
+		t.Errorf("/next holds the Concept back or suggests /drill:\n%s", out)
 	}
 }

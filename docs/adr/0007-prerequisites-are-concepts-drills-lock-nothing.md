@@ -12,6 +12,6 @@ Drills are practised in **Drill sessions** (`/drill`). A beginner might do nothi
 
 - A Drill session is open-ended. It goes on offering Reps until you do something else (`/next`, `/practice`, `/quit`): Drills due for maintenance first, then learning Drills with no Rep yet today, then new Drills (those tagged with the next new Concept first, then in list order). A second Rep of the same Drill on the same day doesn't help Fluency, so it isn't offered.
 - The limit of two learning Drills at a time is gone, and there's no daily cap on new ones.
-- A Drill's Concept tags are only hints now. When the next new Concept has tagged Drills that aren't fluent, `/next` mentions them and suggests `/drill`.
+- A Drill's Concept tags are only hints now. A Drill session offers the next new Concept's tagged Drills first, and `/map` lists a Concept's tagged Drills (`d` shows them).
 
 "Primitives" was considered and rejected as the name for Drills: half the Drills are patterns, and "primitives" already names a batch of Concepts.

@@ -453,42 +453,13 @@ func (s *Session) next(out io.Writer) {
 		}
 		return
 	}
-	hint := s.drillHintFor(h) // before the Attempt starts, which moves the next new Concept on
 	s.start(p, p.Reason == schedule.DueReview, out)
 	if p.Reason == schedule.UnmetPrerequisite {
 		waiting, _ := s.catalog.Concept(p.For)
 		k, _ := s.catalog.Concept(p.Concept)
 		fmt.Fprintln(out, "\n"+s.text.muted(fmt.Sprintf("%s needs a pass of %s first.", waiting.Title, k.Title)))
 	}
-	if hint != "" {
-		fmt.Fprintln(out, "\n"+s.text.muted(hint))
-	}
 }
-
-// drillHintFor names the next new Concept's tagged Drills that aren't
-// fluent, as "Title (id)", and suggests /drill; "" if there are none.
-// Tags only hint: they hold nothing back (ADR 0007).
-func (s *Session) drillHintFor(h []attempts.Attempt) string {
-	id, ok := schedule.NextNew(s.curriculum, h)
-	if !ok || len(s.drills) == 0 {
-		return ""
-	}
-	states, ok := s.drillStates(io.Discard)
-	if !ok {
-		return ""
-	}
-	var names []string
-	for _, d := range schedule.UnfluentTagged(s.drills, states, id) {
-		dr, _ := s.catalog.Drill(d)
-		names = append(names, drillName(dr))
-	}
-	if len(names) == 0 {
-		return ""
-	}
-	k, _ := s.catalog.Concept(id)
-	return fmt.Sprintf("%s builds on Drills that aren't fluent yet:\n  • %s\n/drill practises them.", k.Title, strings.Join(names, "\n  • "))
-}
-
 func (s *Session) practice(arg string, out io.Writer) {
 	if s.refuseIfActive(out) {
 		return
