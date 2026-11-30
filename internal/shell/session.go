@@ -486,7 +486,7 @@ func (s *Session) drillHintFor(h []attempts.Attempt) string {
 		return ""
 	}
 	k, _ := s.catalog.Concept(id)
-	return fmt.Sprintf("%s builds on Drills that aren't fluent yet: %s. /drill practises them.", k.Title, strings.Join(names, "; "))
+	return fmt.Sprintf("%s builds on Drills that aren't fluent yet:\n  • %s\n/drill practises them.", k.Title, strings.Join(names, "\n  • "))
 }
 
 func (s *Session) practice(arg string, out io.Writer) {

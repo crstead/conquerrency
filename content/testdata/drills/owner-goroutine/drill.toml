@@ -1,3 +1,4 @@
 id = "owner-goroutine"
 title = "An owner goroutine with request/reply"
 group = "pattern"
+concepts = ["owner-goroutine"]

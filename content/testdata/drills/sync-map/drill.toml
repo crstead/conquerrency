@@ -1,3 +1,4 @@
 id = "sync-map"
 title = "A concurrent cache with sync.Map"
 group = "primitive"
+concepts = ["race-shared-state"]

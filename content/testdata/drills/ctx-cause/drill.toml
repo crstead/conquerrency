@@ -1,3 +1,4 @@
 id = "ctx-cause"
 title = "Cancel with a cause and context.Cause"
 group = "primitive"
+concepts = ["ctx-propagation"]

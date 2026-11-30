@@ -1,3 +1,4 @@
 id = "drop-oldest"
 title = "A lossy queue that drops the oldest item"
 group = "pattern"
+concepts = ["pub-sub-fanout"]

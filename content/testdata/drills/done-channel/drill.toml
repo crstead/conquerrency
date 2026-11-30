@@ -1,3 +1,4 @@
 id = "done-channel"
 title = "Stop many goroutines with a done channel"
 group = "primitive"
+concepts = ["leak-abandoned-send"]

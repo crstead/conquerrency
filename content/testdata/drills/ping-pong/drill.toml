@@ -1,3 +1,4 @@
 id = "ping-pong"
 title = "Ping-pong over an unbuffered channel"
 group = "primitive"
+concepts = ["buffered-vs-unbuffered"]

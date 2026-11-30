@@ -1,3 +1,4 @@
 id = "tee"
 title = "Tee: one channel into two"
 group = "pattern"
+concepts = ["pipeline-cancel"]

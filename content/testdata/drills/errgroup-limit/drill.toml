@@ -1,3 +1,4 @@
 id = "errgroup-limit"
 title = "errgroup with SetLimit"
 group = "pattern"
+concepts = ["worker-pool", "errgroup-first-error"]

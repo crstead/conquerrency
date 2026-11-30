@@ -1,3 +1,4 @@
 id = "errgroup-first-error"
 title = "errgroup: first error cancels the rest"
 group = "pattern"
+concepts = ["errgroup-first-error"]

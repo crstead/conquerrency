@@ -1,3 +1,4 @@
 id = "ordered-parallel-map"
 title = "Parallel map that keeps input order"
 group = "pattern"
+concepts = ["ordered-results"]

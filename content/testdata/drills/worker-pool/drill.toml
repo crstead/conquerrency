@@ -1,3 +1,4 @@
 id = "worker-pool"
 title = "A bounded worker pool with results"
 group = "pattern"
+concepts = ["worker-pool"]

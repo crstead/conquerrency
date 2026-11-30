@@ -1,3 +1,4 @@
 id = "buffered-queue"
 title = "A buffered channel as a bounded queue"
 group = "primitive"
+concepts = ["buffered-vs-unbuffered"]

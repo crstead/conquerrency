@@ -1,3 +1,4 @@
 id = "broadcast-close"
 title = "Release every waiter by closing"
 group = "primitive"
+concepts = ["close-and-range"]

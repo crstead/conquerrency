@@ -1,3 +1,4 @@
 id = "select-loop"
 title = "A select loop over inputs and quit"
 group = "primitive"
+concepts = ["select-default-nil"]

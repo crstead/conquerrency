@@ -1,3 +1,4 @@
 id = "debounce"
 title = "Debounce a burst of events"
 group = "primitive"
+concepts = ["timer-lifetimes", "batching-flush"]

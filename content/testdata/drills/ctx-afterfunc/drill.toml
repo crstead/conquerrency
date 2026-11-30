@@ -1,3 +1,4 @@
 id = "ctx-afterfunc"
 title = "Interrupt a call with context.AfterFunc"
 group = "primitive"
+concepts = ["ctx-propagation"]

@@ -542,7 +542,8 @@ func TestMapConceptSkipsTheExerciseOnSecondEnter(t *testing.T) {
 	if !u.m.overlay || e.s.active == nil || e.s.active.ex.ID != id {
 		t.Fatal("the first Enter didn't just ask")
 	}
-	if panel := strings.Join(u.m.ovPanel, "\n"); !strings.Contains(panel, "Enter again to skip "+id+" and start this") {
+	// The panel is pinned, or on a short screen scrolls with the list.
+	if panel := u.m.ov.GetContent() + strings.Join(u.m.ovPanel, "\n"); !strings.Contains(panel, "Enter again to skip "+id+" and start this") {
 		t.Errorf("the panel doesn't ask:\n%s", panel)
 	}
 	u.key(keyEnter)

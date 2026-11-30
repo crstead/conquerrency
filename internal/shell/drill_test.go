@@ -20,6 +20,11 @@ import (
 func drillEnv(t *testing.T) *env {
 	e := newEnv(t)
 	e.cat = catalogOf(t, "exercises/enqueue-all/", "exercises/request-reply/", "exercises/ping-all-hosts/", "drills/")
+	// The first Concept's tagged Drills would open every Drill session;
+	// without its tags, sessions here start in list order, at wait-for-all.
+	for _, d := range e.cat.Drills {
+		d.Concepts = slices.DeleteFunc(d.Concepts, func(c string) bool { return c == "buffered-vs-unbuffered" })
+	}
 	os.Remove(e.stamp) // newEnv's session doesn't count
 	e.s = e.open()
 	return e
@@ -458,5 +463,32 @@ func TestTaskActionsKeepMap(t *testing.T) {
 		if !strings.Contains(bar, " Map ") {
 			t.Errorf("%s: Map doesn't fit on the bar at 80 columns: %q", name, bar)
 		}
+	}
+}
+
+// /next lists the next new Concept's tagged Drills that aren't fluent,
+// each on its own line, none left out.
+func TestNextListsEveryTaggedDrill(t *testing.T) {
+	e := newEnv(t)
+	e.cat = catalogOf(t, "exercises/enqueue-all/", "drills/")
+	e.s = e.open()
+	k, _ := e.cat.Concept("buffered-vs-unbuffered")
+	var tagged []string
+	for _, d := range e.cat.Drills {
+		if slices.Contains(d.Concepts, k.ID) {
+			tagged = append(tagged, drillName(d))
+		}
+	}
+	if len(tagged) < 3 {
+		t.Fatalf("want at least 3 tagged Drills to list, got %d", len(tagged))
+	}
+	out := e.do("/next")
+	want := k.Title + " builds on Drills that aren't fluent yet:\n"
+	for _, name := range tagged {
+		want += "  • " + name + "\n"
+	}
+	want += "/drill practises them."
+	if !strings.Contains(out, want) {
+		t.Errorf("/next lacks the list:\n%s\nwant:\n%s", out, want)
 	}
 }

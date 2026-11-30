@@ -1,3 +1,4 @@
 id = "timer-reset"
 title = "An idle timeout with one reusable timer"
 group = "primitive"
+concepts = ["timer-lifetimes"]

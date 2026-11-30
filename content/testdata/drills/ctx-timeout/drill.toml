@@ -1,3 +1,4 @@
 id = "ctx-timeout"
 title = "A slow call under context.WithTimeout"
 group = "primitive"
+concepts = ["ctx-propagation"]

@@ -1,3 +1,4 @@
 id = "cancel-children"
 title = "Cancel a parent, stop its children"
 group = "primitive"
+concepts = ["ctx-propagation"]
