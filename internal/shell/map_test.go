@@ -259,9 +259,6 @@ func TestMapNotesColumn(t *testing.T) {
 					t.Errorf("width %d: line %d leaves the note %d columns", width, i, room)
 				}
 			}
-			if strings.Contains(strings.ToLower(u.m.ov.GetContent()), "kata") {
-				t.Errorf("width %d: the map still says Kata", width)
-			}
 		}
 	}
 }

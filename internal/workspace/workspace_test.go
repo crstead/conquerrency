@@ -144,9 +144,9 @@ func TestFindUnmarkedWorkspace(t *testing.T) {
 	}
 }
 
-// A Rep saved before the rename stored its Drill as "kata"; it still
-// resumes, and is saved as "drill" from then on.
-func TestRepSavedAsKataStillResumes(t *testing.T) {
+// A Rep saved before 2026-11-30 kept its Drill id under an older field
+// name; it still resumes, and is saved as "drill" from then on.
+func TestRepWithTheOldFieldNameStillResumes(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "wait-for-all")
 	if err := os.MkdirAll(dir, 0o755); err != nil {

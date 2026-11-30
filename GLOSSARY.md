@@ -12,7 +12,7 @@ _Avoid_: Problem, question, challenge, drill, scenario
 
 **Construction exercise**:
 An exercise where you produce concurrent code by implementing, fixing, or refactoring it.
-_Avoid_: Drill, coding exercise, kata
+_Avoid_: Drill, coding exercise
 
 **Analysis exercise**:
 An exercise where you examine given code and judge it: predict outputs, locate races, decide whether it can deadlock or leak, or name the pattern.
@@ -58,7 +58,7 @@ _Avoid_: Custom test, hidden test
 
 **Drill**:
 A short practice form, identical every time, in which you write one concurrency primitive or pattern from given signatures to a fixed spec, judged by the checks alone; repeated until writing it is automatic. Drills train the parts that Exercises combine. They lock nothing (ADR 0007).
-_Avoid_: Kata (the old name), primitive (that's a kind of Drill, and a batch of Concepts), gym
+_Avoid_: Primitive (that's a kind of Drill, and a batch of Concepts), gym
 
 **Rep**:
 One go at a Drill, from start until the checks pass or you Skip or Give up.

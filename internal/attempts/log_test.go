@@ -180,8 +180,9 @@ func TestWhatIfFieldsAreOptional(t *testing.T) {
 	}
 }
 
-// Reps logged before the rename stored the Drill as "kata"; they still read.
-func TestRepLoggedAsKataStillReads(t *testing.T) {
+// Reps logged before 2026-11-30 kept the Drill id under an older field
+// name; they still read.
+func TestRepWithTheOldFieldNameStillReads(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "attempts.jsonl")
 	line := `{"type":"rep","kata":"wait-for-all","outcome":"pass","clean":true,"started":"2026-11-29T10:00:00Z","ended":"2026-11-29T10:05:00Z"}` + "\n"
 	if err := os.WriteFile(path, []byte(line), 0o644); err != nil {

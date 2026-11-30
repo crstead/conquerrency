@@ -179,12 +179,13 @@ func Active(root string) (dir string, st State, ok bool, err error) {
 			return "", st, false, fmt.Errorf("%s: %w", d, err)
 		}
 		if st.Drill == "" {
-			// A Rep saved before the rename to Drill kept the id as "kata".
+			// A Rep saved before 2026-11-30 kept the Drill id under an
+			// older field name.
 			var old struct {
-				Kata string `json:"kata"`
+				ID string `json:"kata"`
 			}
 			_ = json.Unmarshal(data, &old)
-			st.Drill = old.Kata
+			st.Drill = old.ID
 		}
 		return d, st, true, nil
 	}
