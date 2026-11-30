@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/crstead/conquerrency/internal/attempts"
@@ -93,7 +94,7 @@ func TestMapNowLine(t *testing.T) {
 	}
 	e.do("/drill")
 	out = e.openMap()
-	if first := strings.Split(out, "\n")[0]; first != "Now: Drill "+e.s.rep.k.Title+" · Esc returns to it" {
+	if first := strings.Split(out, "\n")[0]; first != "Now: Drill - "+e.s.rep.k.Title+" · Esc returns to it" {
 		t.Errorf("top line during a Rep: %q", first)
 	}
 	if strings.Contains(out, "DRILLS  [") || strings.Contains(out, "CONCEPTS  [") {
@@ -103,7 +104,7 @@ func TestMapNowLine(t *testing.T) {
 	ex := e.s.active.ex
 	k, _ := e.cat.Concept(ex.Concept)
 	out = e.openMap()
-	if first := strings.Split(out, "\n")[0]; first != "Now: an exercise on "+k.Title+" · Esc returns to it" {
+	if first := strings.Split(out, "\n")[0]; first != "Now: Exercise - "+k.Title+" · Esc returns to it" {
 		t.Errorf("top line during an exercise: %q", first)
 	}
 	if strings.Contains(out, ex.ID) || strings.Contains(out, ex.Title) || strings.Contains(out, "DRILLS  [") || strings.Contains(out, "CONCEPTS  [") {
@@ -724,5 +725,21 @@ func TestMapConceptBarCounts(t *testing.T) {
 	// Room for two-digit counts too.
 	if w := ansi.StringWidth(first) + 2; w > 80 {
 		t.Errorf("the Concepts bar is %d wide with two-digit counts, over 80: %q", w, first)
+	}
+}
+
+// The Now line's label is bold, and a hyphen sets off the title.
+func TestNowLineLabelIsBold(t *testing.T) {
+	mark := func(style lipgloss.Style, text string) string {
+		if style.GetBold() {
+			return "*" + text + "*"
+		}
+		return text
+	}
+	if got, want := nowLine("Drill", "Fan-in", "", 80, mark), "*Now:* *Drill* - Fan-in · Esc returns to it"; got != want {
+		t.Errorf("nowLine = %q, want %q", got, want)
+	}
+	if got, want := nowLine("Review", "", " · 1 Review due", 80, mark), "*Now:* *Review* · 1 Review due · Esc returns to it"; got != want {
+		t.Errorf("nowLine = %q, want %q", got, want)
 	}
 }

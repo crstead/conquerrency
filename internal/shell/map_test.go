@@ -316,7 +316,7 @@ func TestMapLockedNeedsSecondEnter(t *testing.T) {
 func TestMapLockedInProgressStaysLocked(t *testing.T) {
 	e := prereqEnv(t)
 	e.do("/practice close-and-range")
-	out := e.must("/map", "Now: an exercise on Closing and ranging over channels")
+	out := e.must("/map", "Now: Exercise - Closing and ranging over channels")
 	if l := lineWith(t, out, "🔒 Closing and ranging over channels"); strings.Contains(l, "in progress") {
 		t.Errorf("locked row shows in progress: %q", l)
 	}

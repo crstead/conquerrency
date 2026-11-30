@@ -382,14 +382,14 @@ func (s *Session) roadmap(out io.Writer) {
 	top := ""
 	switch {
 	case s.rep != nil:
-		top = nowLine("Drill ", s.rep.k.Title, "", width, st)
+		top = nowLine("Drill", s.rep.k.Title, "", width, st)
 	case s.active != nil && s.active.hidden():
 		// Its Concept is named at the Verdict, and till then so are those
 		// with Reviews due: the map gives only their count.
-		top = nowLine("a Review", "", " · "+reviewsDue(s.reviewsDueNow(h)), width, st)
+		top = nowLine("Review", "", " · "+reviewsDue(s.reviewsDueNow(h)), width, st)
 	case s.active != nil:
 		k, _ := s.catalog.Concept(s.active.ex.Concept)
-		top = nowLine("an exercise on ", k.Title, "", width, st)
+		top = nowLine("Exercise", k.Title, "", width, st)
 	case ms.tab == tabDrills && len(s.drills) > 0:
 		top = s.drillBar(states, width)
 	default:
@@ -480,16 +480,20 @@ func (ms *mapState) bestMatch(ids, titles []string) string {
 	return id
 }
 
-// nowLine says what's in progress, what then title then suffix (a
-// Drill's id), and that Esc returns to it. When it's too wide, the title
-// is cut short.
+// nowLine says what's in progress: what, in bold, then " - " and title if
+// there is one, then suffix, and that Esc returns to it. When it's too
+// wide, the title is cut short.
 func nowLine(what, title, suffix string, width int, st mapStyler) string {
 	esc := " · Esc returns to it"
-	room := width - ansi.StringWidth("Now: "+what+suffix+esc)
+	sep := ""
+	if title != "" {
+		sep = " - "
+	}
+	room := width - ansi.StringWidth("Now: "+what+sep+suffix+esc)
 	if ansi.StringWidth(title) > room {
 		title = ansi.Truncate(title, max(room, 8), "…")
 	}
-	line := st(nowStyle.Bold(true), "Now:") + " " + what + title + suffix + " · " + st(mutedStyle, "Esc returns to it")
+	line := st(nowStyle.Bold(true), "Now:") + " " + st(boldStyle, what) + sep + title + suffix + " · " + st(mutedStyle, "Esc returns to it")
 	return ansi.Truncate(line, width, "…")
 }
 

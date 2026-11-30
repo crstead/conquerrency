@@ -110,7 +110,7 @@ func TestMapDuringAHiddenReview(t *testing.T) {
 	e.reviewDue()
 	e.do("/next")
 	out := e.do("/map")
-	if first := strings.Split(out, "\n")[0]; first != "Now: a Review · 1 Review due · Esc returns to it" {
+	if first := strings.Split(out, "\n")[0]; first != "Now: Review · 1 Review due · Esc returns to it" {
 		t.Errorf("Now line = %q", first)
 	}
 	if strings.Contains(out, "in progress") {
@@ -137,7 +137,7 @@ func TestHiddenReviewNamesNoDueConcept(t *testing.T) {
 	hidden := e.s.active.ex.Concept
 
 	out := e.do("/map")
-	if first := strings.Split(out, "\n")[0]; first != "Now: a Review · 2 Reviews due · Esc returns to it" {
+	if first := strings.Split(out, "\n")[0]; first != "Now: Review · 2 Reviews due · Esc returns to it" {
 		t.Errorf("Now line = %q", first)
 	}
 	for _, id := range started {
