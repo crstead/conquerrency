@@ -1,0 +1,9 @@
+id = "office-printers"
+title = "An office print spooler"
+kind = "construction"
+concept = "cond-wait"
+difficulty = 2
+claims = ["deadlock"]
+
+[check]
+timeout = "5s"

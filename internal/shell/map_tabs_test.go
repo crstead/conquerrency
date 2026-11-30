@@ -345,7 +345,7 @@ func TestMapRowsAreFixed(t *testing.T) {
 		return strings.ReplaceAll(ansi.Strip(u.m.ov.GetContent()), " ▸ ", "   ")
 	}
 	before, height := rows(), len(u.screenLines())
-	if !strings.Contains(before, "2 · PATTERNS") || !strings.Contains(lineWith(t, before, "2 · PATTERNS"), "11 Concepts") {
+	if !strings.Contains(before, "2 · PATTERNS") || !strings.Contains(lineWith(t, before, "2 · PATTERNS"), "12 Concepts") {
 		t.Fatalf("no level 2:\n%s", before)
 	}
 	for i := range 8 { // into level 2, which isn't reached

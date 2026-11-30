@@ -1,0 +1,9 @@
+id = "boarding-call"
+title = "Boarding at a departure gate"
+kind = "construction"
+concept = "cond-wait"
+difficulty = 1
+claims = ["deadlock"]
+
+[check]
+timeout = "5s"

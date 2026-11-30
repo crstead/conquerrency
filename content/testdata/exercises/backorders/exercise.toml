@@ -1,0 +1,9 @@
+id = "backorders"
+title = "Orders waiting for a delivery"
+kind = "construction"
+concept = "cond-wait"
+difficulty = 3
+claims = ["deadlock"]
+
+[check]
+timeout = "5s"
