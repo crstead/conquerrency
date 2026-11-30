@@ -1,3 +1,4 @@
 id = "sync-pool"
 title = "Reuse buffers with sync.Pool"
 group = "primitive"
+concepts = ["race-shared-state"]
