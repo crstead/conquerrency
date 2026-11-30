@@ -1,0 +1,7 @@
+id = "ski-forecast"
+title = "Snow forecasts for ski resorts"
+kind = "analysis"
+concept = "first-response-wins"
+difficulty = 1
+claims = []
+output = "Chamonix: -4°C, fresh snow (nimbus)\nZermatt: forecast unavailable: nimbus: no coverage for this country\n"

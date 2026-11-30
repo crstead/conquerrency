@@ -1,0 +1,6 @@
+id = "address-autofill"
+title = "Filling in the address at checkout"
+kind = "analysis"
+concept = "first-response-wins"
+difficulty = 2
+claims = ["race"]
