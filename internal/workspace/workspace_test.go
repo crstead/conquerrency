@@ -94,3 +94,51 @@ func TestCreatePlain(t *testing.T) {
 		t.Errorf("go.mod = %q, want %q", mod, check.GoMod)
 	}
 }
+
+// Started inside the workspace, or inside one of its exercise directories,
+// conq finds that workspace instead of making a new one inside it.
+func TestFindFromInsideTheWorkspace(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "workspace")
+	if _, err := Create(root, check.Files{"a.go": []byte("package a\n")}, State{Exercise: "ex"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, cwd := range []string{base, root, filepath.Join(root, "ex")} {
+		if got := Find(cwd); got != root {
+			t.Errorf("Find(%s) = %s, want %s", cwd, got, root)
+		}
+	}
+}
+
+// With no workspace above it, the workspace is ./workspace.
+func TestFindDefault(t *testing.T) {
+	cwd := t.TempDir()
+	if got, want := Find(cwd), filepath.Join(cwd, "workspace"); got != want {
+		t.Errorf("Find = %s, want %s", got, want)
+	}
+}
+
+// A workspace made before the marker existed is found while it has an
+// Attempt in progress, and Mark makes it findable for good.
+func TestFindUnmarkedWorkspace(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "workspace")
+	if _, err := Create(root, check.Files{"a.go": []byte("package a\n")}, State{Exercise: "ex"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(root, markerFile)); err != nil {
+		t.Fatal(err)
+	}
+	if got := Find(filepath.Join(root, "ex")); got != root {
+		t.Errorf("unmarked, with an Attempt: Find = %s, want %s", got, root)
+	}
+	if err := Mark(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := Remove(filepath.Join(root, "ex")); err != nil {
+		t.Fatal(err)
+	}
+	if got := Find(root); got != root {
+		t.Errorf("marked, empty: Find = %s, want %s", got, root)
+	}
+}

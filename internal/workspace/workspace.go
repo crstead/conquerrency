@@ -1,4 +1,5 @@
-// Package workspace manages ./workspace/<id>/: the Go module the learner
+// Package workspace manages ./workspace/<id>/ (or the workspace conq was
+// started inside, see Find): the Go module the learner
 // edits during an Attempt (or a Drill Rep), plus the state of the Attempt or
 // Rep in progress so a session can be resumed.
 package workspace
@@ -20,6 +21,56 @@ import (
 // stateFile holds the Attempt in progress; hidden, so it's never copied
 // into checks.
 const stateFile = ".conq-attempt.json"
+
+// markerFile marks the workspace root, so conq started inside it (to edit
+// there, say) uses it rather than making a workspace inside it.
+const markerFile = ".conq-workspace"
+
+// DefaultName is the workspace directory made in the current directory
+// when there's no workspace above it.
+const DefaultName = "workspace"
+
+// Find is the workspace for conq started in cwd: the nearest directory at
+// or above cwd that's marked as a workspace, else a directory named
+// DefaultName at or above cwd with an Attempt in progress (made before the
+// marker existed), else cwd/DefaultName.
+func Find(cwd string) string {
+	for d := cwd; ; {
+		if _, err := os.Stat(filepath.Join(d, markerFile)); err == nil {
+			return d
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
+			break
+		}
+		d = parent
+	}
+	for d := cwd; ; {
+		if filepath.Base(d) == DefaultName {
+			if _, _, ok, _ := Active(d); ok {
+				return d
+			}
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
+			break
+		}
+		d = parent
+	}
+	return filepath.Join(cwd, DefaultName)
+}
+
+// Mark marks root as the workspace root, making it if need be.
+func Mark(root string) error {
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return err
+	}
+	p := filepath.Join(root, markerFile)
+	if _, err := os.Stat(p); err == nil {
+		return nil
+	}
+	return os.WriteFile(p, []byte("conq workspace: conq started here or below uses this directory.\n"), 0o644)
+}
 
 // State is the Attempt, or the Drill Rep, in progress.
 type State struct {
@@ -65,6 +116,9 @@ func (st State) ID() string {
 // Create writes the exercise or Drill files and a go.mod into root/<id>/
 // and saves the initial state. It fails if the directory already exists.
 func Create(root string, files check.Files, st State) (string, error) {
+	if err := Mark(root); err != nil {
+		return "", err
+	}
 	dir := filepath.Join(root, st.ID())
 	if _, err := os.Stat(dir); err == nil {
 		return "", fmt.Errorf("%s already exists", dir)

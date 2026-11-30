@@ -132,7 +132,7 @@ One directory per Drill under `content/testdata/katas/`, listed in order in `kat
 - Pages aren't kept: on `/quit` (or Ctrl+D, Ctrl+C on an empty input) the normal terminal comes back with a 2–3 line summary (what's in progress and resumes next time, the next Review and Drill session), and resuming starts a fresh screen with the card. When stdout isn't a terminal, output is plain text, line by line.
 - A one-line overview (Reviews due, Concepts not started) also follows startup and every recorded Attempt.
 - Settings live in `~/.config/conquerrency/config.toml`: Tutor backend, model override, default check repetition and timeout, mouse capture.
-- One active exercise at a time, written to `./workspace/<exercise-id>/`, which is a Go module. Construction exercises get starter code plus visible example tests; `/check` copies your code into a temp directory together with the hidden Bespoke tests. Analysis exercises get the subject code as a `.go` file for reading in your editor.
+- One active exercise at a time, written to `./workspace/<exercise-id>/`, which is a Go module. Started inside a workspace (or one of its exercise directories), conq uses that workspace instead of making one inside it: the workspace root holds a `.conq-workspace` marker, and an older unmarked `workspace` directory with an Attempt in progress is recognised and marked. Construction exercises get starter code plus visible example tests; `/check` copies your code into a temp directory together with the hidden Bespoke tests. Analysis exercises get the subject code as a `.go` file for reading in your editor.
 - When an Attempt ends, its workspace directory is deleted.
 
 ## Storage

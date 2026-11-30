@@ -21,6 +21,7 @@ import (
 	"github.com/crstead/conquerrency/internal/shell"
 	"github.com/crstead/conquerrency/internal/tutor"
 	"github.com/crstead/conquerrency/internal/tutor/backend"
+	"github.com/crstead/conquerrency/internal/workspace"
 )
 
 const usage = `usage:
@@ -101,10 +102,14 @@ func runShell(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	root, err := workspaceRoot()
+	if err != nil {
+		return err
+	}
 	s, err := shell.NewSession(shell.Options{
 		Catalog:       cat,
 		Log:           log,
-		WorkspaceRoot: "workspace",
+		WorkspaceRoot: root,
 		Checks:        checks,
 		Tutor:         t,
 		Tutors:        tutorChoices(),
@@ -282,4 +287,21 @@ func runSelftest(ctx context.Context, args []string) error {
 		return fmt.Errorf("%d exercise(s) or Drill(s) failed selftest", failed)
 	}
 	return nil
+}
+
+// workspaceRoot is the workspace for this run: the one conq was started in
+// or under, else ./workspace. An existing one is marked, so a workspace made
+// before the marker is found from inside it from now on.
+func workspaceRoot() (string, error) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	root := workspace.Find(cwd)
+	if _, err := os.Stat(root); err == nil {
+		if err := workspace.Mark(root); err != nil {
+			return "", err
+		}
+	}
+	return root, nil
 }
