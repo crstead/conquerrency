@@ -78,7 +78,7 @@ _Avoid_: Reference solution (that's for exercises), model answer
 
 **Drill session**:
 Reps of different Drills, one after another, started with `/drill`; it goes on until you do something else.
-_Avoid_: Warm-up (the old name), gym session, drill set
+_Avoid_: Gym session, drill set
 
 ### Tutoring
 

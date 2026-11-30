@@ -178,15 +178,6 @@ func Active(root string) (dir string, st State, ok bool, err error) {
 		if err := json.Unmarshal(data, &st); err != nil {
 			return "", st, false, fmt.Errorf("%s: %w", d, err)
 		}
-		if st.Drill == "" {
-			// A Rep saved before 2026-11-30 kept the Drill id under an
-			// older field name.
-			var old struct {
-				ID string `json:"kata"`
-			}
-			_ = json.Unmarshal(data, &old)
-			st.Drill = old.ID
-		}
 		return d, st, true, nil
 	}
 	return "", st, false, nil

@@ -179,21 +179,3 @@ func TestWhatIfFieldsAreOptional(t *testing.T) {
 		t.Errorf("record lacks the new fields:\n%s", data)
 	}
 }
-
-// Reps logged before 2026-11-30 kept the Drill id under an older field
-// name; they still read.
-func TestRepWithTheOldFieldNameStillReads(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "attempts.jsonl")
-	line := `{"type":"rep","kata":"wait-for-all","outcome":"pass","clean":true,"started":"2026-11-29T10:00:00Z","ended":"2026-11-29T10:05:00Z"}` + "\n"
-	if err := os.WriteFile(path, []byte(line), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	log, _ := Open(path)
-	reps, err := log.Reps()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(reps) != 1 || reps[0].Drill != "wait-for-all" {
-		t.Fatalf("reps = %+v", reps)
-	}
-}

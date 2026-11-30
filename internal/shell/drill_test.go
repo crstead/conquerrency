@@ -50,15 +50,6 @@ func TestDrillSessionWithoutDrills(t *testing.T) {
 	e.must("/drill", "no Drills yet")
 }
 
-// /drill replaced /warmup, which is gone.
-func TestWarmupIsGone(t *testing.T) {
-	e := drillEnv(t)
-	e.must("/warmup", "Unknown command /warmup")
-	if e.s.rep != nil {
-		t.Error("/warmup started a Rep")
-	}
-}
-
 // Wherever a Drill's title shows, its id follows in brackets, so the ids
 // /map lists can be matched to it.
 func TestDrillCardShowsTitleAndID(t *testing.T) {

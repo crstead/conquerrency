@@ -101,8 +101,6 @@ const repType = "rep"
 type repRecord struct {
 	Type string `json:"type"`
 	Rep
-	// OldID is where Reps logged before 2026-11-30 kept the Drill id.
-	OldID string `json:"kata,omitempty"`
 }
 
 // Log is an append-only log of Attempts and Reps in a JSONL file.
@@ -181,9 +179,6 @@ func (l *Log) Reps() ([]Rep, error) {
 		}
 		var r repRecord
 		err := json.Unmarshal(line, &r)
-		if r.Drill == "" {
-			r.Drill = r.OldID
-		}
 		out = append(out, r.Rep)
 		return err
 	})
