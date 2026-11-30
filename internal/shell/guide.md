@@ -7,7 +7,7 @@ Conquerrency gets Go concurrency into your long-term memory: the patterns, and a
 1. `/drill` (optional) warms you up with Drills, one after another. `/continue` opens the next one, and `/next` ends the session when you're ready to move on.
 2. `/next` gives what's due. That's a Review if one is due, and otherwise the next new Concept.
 3. The exercise's files are in `workspace/<id>/`. Open them in your own editor.
-4. `/check` runs the checks, and `/run` runs your code. Type anything to ask the Tutor.
+4. `/check` runs the checks, and `/run` runs your code. On an exercise, type in the chat to give your reasoning or ask a question: a pass needs your own reasoning. Drills need none, since only the checks judge them.
 5. `/verdict` ends the Attempt. The Tutor judges it, and the schedule moves on.
 
 `/map` shows where you are, and `/stats` shows how it's going.
