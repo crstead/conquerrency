@@ -1,0 +1,7 @@
+id = "contract-prices"
+title = "Pricing invoice lines from two replicas"
+kind = "analysis"
+concept = "first-response-wins"
+difficulty = 3
+claims = ["leak"]
+output = "SKU-100: 12.50 from primary\nSKU-200: 4.10 from backup\nSKU-300: 99.00 from primary\nSKU-400: 0.75 from backup\ngoroutines: 3\n"

@@ -1,0 +1,6 @@
+id = "stub-resolver"
+title = "A resolver that asks every upstream"
+kind = "construction"
+concept = "first-response-wins"
+difficulty = 1
+claims = ["leak"]

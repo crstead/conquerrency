@@ -1,0 +1,6 @@
+id = "listing-photos"
+title = "Listing photos from three regions"
+kind = "construction"
+concept = "first-response-wins"
+difficulty = 2
+claims = ["deadlock"]

@@ -1,0 +1,6 @@
+id = "supplier-onboarding"
+title = "Checking a new supplier's company number"
+kind = "construction"
+concept = "first-response-wins"
+difficulty = 3
+claims = []
