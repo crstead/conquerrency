@@ -1,3 +1,4 @@
 id = "barrier"
 title = "A reusable barrier for N goroutines"
 group = "pattern"
+concepts = ["cond-wait"]
