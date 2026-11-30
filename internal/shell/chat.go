@@ -198,8 +198,10 @@ func (m *model) chatLines(width int) []string {
 	switch {
 	case m.pending != "" && m.busy:
 		out = append(out, "", labelStyle.Render("tutor"), mutedStyle.Render("…"))
-	case len(turns) == 0 && m.tutor:
+	case len(turns) == 0 && m.tutor && m.inRep:
 		add(f.muted("No messages yet. Type below to ask the Tutor."))
+	case len(turns) == 0 && m.tutor:
+		add(f.muted("No messages yet. Type below to provide your reasoning or ask a question."))
 	case len(turns) == 0:
 		add(f.muted("No messages yet. What you type below is kept as your reasoning."))
 	}

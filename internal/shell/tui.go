@@ -226,6 +226,7 @@ type model struct {
 	skipping  bool   // at the /skip confirmation
 	// askingVerdict: at /verdict's question about a capped Verdict.
 	askingVerdict bool
+	inRep         bool // a Drill Rep is in progress, not an exercise
 
 	// openEditor opens $EDITOR on a message; a field for the tests.
 	openEditor func(text string) tea.Cmd
@@ -1118,6 +1119,7 @@ func (m *model) refresh() {
 	m.resetting = m.s.Prompt() == resetPrompt
 	m.skipping = m.s.Prompt() == skipPrompt
 	m.askingVerdict = m.s.Prompt() == verdictPrompt
+	m.inRep = strings.HasPrefix(m.s.Prompt(), "drill/")
 	m.input.Placeholder = m.placeholder()
 	m.chatTitle, m.chatTurns, m.chatOK = m.s.Chat()
 	m.pending = ""

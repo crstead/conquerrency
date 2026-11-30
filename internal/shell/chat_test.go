@@ -118,3 +118,23 @@ func TestChatPopupScrolls(t *testing.T) {
 		t.Error("pgup didn't scroll the chat alone")
 	}
 }
+
+// An empty chat says what it's for: on an exercise, your reasoning or a
+// question; on a Drill, as before.
+func TestEmptyChatSaysWhatItsFor(t *testing.T) {
+	u := newTUI(t, withTutor(t, &scripted{}))
+	u.send("/next")
+	u.key(keyCtrlT)
+	if sc := u.screen(); !strings.Contains(sc, "No messages yet. Type below to provide your reasoning or ask a question.") {
+		t.Errorf("exercise chat:\n%s", sc)
+	}
+	e := withTutor(t, &scripted{})
+	e.cat = catalogOf(t, "exercises/enqueue-all/", "drills/")
+	e.s = e.open()
+	u = newTUI(t, e)
+	u.send("/drill")
+	u.key(keyCtrlT)
+	if sc := u.screen(); !strings.Contains(sc, "No messages yet. Type below to ask the Tutor.") {
+		t.Errorf("Drill chat:\n%s", sc)
+	}
+}
