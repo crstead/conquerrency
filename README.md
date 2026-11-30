@@ -4,7 +4,7 @@
 
 <h3 align="center">Practise Go concurrency until it's second nature.</h3>
 
-**Conquerrency** (`conq`) is a terminal app for practising Go concurrency: the patterns, and above all the ways they go wrong (races, leaks, deadlocks). It checks your code with hidden tests written for each exercise, plus race, leak and deadlock detection across multiple runs, because bugs can often show up only on some runs. It brings each idea back just before you'd forget it.
+**Conquerrency** (`conq`) is a terminal app for practising Go concurrency: the patterns, and above all the ways they go wrong (races, leaks, deadlocks). It checks your code with hidden tests written for each exercise, plus race, leak and deadlock detection across multiple runs. It brings each idea back just before you'd forget it.
 
 ## What you get
 
