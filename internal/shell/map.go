@@ -56,6 +56,7 @@ type roadmapRow struct {
 	title     string
 	suffix    string // the panel's, after the title: " (id)"
 	started   bool
+	now       string // before the note, in the accent colour: "in progress · "
 	note      string // its Mastery and when it's due, or what it is
 	tail      string // kept when note is cut short: " · done today"
 	noteStyle lipgloss.Style
@@ -745,7 +746,7 @@ func (s *Session) drillsTab(out io.Writer, states []schedule.DrillState, width i
 				r.tail = " · today"
 			}
 			if k.ID == active {
-				r.noteStyle = nowStyle // the Now line says so
+				r.now = "in progress · "
 			}
 			if ms.waiting == k.ID && s.active != nil {
 				r.status, r.statusStyle = s.skipAsk(), dueStyle
@@ -827,7 +828,7 @@ func rowColumns(rs []roadmapRow, width, share int) (titleW, noteRoom int) {
 	noteW := 0
 	for _, r := range rs {
 		titleW = max(titleW, ansi.StringWidth(r.title))
-		noteW = max(noteW, ansi.StringWidth(r.note+r.tail))
+		noteW = max(noteW, ansi.StringWidth(r.now+r.note+r.tail))
 	}
 	avail := width - roadmapFixed
 	if titleW+noteW > avail {
@@ -840,9 +841,9 @@ func rowColumns(rs []roadmapRow, width, share int) (titleW, noteRoom int) {
 // highlighted.
 func printRows(out io.Writer, rs []roadmapRow, titleW, noteRoom int, selected string, width int, st mapStyler) {
 	for _, r := range rs {
-		note := r.note + r.tail
-		if ansi.StringWidth(note) > noteRoom {
-			note = ansi.Truncate(r.note, max(noteRoom-ansi.StringWidth(r.tail), 1), "…") + r.tail
+		note, room := r.note+r.tail, noteRoom-ansi.StringWidth(r.now)
+		if ansi.StringWidth(note) > room {
+			note = ansi.Truncate(r.note, max(room-ansi.StringWidth(r.tail), 1), "…") + r.tail
 		}
 		t := r.title // a suffix such as a Drill's id is left to the panel
 		if ansi.StringWidth(t) > titleW {
@@ -860,7 +861,11 @@ func printRows(out io.Writer, rs []roadmapRow, titleW, noteRoom int, selected st
 		if ansi.StringWidth(ansi.Strip(glyph)) == 1 {
 			glyph += " "
 		}
-		line := lead + glyph + " " + t + "  " + st(r.noteStyle, note)
+		now := ""
+		if r.now != "" {
+			now = st(nowStyle, r.now)
+		}
+		line := lead + glyph + " " + t + "  " + now + st(r.noteStyle, note)
 		fmt.Fprintln(out, strings.TrimRight(ansi.Truncate(line, width, "…"), " "))
 	}
 }

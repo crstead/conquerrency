@@ -757,3 +757,31 @@ func TestNowLineLabelIsBold(t *testing.T) {
 		t.Errorf("nowLine = %q, want %q", got, want)
 	}
 }
+
+// The Drill you're on reads "in progress" in the accent colour, then its
+// status, muted as on any row.
+func TestMapActiveDrillRowSaysInProgress(t *testing.T) {
+	e := drillEnv(t)
+	e.s.text.styled.Store(true)
+	u := newTUI(t, e)
+	u.send("/drill")
+	u.send("/map")
+	u.key(keyRight)
+	u.key(keyDown) // the highlight's own style off the row
+	found := false
+	for _, l := range strings.Split(u.m.ov.GetContent(), "\n") {
+		if !strings.Contains(ansi.Strip(l), "  "+e.s.rep.k.Title+"  ") {
+			continue
+		}
+		found = true
+		if !strings.HasSuffix(ansi.Strip(l), "  in progress · new") {
+			t.Errorf("row = %q, want in progress, then its status", ansi.Strip(l))
+		}
+		if !strings.Contains(l, nowStyle.Render("in progress · ")) || !strings.Contains(l, faintStyle.Render("new")) {
+			t.Errorf("styles: %q", l)
+		}
+	}
+	if !found {
+		t.Fatal("no row for the active Drill")
+	}
+}
