@@ -481,8 +481,8 @@ func (ms *mapState) bestMatch(ids, titles []string) string {
 }
 
 // nowLine says what's in progress: what, in bold, then " - " and title if
-// there is one, then suffix, and that Esc returns to it. When it's too
-// wide, the title is cut short.
+// there is one, then suffix, and that Esc (in bold) returns to it. When
+// it's too wide, the title is cut short.
 func nowLine(what, title, suffix string, width int, st mapStyler) string {
 	esc := " · Esc returns to it"
 	sep := ""
@@ -493,7 +493,7 @@ func nowLine(what, title, suffix string, width int, st mapStyler) string {
 	if ansi.StringWidth(title) > room {
 		title = ansi.Truncate(title, max(room, 8), "…")
 	}
-	line := st(nowStyle.Bold(true), "Now:") + " " + st(boldStyle, what) + sep + title + suffix + " · " + st(mutedStyle, "Esc returns to it")
+	line := st(nowStyle.Bold(true), "Now:") + " " + st(boldStyle, what) + sep + title + suffix + " · " + st(mutedStyle.Bold(true), "Esc") + st(mutedStyle, " returns to it")
 	return ansi.Truncate(line, width, "…")
 }
 

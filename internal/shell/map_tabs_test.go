@@ -728,7 +728,7 @@ func TestMapConceptBarCounts(t *testing.T) {
 	}
 }
 
-// The Now line's label is bold, and a hyphen sets off the title.
+// The Now line's label and Esc are bold, and a hyphen sets off the title.
 func TestNowLineLabelIsBold(t *testing.T) {
 	mark := func(style lipgloss.Style, text string) string {
 		if style.GetBold() {
@@ -736,10 +736,10 @@ func TestNowLineLabelIsBold(t *testing.T) {
 		}
 		return text
 	}
-	if got, want := nowLine("Drill", "Fan-in", "", 80, mark), "*Now:* *Drill* - Fan-in · Esc returns to it"; got != want {
+	if got, want := nowLine("Drill", "Fan-in", "", 80, mark), "*Now:* *Drill* - Fan-in · *Esc* returns to it"; got != want {
 		t.Errorf("nowLine = %q, want %q", got, want)
 	}
-	if got, want := nowLine("Review", "", " · 1 Review due", 80, mark), "*Now:* *Review* · 1 Review due · Esc returns to it"; got != want {
+	if got, want := nowLine("Review", "", " · 1 Review due", 80, mark), "*Now:* *Review* · 1 Review due · *Esc* returns to it"; got != want {
 		t.Errorf("nowLine = %q, want %q", got, want)
 	}
 }
