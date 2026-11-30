@@ -19,13 +19,13 @@
 
 ## The curriculum
 
-150 Exercises across 25 Concepts, plus 63 Drills.
+162 Exercises across 27 Concepts, plus 63 Drills.
 
 | Level | Concepts |
 |---|---|
 | 1 · Primitives | buffered vs unbuffered blocking · closing and ranging over channels · `select` with `default` and nil channels · WaitGroup fan-in · goroutine leaks · data races |
-| 2 · Patterns | cancellation through every blocking step · pipelines that shut down cleanly · worker pools · keeping input order · first error cancels the rest · an owner goroutine · one-time setup with `sync.Once` · timer and ticker lifetimes · atomics and happens-before · deadlock from lock order · livelock and starvation |
-| 3 · Composition | rate limiting · retry with backoff · circuit breakers · pub-sub · single-flight · batching · graceful shutdown · testing time with `testing/synctest` |
+| 2 · Patterns | cancellation through every blocking step · pipelines that shut down cleanly · worker pools · keeping input order · first error cancels the rest · an owner goroutine · one-time setup with `sync.Once` · waiting on a condition with `sync.Cond` · timer and ticker lifetimes · atomics and happens-before · deadlock from lock order · livelock and starvation |
+| 3 · Composition | rate limiting · retry with backoff · circuit breakers · pub-sub · single-flight · first response wins · batching · graceful shutdown · testing time with `testing/synctest` |
 | 4 · Systems | planned |
 
 ## Install

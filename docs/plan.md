@@ -127,6 +127,13 @@ Dropped: debounce/throttle, which repeats timer-lifetimes. After phase 12, a sma
 
 Settled (2026-11-25): Fluency stays as designed. It locks nothing, but it is what spaces Drills out (learning daily, then maintenance at 7, 21 and 60 days). One thing to watch in use: a single slip on a fluent Drill sends it back to learning; if that proves tedious, drop it one maintenance step instead.
 
+### 13. Concepts for Drills that had none (done, 2026-11-30)
+2 Concepts × 6 exercises = 12, each with tagged Drills that fitted no Concept before:
+1. waiting on a condition with `sync.Cond` (Level 2, Coordination; Drills cond-queue and barrier)
+2. first response wins: race replicas, take the first success, cancel and drain the rest (Level 3, Coordination; Drill first-done)
+
+Every Drill now has a Concept: sync-pool is tagged with race-shared-state. Still floated: RWMutex/sync.Map and closed-channel misuse as Concepts of their own.
+
 ### 13. Reviews test the logic (ADR 0008), after the map work (built; the new `conq selftest --tutor` cases still to be run against a backend)
 1. Review cards hide the Concept until the Verdict (also in the `/map` Now line, and from the Tutor); first Attempts and `/practice` keep it.
    Follow-up: while a hidden Review is open, `/map` and `/stats` give only counts of Reviews due, naming no Concept.
