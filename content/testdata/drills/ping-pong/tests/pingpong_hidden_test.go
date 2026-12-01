@@ -32,7 +32,7 @@ func TestPlayTakesTurns(t *testing.T) {
 	caller := goid()
 	Play(n, func(r int) {
 		if id := goid(); id != caller {
-			t.Errorf("ping(%d) ran on another goroutine: ping should run on the goroutine that called Play", r)
+			t.Errorf("ping(%d) ran on another goroutine: Play should call ping itself, without starting a goroutine for it", r)
 		}
 		got = append(got, "ping "+strconv.Itoa(r))
 	}, func(r int) {
@@ -48,7 +48,7 @@ func TestPlayTakesTurns(t *testing.T) {
 	}
 	for _, id := range pongIDs {
 		if id == caller {
-			t.Fatal("pong ran on the goroutine that called Play: it should run on a goroutine Play starts")
+			t.Fatal("pong ran in Play itself: it should run on a goroutine Play starts")
 		}
 		if id != pongIDs[0] {
 			t.Fatal("pong ran on more than one goroutine: start one goroutine for pong and keep it for every round")

@@ -23,12 +23,12 @@ func TestRunDeliversEveryItemInOrder(t *testing.T) {
 		var got []int
 		Run(n, 3, func(i int) int {
 			if goid() == caller {
-				t.Errorf("produce(%d) ran on the goroutine that called Run: run the producer on a goroutine Run starts", i)
+				t.Errorf("produce(%d) ran in Run itself: run the producer on a goroutine Run starts", i)
 			}
 			return i * i
 		}, func(v int) {
 			if goid() != caller {
-				t.Errorf("consume(%d) ran on another goroutine: consume on the goroutine that called Run", v)
+				t.Errorf("consume(%d) ran on another goroutine: Run should call consume itself, without starting a goroutine for it", v)
 			}
 			got = append(got, v)
 		})
