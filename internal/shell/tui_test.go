@@ -598,10 +598,10 @@ func TestOverlayHasNoCounter(t *testing.T) {
 }
 
 // Ending a Rep with more of the Drill session to come leaves its page alone;
-// After a Rep the next one waits behind /continue: Esc means back, so it
+// After a Rep the next one waits behind /resume: Esc means back, so it
 // leaves the results be, and the hint doesn't offer it. Esc still goes
 // back to the card after a command's page.
-func TestNextRepWaitsBehindContinue(t *testing.T) {
+func TestNextRepWaitsBehindResume(t *testing.T) {
 	e := drillEnv(t)
 	u := newTUI(t, e)
 	u.send("/drill")
@@ -611,7 +611,7 @@ func TestNextRepWaitsBehindContinue(t *testing.T) {
 		t.Fatal("Esc after /run didn't go back to the card")
 	}
 	u.send("/giveup")
-	if s := u.transcript(); !strings.Contains(s, "CANONICAL VERSION") || !strings.Contains(s, "Next: Rep 2. /continue opens it.") || strings.Contains(s, "Rep 2 ·") {
+	if s := u.transcript(); !strings.Contains(s, "CANONICAL VERSION") || !strings.Contains(s, "Next: Rep 2. /resume opens it.") || strings.Contains(s, "Rep 2 ·") {
 		t.Error("the page isn't only the Rep just given up")
 	}
 	if bar := u.screenLines()[23]; strings.Contains(bar, "esc card") {
@@ -626,9 +626,9 @@ func TestNextRepWaitsBehindContinue(t *testing.T) {
 	if u.m.home {
 		t.Fatal("Esc from a view opened the next Rep")
 	}
-	u.send("/continue")
+	u.send("/resume")
 	if !u.m.home || u.m.vp.YOffset() != 0 {
-		t.Fatal("/continue didn't open the next card at its top")
+		t.Fatal("/resume didn't open the next card at its top")
 	}
 	if first := strings.TrimSpace(u.screenLines()[0]); !strings.Contains(first, "Drill · Wait for N goroutines with WaitGroup.Go (wait-for-all-go)") || !strings.Contains(u.screen(), "Drill session · Rep 2") {
 		t.Errorf("the next card isn't at the top: %q", first)
@@ -677,64 +677,67 @@ func TestGiveUpOpensAtTheTop(t *testing.T) {
 	}
 }
 
-// After a Rep, /continue opens the next card as Esc does, and the menu
-// offers it first while the card isn't the page; with nothing active it
-// says so.
-func TestContinue(t *testing.T) {
+// After a Rep, /resume opens the next card, and the menu offers it first
+// as Next Rep; on a command's page over an open card, it's Resume. With
+// nothing active it says so.
+func TestResume(t *testing.T) {
 	e := drillEnv(t)
 	u := newTUI(t, e)
 	u.send("/drill")
-	if u.m.menuItems()[0].Label == "Continue" {
-		t.Error("Continue offered with the card showing")
+	if l := u.m.menuItems()[0].Line; l == "/resume" {
+		t.Error("/resume offered with the card showing")
 	}
 	u.send("/giveup")
-	if !strings.Contains(u.transcript(), "Next: Rep 2. /continue opens it.") {
-		t.Errorf("the Rep's last line doesn't offer /continue:\n%s", u.transcript()[strings.LastIndex(u.transcript(), "Next: Rep"):])
+	if !strings.Contains(u.transcript(), "Next: Rep 2. /resume opens it.") {
+		t.Errorf("the Rep's last line doesn't offer /resume:\n%s", u.transcript()[strings.LastIndex(u.transcript(), "Next: Rep"):])
 	}
-	if items := u.m.menuItems(); items[0].Label != "Continue" || items[0].Line != "/continue" {
-		t.Errorf("the menu doesn't start with Continue: %v", items[0])
+	if items := u.m.menuItems(); items[0].Label != "Next Rep" || items[0].Line != "/resume" {
+		t.Errorf("the menu doesn't start with Next Rep: %v", items[0])
 	}
-	if bar := u.screenLines()[23]; !strings.Contains(bar, "Continue") {
-		t.Errorf("the action bar lacks Continue: %q", bar)
+	if bar := u.screenLines()[23]; !strings.Contains(bar, "Next Rep") {
+		t.Errorf("the action bar lacks Next Rep: %q", bar)
 	}
-	u.key(tea.KeyPressMsg{Code: tea.KeyTab}) // the menu, on Continue
+	u.key(tea.KeyPressMsg{Code: tea.KeyTab}) // the menu, on Next Rep
 	u.key(keyEnter)
 	if !u.m.home || !strings.Contains(u.screen(), "Drill session · Rep 2") {
-		t.Fatal("Continue didn't open the next card")
+		t.Fatal("Next Rep didn't open the next card")
 	}
-	if u.m.menuItems()[0].Label == "Continue" {
-		t.Error("Continue still offered on the card")
+	if l := u.m.menuItems()[0].Line; l == "/resume" {
+		t.Error("/resume still offered on the card")
 	}
 	u.send("/stats")
 	u.key(keyEsc) // the view closes; the card is still the page
 	u.send("/run")
-	u.send("/continue")
+	if items := u.m.menuItems(); items[0].Label != "Resume" || items[0].Line != "/resume" {
+		t.Errorf("after /run the menu doesn't start with Resume: %v", items[0])
+	}
+	u.send("/resume")
 	if !u.m.home {
-		t.Error("/continue didn't bring the card back")
+		t.Error("/resume didn't bring the card back")
 	}
 
 	// The slash menu offers it only when there's a card to go back to.
 	slash := func(u *tui) bool {
-		u.m.input.SetValue("/con")
-		return slices.ContainsFunc(u.m.slashMatches(), func(c command) bool { return c.name == "/continue" })
+		u.m.input.SetValue("/res")
+		return slices.ContainsFunc(u.m.slashMatches(), func(c command) bool { return c.name == "/resume" })
 	}
 	if slash(u) {
-		t.Error("/continue offered with the card showing")
+		t.Error("/resume offered with the card showing")
 	}
 	u.m.input.SetValue("")
 	u.send("/run")
 	if !slash(u) {
-		t.Error("/continue not offered on a command's page")
+		t.Error("/resume not offered on a command's page")
 	}
 	u.m.input.SetValue("")
 
 	u2 := newTUI(t, newEnv(t))
 	if slash(u2) {
-		t.Error("/continue offered with nothing active")
+		t.Error("/resume offered with nothing active")
 	}
 	u2.m.input.SetValue("")
-	u2.send("/continue")
-	if !strings.Contains(u2.transcript(), "Nothing to continue. /next starts an exercise, /drill a Drill.") {
+	u2.send("/resume")
+	if !strings.Contains(u2.transcript(), "Nothing to resume. /next starts an exercise, /drill a Drill.") {
 		t.Errorf("with nothing active: %q", u2.transcript())
 	}
 }
@@ -752,8 +755,8 @@ func TestSkipQuestionThenNextCard(t *testing.T) {
 	if p := u.m.input.Placeholder; p != "type y to skip, anything else keeps it" {
 		t.Errorf("placeholder = %q", p)
 	}
-	if u.m.canContinue() {
-		t.Error("/continue is offered while the question waits")
+	if u.m.canResume() {
+		t.Error("/resume is offered while the question waits")
 	}
 	u.send("y")
 	if e.s.active == nil || e.s.active.ex.ID == "enqueue-all" {
@@ -777,8 +780,8 @@ func TestVerdictQuestion(t *testing.T) {
 	if p := u.m.input.Placeholder; p != "type y to get the Verdict, anything else keeps working" {
 		t.Errorf("placeholder = %q", p)
 	}
-	if u.m.canContinue() {
-		t.Error("/continue is offered while the question waits")
+	if u.m.canResume() {
+		t.Error("/resume is offered while the question waits")
 	}
 	u.send("y")
 	if u.m.chat || e.s.Prompt() != "grade> " {

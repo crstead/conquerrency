@@ -489,7 +489,7 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer, next bool) (ok bool)
 	if s.rep != nil {
 		s.repWaiting = true
 		// /next isn't named here: read as the way on, it ends the session.
-		fmt.Fprintf(out, "\nNext: Rep %d. /continue opens it.\n", rs.Done+2)
+		fmt.Fprintf(out, "\nNext: Rep %d. /resume opens it.\n", rs.Done+2)
 	}
 	return true
 }
@@ -617,7 +617,7 @@ func firstSessionToday(path string, now time.Time) bool {
 }
 
 // RepWaiting reports whether a Rep has started behind the last one's
-// results, its card not shown yet: /continue opens it, Esc doesn't.
+// results, its card not shown yet: /resume opens it, Esc doesn't.
 func (s *Session) RepWaiting() bool { return s.repWaiting && s.rep != nil }
 
 // CardShown records that the card is the page again.

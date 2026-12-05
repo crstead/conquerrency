@@ -57,7 +57,7 @@ type Session struct {
 	mapState mapState // the roadmap's highlight
 	helpTab  int      // /help's tab, Guide or Commands, kept for the session
 	// repWaiting: a Rep ended and the next one started behind its
-	// results; only /continue opens its card, since Esc means back.
+	// results; only /resume opens its card, since Esc means back.
 	repWaiting bool
 }
 
@@ -413,10 +413,10 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 		s.switchTutor(arg, out)
 	case "/help":
 		s.help(out)
-	case "/continue":
+	case "/resume":
 		// The full-screen shell brings the card back itself.
 		if s.active == nil && s.rep == nil {
-			fmt.Fprintln(out, noContinue)
+			fmt.Fprintln(out, noResume)
 		}
 	case "/quit", "/exit":
 		if s.active != nil {

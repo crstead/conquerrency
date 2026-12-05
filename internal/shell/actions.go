@@ -36,7 +36,7 @@ var commands = []command{
 	{name: "/next", desc: "start the next exercise", group: groupPractice},
 	{name: "/practice", arg: "<topic|concept>", desc: "start an exercise from a specific Topic or Concept", group: groupPractice},
 	{name: "/drill", arg: "[drill]", desc: "a Drill session: Reps one after another, until you move on (with a Drill, it starts there)", group: groupPractice},
-	{name: "/continue", desc: "back to the exercise or Drill's card; after a Rep, the next one", group: groupWorking},
+	{name: "/resume", desc: "back to the exercise or Drill's card; after a Rep, the next one", group: groupWorking},
 	{name: "/check", desc: "standard checks and hidden tests (Construction, Drill)", group: groupWorking},
 	{name: "/run", desc: "run the code to see its behaviour", group: groupWorking},
 	{name: "/verdict", desc: "end the Attempt and get the Verdict", group: groupWorking},
@@ -52,8 +52,8 @@ var commands = []command{
 	{name: "/quit", desc: "leave (an active Attempt resumes next time)", group: groupShell},
 }
 
-// noContinue is what /continue says with nothing active.
-const noContinue = "Nothing to continue. /next starts an exercise, /drill a Drill."
+// noResume is what /resume says with nothing active.
+const noResume = "Nothing to resume. /next starts an exercise, /drill a Drill."
 
 // helpKeys are the keys /help lists, with what they do.
 var helpKeys = [][2]string{

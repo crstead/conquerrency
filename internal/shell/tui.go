@@ -1037,11 +1037,11 @@ func (m *model) submit() tea.Cmd {
 	if strings.TrimSpace(text) == "/edit" {
 		return m.openEditor("")
 	}
-	// /continue goes back to the card, or on to the next Rep, without a
+	// /resume goes back to the card, or on to the next Rep, without a
 	// page of its own.
-	if strings.TrimSpace(text) == "/continue" {
+	if strings.TrimSpace(text) == "/resume" {
 		if m.card == "" {
-			m.notice(noContinue)
+			m.notice(noResume)
 		} else {
 			m.goHome()
 		}
@@ -1166,20 +1166,25 @@ func (m *model) placeholder() string {
 	return "/ for commands · tab for the menu"
 }
 
-// canContinue reports whether /continue has a card to bring back: one
+// canResume reports whether /resume has a card to bring back: one
 // that isn't the page, and no question waiting for its answer.
-func (m *model) canContinue() bool {
+func (m *model) canResume() bool {
 	return m.card != "" && !m.home && !m.grading && !m.resetting && !m.skipping && !m.askingVerdict
 }
 
-// menuItems are the action menu's items: the session's, led by Continue
-// while there's a card that isn't the page (after a Rep, say), which
-// brings it back as Esc does.
+// menuItems are the action menu's items: the session's, led by /resume
+// while there's a card that isn't the page. It's Next Rep when a Rep has
+// ended and the next one waits, and Resume otherwise, bringing the card
+// back as Esc does.
 func (m *model) menuItems() []Action {
-	if !m.canContinue() {
+	if !m.canResume() {
 		return m.actions
 	}
-	return append([]Action{{Label: "Continue", Line: "/continue"}}, m.actions...)
+	label := "Resume"
+	if m.s.RepWaiting() {
+		label = "Next Rep"
+	}
+	return append([]Action{{Label: label, Line: "/resume"}}, m.actions...)
 }
 
 // menuKey handles a key while the action menu has the focus.
@@ -1222,7 +1227,7 @@ func (m *model) slashMatches() []command {
 	}
 	var ms []command
 	for _, c := range m.s.matchCommands(v) {
-		if c.name == "/continue" && !m.canContinue() {
+		if c.name == "/resume" && !m.canResume() {
 			continue // only with a card to go back to
 		}
 		ms = append(ms, c)
