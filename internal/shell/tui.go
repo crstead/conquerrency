@@ -1173,7 +1173,7 @@ func (m *model) canResume() bool {
 }
 
 // menuItems are the action menu's items: the session's, led by /resume
-// while there's a card that isn't the page. It's Next Rep when a Rep has
+// while there's a card that isn't the page. It's Next when a Rep has
 // ended and the next one waits, and Resume otherwise, bringing the card
 // back as Esc does.
 func (m *model) menuItems() []Action {
@@ -1182,7 +1182,7 @@ func (m *model) menuItems() []Action {
 	}
 	label := "Resume"
 	if m.s.RepWaiting() {
-		label = "Next Rep"
+		label = "Next"
 	}
 	return append([]Action{{Label: label, Line: "/resume"}}, m.actions...)
 }

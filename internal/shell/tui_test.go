@@ -678,7 +678,7 @@ func TestGiveUpOpensAtTheTop(t *testing.T) {
 }
 
 // After a Rep, /resume opens the next card, and the menu offers it first
-// as Next Rep; on a command's page over an open card, it's Resume. With
+// as Next; on a command's page over an open card, it's Resume. With
 // nothing active it says so.
 func TestResume(t *testing.T) {
 	e := drillEnv(t)
@@ -691,16 +691,16 @@ func TestResume(t *testing.T) {
 	if !strings.Contains(u.transcript(), "Next: Rep 2. /resume opens it.") {
 		t.Errorf("the Rep's last line doesn't offer /resume:\n%s", u.transcript()[strings.LastIndex(u.transcript(), "Next: Rep"):])
 	}
-	if items := u.m.menuItems(); items[0].Label != "Next Rep" || items[0].Line != "/resume" {
-		t.Errorf("the menu doesn't start with Next Rep: %v", items[0])
+	if items := u.m.menuItems(); items[0].Label != "Next" || items[0].Line != "/resume" {
+		t.Errorf("the menu doesn't start with Next: %v", items[0])
 	}
-	if bar := u.screenLines()[23]; !strings.Contains(bar, "Next Rep") {
-		t.Errorf("the action bar lacks Next Rep: %q", bar)
+	if bar := u.screenLines()[23]; !strings.Contains(bar, "Next") {
+		t.Errorf("the action bar lacks Next: %q", bar)
 	}
-	u.key(tea.KeyPressMsg{Code: tea.KeyTab}) // the menu, on Next Rep
+	u.key(tea.KeyPressMsg{Code: tea.KeyTab}) // the menu, on Next
 	u.key(keyEnter)
 	if !u.m.home || !strings.Contains(u.screen(), "Drill session · Rep 2") {
-		t.Fatal("Next Rep didn't open the next card")
+		t.Fatal("Next didn't open the next card")
 	}
 	if l := u.m.menuItems()[0].Line; l == "/resume" {
 		t.Error("/resume still offered on the card")
