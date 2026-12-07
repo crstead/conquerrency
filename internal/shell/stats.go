@@ -27,14 +27,13 @@ const (
 	statsWeakFrom = 3
 	// statsDropDays is how far back "Needs work" looks for Mastery drops.
 	statsDropDays = 14
-	// statsWidth is the widest a line of /stats gets, but for the
-	// Progress bars, which take a cell per Concept or Drill.
+	// statsWidth is the widest a line of /stats gets.
 	statsWidth = 64
 	// barIndent is the columns before a Progress bar: the indent and the
 	// label.
 	barIndent = 2 + 11 + 2
-	// minBarCells is the fewest cells the longest Progress bar shrinks to
-	// on a narrow terminal.
+	// minBarCells is the fewest columns the longest Progress bar shrinks
+	// to on a narrow terminal.
 	minBarCells = 12
 )
 
@@ -118,31 +117,33 @@ func (p *statsPage) date(t time.Time) string {
 	return t.Format("Mon 2 Jan")
 }
 
-// bar is a Progress bar of cells: done (passed, or fluent) of total in
-// green, the rest faint, so green is the only colour to read; started and
-// learning counts are in the text under it. Anything done gets at least
-// one cell, and anything not done at least one faint one.
-func (p *statsPage) bar(done, total, cells int) string {
-	d := 0
+// bar is a Progress bar as long as halves half-columns: done (passed, or
+// fluent) of total in green, the rest faint, so green is the only colour
+// to read. Green fills whole columns, the nearest to its share, so no
+// half-cell leaves a gap where it meets the faint part; anything done
+// gets at least one, and anything not done leaves at least one faint.
+func (p *statsPage) bar(done, total, halves int) string {
+	cols, d := (halves+1)/2, 0
 	if total > 0 && done > 0 {
-		d = max(done*cells/total, 1)
+		d = max((2*done*cols+total)/(2*total), 1)
 		if done < total {
-			d = min(d, cells-1)
+			d = min(d, cols-1)
 		}
 	}
-	full, empty := strings.Repeat("█", d), strings.Repeat("░", cells-d)
+	full, empty := strings.Repeat("█", d), strings.Repeat("░", cols-d)
 	if p.s.text.styled.Load() {
 		full, empty = goodStyle.Render(full), ruleStyle.Render(empty)
 	}
 	return full + empty
 }
 
-// barCells is how many cells a Progress bar of n gets: one each, unless
+// barHalves is how many halves a Progress bar of n gets: one each, unless
 // the longest, of most, wouldn't fit the terminal; then every bar shrinks
 // by the same factor, so their lengths still compare.
-func (p *statsPage) barCells(n, most int) int {
-	room := max(int(p.s.text.width.Load())-barIndent, minBarCells)
-	if p.s.text.width.Load() <= 0 || most <= room {
+func (p *statsPage) barHalves(n, most int) int {
+	w := int(p.s.text.width.Load())
+	room := 2 * max(w-barIndent, minBarCells)
+	if w <= 0 || most <= room {
 		return n
 	}
 	return max((n*room+most/2)/most, 1)
@@ -162,12 +163,26 @@ func percent(n, total int) int {
 	return int(math.Round(100 * float64(n) / float64(total)))
 }
 
-// progress: per level, the Concepts started and passed; the Drills; and
-// the exercises seen. Always shown.
+// progress: per level, a bar of the exercises passed, and the Concepts
+// and exercises passed (since the Concept's latest Reset); then the
+// Drills. Always shown.
 func (p *statsPage) progress() {
 	s := p.s
 	p.section("Progress")
 	met := schedule.Met(p.h)
+	passedX := map[string]bool{}
+	seen := false
+	for _, a := range p.h {
+		switch a.Outcome {
+		case attempts.Reset:
+			for _, x := range s.catalog.ForConcept(a.Concept) {
+				delete(passedX, x.ID)
+			}
+		case attempts.Pass:
+			passedX[a.Exercise] = true
+		}
+		seen = seen || a.Outcome.Graded()
+	}
 	type row struct {
 		label   string
 		done, n int
@@ -175,21 +190,24 @@ func (p *statsPage) progress() {
 	}
 	var rows []row
 	for i, name := range exercise.Levels {
-		n, started, passed := 0, 0, 0
+		n, passed, xs, xPassed := 0, 0, 0, 0
 		for _, k := range s.catalog.Concepts {
 			if k.Level != i+1 {
 				continue
 			}
 			n++
-			if _, ok := p.masteries[k.ID]; ok {
-				started++
-			}
 			if met[k.ID] {
 				passed++
 			}
+			for _, x := range s.catalog.ForConcept(k.ID) {
+				xs++
+				if passedX[x.ID] {
+					xPassed++
+				}
+			}
 		}
 		if n > 0 {
-			rows = append(rows, row{name, passed, n, fmt.Sprintf("%d of %d Concepts · %d passed", started, n, passed)})
+			rows = append(rows, row{name, xPassed, xs, fmt.Sprintf("%d of %d Concepts passed · %d of %d exercises", passed, n, xPassed, xs)})
 		}
 	}
 	if len(p.states) > 0 {
@@ -208,23 +226,16 @@ func (p *statsPage) progress() {
 	for _, r := range rows {
 		most = max(most, r.n)
 	}
-	// Each bar takes a cell per Concept or Drill, so the longest won't
-	// leave room for the counts beside it: they go underneath.
+	// A bar has half a column per exercise or Drill, so its length shows
+	// how much there is; the counts go underneath, as they wouldn't fit
+	// beside the longest.
 	for _, r := range rows {
-		p.line("%-11s  %s", r.label, p.bar(r.done, r.n, p.barCells(r.n, most)))
+		p.line("%-11s  %s", r.label, p.bar(r.done, r.n, p.barHalves(r.n, most)))
 		p.line("%-11s  %s", "", r.text)
 	}
-	seen := map[string]bool{}
-	for _, a := range p.h {
-		if a.Outcome.Graded() {
-			seen[a.Exercise] = true
-		}
-	}
-	p.line("") // parts the bars from the counts below; indented, it stays in the section
-	p.line("%-11s  %d of %d seen", "Exercises", len(seen), len(s.catalog.Exercises))
 	if len(p.masteries) == 0 {
 		p.line("No Concepts started yet (%d to go).", len(s.catalog.Concepts))
-		if s.active == nil && s.rep == nil && len(seen) == 0 {
+		if s.active == nil && s.rep == nil && !seen {
 			p.line("%s", s.text.muted("/next starts your first exercise."))
 		}
 	}

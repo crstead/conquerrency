@@ -378,7 +378,7 @@ func TestPracticeAndStats(t *testing.T) {
 	e.must("/practice nothing-like-this", "No Topic or Concept matches")
 	e.must("/practice channels", "Enqueue every job up front")
 	e.do("/giveup")
-	e.must("/stats", "1 of 6 Concepts · 0 passed", "●○○○○ 1/5  Buffered vs unbuffered blocking", "NEEDS WORK")
+	e.must("/stats", "0 of 6 Concepts passed", "●○○○○ 1/5  Buffered vs unbuffered blocking", "NEEDS WORK")
 }
 
 // With little history, /stats says so in a line or two rather than

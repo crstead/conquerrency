@@ -82,20 +82,21 @@ func TestStatsProgressBeforeAnything(t *testing.T) {
 	out := e.do("/stats")
 	p := section(t, out, "PROGRESS")
 	has(t, p,
-		"Primitives   ░░░░░░\n               0 of 6 Concepts · 0 passed",
-		"Patterns     ░░░░░░░░░░░░\n               0 of 12 Concepts · 0 passed",
-		"Composition  ░░░░░░░░░\n               0 of 9 Concepts · 0 passed",
-		fmt.Sprintf("Drills       %s\n               0 of %d fluent · 0 learning", strings.Repeat("░", len(e.cat.Drills)), len(e.cat.Drills)),
-		fmt.Sprintf("Exercises    0 of %d seen", len(e.cat.Exercises)),
+		"Primitives   ░░░░░░░░░░░░░░░░░░\n               0 of 6 Concepts passed · 0 of 36 exercises",
+		"Patterns     ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░\n               0 of 12 Concepts passed · 0 of 72 exercises",
+		"Composition  ░░░░░░░░░░░░░░░░░░░░░░░░░░░\n               0 of 9 Concepts passed · 0 of 54 exercises",
+		fmt.Sprintf("Drills       %s\n               0 of %d fluent · 0 learning", strings.Repeat("░", (len(e.cat.Drills)+1)/2), len(e.cat.Drills)),
 		"/next starts your first exercise.")
 	lacks(t, out, "Systems", "BY TOPIC", "HOW YOU'RE DOING", "ACTIVITY", "REVIEWS AHEAD", "NEEDS WORK", "\nDRILLS")
 }
 
-// Each level has a bar of the Concepts started, and counts those passed
-// since their latest Reset.
+// Each level has a bar of its exercises, half a column each, green in
+// whole columns for those passed since their Concept's latest Reset, with the Concepts and
+// exercises passed under it.
 func TestStatsProgressByLevel(t *testing.T) {
 	e := statsEnv(t)
 	e.addAt("buffered-vs-unbuffered", attempts.Pass, 3)
+	e.add(e.cat.ForConcept("buffered-vs-unbuffered")[1], attempts.Pass, 3, time.Minute)
 	e.addAt("close-and-range", attempts.Fail, 2)
 	e.addAt("select-default-nil", attempts.Pass, 2)
 	e.addAt("worker-pool", attempts.Partly, 1)
@@ -107,35 +108,24 @@ func TestStatsProgressByLevel(t *testing.T) {
 	out := e.do("/stats")
 	p := section(t, out, "PROGRESS")
 	has(t, p,
-		"Primitives   █░░░░░\n               2 of 6 Concepts · 1 passed",
-		"Patterns     ░░░░░░░░░░░░\n               1 of 12 Concepts · 0 passed",
-		"Composition  ░░░░░░░░░\n               0 of 9 Concepts · 0 passed",
-		fmt.Sprintf("1 of %d fluent · 1 learning", len(e.cat.Drills)),
-		fmt.Sprintf("Exercises    4 of %d seen", len(e.cat.Exercises)))
-	lacks(t, p, "green:") // the colours speak for themselves
-	// A blank line still parts the bars from the Exercises line.
-	if !regexp.MustCompile(`fluent · 1 learning\n\s*\n\s*Exercises`).MatchString(p) {
-		t.Errorf("no blank line before Exercises:\n%s", p)
-	}
+		"Primitives   █░░░░░░░░░░░░░░░░░\n               1 of 6 Concepts passed · 2 of 36 exercises",
+		"Patterns     ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░\n               0 of 12 Concepts passed · 0 of 72 exercises",
+		fmt.Sprintf("Drills       █%s\n               1 of %d fluent · 1 learning", strings.Repeat("░", (len(e.cat.Drills)+1)/2-1), len(e.cat.Drills)))
+	lacks(t, p, "green:", "Exercises") // the colours speak for themselves
 	lacks(t, p, "/next starts")
 }
 
-// A bar takes a cell per Concept or Drill; on a terminal too narrow for
-// the longest, every bar shrinks by the same factor and nothing wraps.
+// A bar takes half a column per exercise or Drill; on a terminal too
+// narrow for the longest, every bar shrinks by the same factor and none
+// wraps.
 func TestStatsBarsScaleToFit(t *testing.T) {
 	e := statsEnv(t)
-	n := len(e.cat.Drills)
-	e.s.SetWidth(2 + 11 + 2 + n)
+	e.s.SetWidth(2 + 11 + 2 + 36)
 	p := section(t, e.do("/stats"), "PROGRESS")
-	has(t, p, "Drills       "+strings.Repeat("░", n)+"\n", "Patterns     "+strings.Repeat("░", 12)+"\n")
-	e.s.SetWidth(2 + 11 + 2 + n/2)
+	has(t, p, "Patterns     "+strings.Repeat("░", 36)+"\n", "Primitives   "+strings.Repeat("░", 18)+"\n")
+	e.s.SetWidth(2 + 11 + 2 + 18)
 	p = section(t, e.do("/stats"), "PROGRESS")
-	has(t, p, "Patterns     "+strings.Repeat("░", (12*(n/2)+n/2)/n)+"\n")
-	for _, line := range strings.Split(p, "\n") {
-		if w := utf8.RuneCountInString(line); w > 2+11+2+n/2 {
-			t.Errorf("%d columns: %s", w, line)
-		}
-	}
+	has(t, p, "Patterns     "+strings.Repeat("░", 18)+"\n", "Primitives   "+strings.Repeat("░", 9)+"\n")
 }
 
 // By Topic merges a Topic's blocks, in curriculum order, leaves out Topics
@@ -341,9 +331,8 @@ func TestStatsDrills(t *testing.T) {
 		name("barrier")+"\n    fluent, due for maintenance · /drill")
 }
 
-// A page with everything on it fits 64 columns (the Progress bars, a cell
-// per Concept or Drill, excepted), never shows an exercise id or title,
-// and doesn't say "clean".
+// A page with everything on it fits 64 columns, never shows an exercise id
+// or title, and doesn't say "clean".
 func TestStatsFitsAndKeepsExercisesHidden(t *testing.T) {
 	e := statsEnv(t)
 	for i, k := range e.cat.Concepts {
@@ -362,12 +351,6 @@ func TestStatsFitsAndKeepsExercisesHidden(t *testing.T) {
 	}
 	out := e.do("/stats")
 	for _, line := range strings.Split(out, "\n") {
-		if strings.Contains(line, "░") || strings.Contains(line, "█") {
-			if n := utf8.RuneCountInString(line); n > 2+11+2+len(e.cat.Drills) {
-				t.Errorf("bar of %d columns: %s", n, line)
-			}
-			continue
-		}
 		if n := utf8.RuneCountInString(line); n > 64 {
 			t.Errorf("%d columns: %s", n, line)
 		}
@@ -408,8 +391,7 @@ func TestStatsAfterPractice(t *testing.T) {
 	e.do("/skip")
 
 	out := e.must("/stats",
-		"Primitives   ░░░░░░\n               1 of 6 Concepts · 0 passed",
-		"Exercises    1 of 3 seen",
+		"Primitives   ░░\n               0 of 6 Concepts passed · 0 of 3 exercises",
 		"···························▪  today",
 		"Streak 1 day",
 		"This week 30 min · last week 0 min",
