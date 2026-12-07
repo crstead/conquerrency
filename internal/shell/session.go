@@ -63,7 +63,7 @@ type Session struct {
 	// finished is the Attempt or Rep just ended, until something else
 	// starts; nil if none.
 	finished *finished
-	// nextRep is the Drill session's next Rep, started by /resume once
+	// nextRep is the Drill session's next Rep, started by /drill once
 	// you're done with the last one's results; nil if none waits.
 	nextRep *pendingRep
 	// cards counts the cards started, so the shell can tell a command
@@ -473,9 +473,10 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 	case "/help":
 		s.help(out)
 	case "/resume":
-		// The full-screen shell brings the card back itself.
-		if p := s.nextRep; p != nil {
-			s.startRep(p.pick, p.done, p.since, out)
+		// The full-screen shell brings the card back itself. A finished
+		// Rep has no card to go back to: /drill starts the next.
+		if s.nextRep != nil {
+			fmt.Fprintln(out, "The Rep is done. /drill starts the next one.")
 		} else if s.active == nil && s.rep == nil && s.paused != nil {
 			s.resumePaused(out)
 		} else if s.active == nil && s.rep == nil {

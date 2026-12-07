@@ -1038,8 +1038,8 @@ func (m *model) submit() tea.Cmd {
 	if strings.TrimSpace(text) == "/edit" {
 		return m.openEditor("")
 	}
-	// /resume goes back to the card without a page of its own; the next
-	// Rep of a Drill session it starts, like /drill.
+	// /resume goes back to the card without a page of its own. With a
+	// Rep waiting, the session says /drill starts it.
 	if strings.TrimSpace(text) == "/resume" && !m.s.RepWaiting() {
 		if m.card == "" {
 			m.notice(noResume)
@@ -1171,22 +1171,26 @@ func (m *model) placeholder() string {
 // canResume reports whether /resume has a card to bring back: one
 // that isn't the page, and no question waiting for its answer.
 func (m *model) canResume() bool {
-	return (m.card != "" && !m.home || m.s.RepWaiting()) && !m.grading && !m.resetting && !m.skipping && !m.askingVerdict
+	return m.card != "" && !m.home && !m.s.RepWaiting() && !m.asking()
 }
 
-// menuItems are the action menu's items: the session's, led by /resume
-// while there's a card that isn't the page. It's Next when a Rep has
-// ended and the next one waits, starting it, and Resume otherwise,
-// bringing the card back as Esc does.
+// asking reports whether a question waits for its answer.
+func (m *model) asking() bool {
+	return m.grading || m.resetting || m.skipping || m.askingVerdict
+}
+
+// menuItems are the action menu's items: the session's, led by Next
+// (/drill) when a Rep has ended and the next one waits, or by Resume
+// (/resume) while there's a card that isn't the page, bringing it back
+// as Esc does.
 func (m *model) menuItems() []Action {
-	if !m.canResume() {
-		return m.actions
+	switch {
+	case m.s.RepWaiting() && !m.asking():
+		return append([]Action{{Label: "Next", Line: "/drill"}}, m.actions...)
+	case m.canResume():
+		return append([]Action{{Label: "Resume", Line: "/resume"}}, m.actions...)
 	}
-	label := "Resume"
-	if m.s.RepWaiting() {
-		label = "Next"
-	}
-	return append([]Action{{Label: label, Line: "/resume"}}, m.actions...)
+	return m.actions
 }
 
 // menuKey handles a key while the action menu has the focus.

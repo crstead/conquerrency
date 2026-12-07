@@ -68,7 +68,7 @@ func TestHelpTabs(t *testing.T) {
 		t.Error("the Guide tab shows the commands")
 	}
 	// The Rep results don't say that /next ends a Drill session, so the Guide does.
-	if flat := strings.Join(strings.Fields(out), " "); !strings.Contains(flat, "`/resume` opens the next one, and `/next` ends the session") {
+	if flat := strings.Join(strings.Fields(out), " "); !strings.Contains(flat, "`/drill` again starts the next, and `/next` ends the session") {
 		t.Error("the Guide doesn't say /next ends a Drill session")
 	}
 	for _, l := range strings.Split(out, "\n") {

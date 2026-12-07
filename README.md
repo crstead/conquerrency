@@ -56,7 +56,7 @@ Your code goes in `workspace/` inside that folder. You can also start `conq` fro
 
 A typical day:
 
-1. **Warm up (optional).** `/drill` starts a Drill session: short Drills, one after another. After each one, `/resume` (Next in the menu) starts the next Drill. When you've had enough, `/next` moves on to an exercise.
+1. **Warm up (optional).** `/drill` starts a Drill session: short Drills, one after another. After each one, `/drill` again (Next in the menu) starts the next. When you've had enough, `/next` moves on to an exercise.
 2. **Get an exercise.** `/next` gives what's due: a Review if there is one, otherwise the next new Concept.
 3. **Work on it** in your editor, in `workspace/<id>/`. `/check` runs the checks, and `/run` runs your code so you can watch it.
 4. **Explain your reasoning** to the Tutor. Anything you type that isn't a command goes to the Tutor.
@@ -75,8 +75,8 @@ If you quit partway through, `conq` picks up where you left off next time.
 |---|---|---|
 | Start | `/next` | the next exercise: a due Review, or a new Concept |
 | | `/practice <topic\|concept>` | an exercise from a Topic or Concept you choose |
-| | `/drill [drill]` | a Drill session, starting at the Drill you name if you name one |
-| While working | `/resume` | back to the exercise's card; after a Drill, the next Drill |
+| | `/drill [drill]` | a Drill session, starting at the Drill you name if you name one; after a Drill, the next one |
+| While working | `/resume` | back to the exercise's card |
 | | `/check` | the checks and hidden tests |
 | | `/run` | run your code |
 | | `/verdict` | end the Attempt and get the Verdict |

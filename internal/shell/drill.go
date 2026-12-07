@@ -492,14 +492,14 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer, next bool) (ok bool)
 	}
 	// Skipping opens on the next card: its "Rep n" says you've moved on.
 	// Otherwise the prompt stays on the Rep just done, so you can ask the
-	// Tutor about it, and /resume starts the next.
+	// Tutor about it, and /drill starts the next.
 	if o == attempts.Skip {
 		s.startRep(picks[0], rs.Done+1, rs.Since, out)
 		return true
 	}
 	s.nextRep = &pendingRep{pick: picks[0], done: rs.Done + 1, since: rs.Since}
 	// /next isn't named here: read as the way on, it ends the session.
-	fmt.Fprintf(out, "\nNext: Rep %d. /resume opens it.\n", rs.Done+2)
+	fmt.Fprintf(out, "\nNext: Rep %d. /drill starts it.\n", rs.Done+2)
 	return true
 }
 
@@ -626,5 +626,5 @@ func firstSessionToday(path string, now time.Time) bool {
 }
 
 // RepWaiting reports whether the Drill session's next Rep waits for
-// /resume to start it.
+// /drill to start it.
 func (s *Session) RepWaiting() bool { return s.nextRep != nil }

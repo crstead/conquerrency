@@ -102,29 +102,34 @@ func TestDrillSessionEndToEnd(t *testing.T) {
 	// The page is about the Rep just done; the next one waits behind Esc.
 	out = e.must("/check", "✓ all checks passed", "Passed, not clean: 1 /check(s) failed first",
 		"Your first pass", "CANONICAL VERSION", "NOTES", "learning, clean on 0 of 3 days",
-		"Next: Rep 2. /resume opens it")
+		"Next: Rep 2. /drill starts it")
 	if strings.Contains(out, "Drill · Wait for N goroutines with WaitGroup.Go (wait-for-all-go)") {
 		t.Error("the next Rep's card follows the results")
 	}
-	// Esc is the way on; /next isn't offered, since it ends the session.
-	if !strings.Contains(out, "Next: Rep 2. /resume opens it.\n") || strings.Contains(out, "/next") {
+	// /drill is the way on; /next isn't offered, since it ends the session.
+	if !strings.Contains(out, "Next: Rep 2. /drill starts it.\n") || strings.Contains(out, "/next") {
 		t.Errorf("the Rep's last line offers /next:\n%s", out[strings.LastIndex(out, "Next: Rep"):])
 	}
-	// The prompt stays on the Rep just done until /resume starts the next.
+	// The prompt stays on the Rep just done until /drill starts the next.
 	if p := e.s.Prompt(); p != "drill/wait-for-all> " || e.s.rep != nil {
 		t.Errorf("after the pass, prompt = %q, Rep = %v", p, e.s.rep)
 	}
 	if _, err := os.Stat(ws); !os.IsNotExist(err) {
 		t.Error("first Rep's workspace not deleted")
 	}
-	e.do("/resume")
+	// /resume has no card to go back to, so it points to /drill.
+	e.must("/resume", "The Rep is done. /drill starts the next one.")
+	if e.s.rep != nil {
+		t.Fatal("/resume started the next Rep")
+	}
+	e.do("/drill")
 	e.mustCard("Drill · Wait for N goroutines with WaitGroup.Go (wait-for-all-go)", "Rep 2")
 	// Open-ended: a third Rep follows the second.
-	e.must("/giveup", "CANONICAL VERSION", "Next: Rep 3. /resume opens it")
+	e.must("/giveup", "CANONICAL VERSION", "Next: Rep 3. /drill starts it")
 	if !e.s.RepWaiting() {
 		t.Fatal("the Drill session stopped after two Reps")
 	}
-	e.do("/resume")
+	e.do("/drill")
 	e.mustCard("Rep 3")
 	reps := e.reps()
 	if len(reps) != 2 {
@@ -160,10 +165,10 @@ func TestDrillSessionOffersEachDrillOnceADay(t *testing.T) {
 		case 0:
 			e.solve()
 			e.do("/check")
-			e.do("/resume")
+			e.do("/drill")
 		case 1:
 			e.do("/giveup")
-			e.do("/resume")
+			e.do("/drill")
 		case 2:
 			e.do("/skip")
 		}
@@ -313,7 +318,7 @@ func TestReference(t *testing.T) {
 	e.do("/drill")
 	e.must("/reference", "shows once you've passed it or given up")
 	e.do("/giveup")
-	e.do("/resume")
+	e.do("/drill")
 	e.must("/reference", "WaitGroup.Go (wait-for-all-go) shows once you've passed it or given up") // the second Rep's Drill
 	e.do("/giveup")
 	e.do("/next") // leaves the session; the third Rep never started
@@ -326,7 +331,7 @@ func TestReferenceDuringARepMakesItNotClean(t *testing.T) {
 	e := drillEnv(t)
 	e.do("/drill")
 	e.do("/giveup") // seen now
-	e.do("/resume")
+	e.do("/drill")
 	e.do("/giveup")
 	e.abandonRep()
 	e.now = now.AddDate(0, 0, 1)
@@ -504,8 +509,8 @@ func TestTutorAfterTheRep(t *testing.T) {
 	if _, turns, _ := e.s.Chat(); len(turns) < 2 || turns[len(turns)-1].text != "Because Wait needs the count first." {
 		t.Errorf("chat = %+v", turns)
 	}
-	// /resume moves on; the Rep after has a chat of its own.
-	e.do("/resume")
+	// /drill moves on; the Rep after has a chat of its own.
+	e.do("/drill")
 	if p := e.s.Prompt(); p != "drill/wait-for-all-go> " {
 		t.Errorf("prompt = %q", p)
 	}

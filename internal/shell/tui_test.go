@@ -597,11 +597,10 @@ func TestOverlayHasNoCounter(t *testing.T) {
 	}
 }
 
-// Ending a Rep with more of the Drill session to come leaves its page alone;
-// After a Rep the next one waits behind /resume: Esc means back, so it
+// After a Rep the next one waits behind /drill: Esc means back, so it
 // leaves the results be, and the hint doesn't offer it. Esc still goes
 // back to the card after a command's page.
-func TestNextRepWaitsBehindResume(t *testing.T) {
+func TestNextRepWaitsBehindDrill(t *testing.T) {
 	e := drillEnv(t)
 	u := newTUI(t, e)
 	u.send("/drill")
@@ -611,7 +610,7 @@ func TestNextRepWaitsBehindResume(t *testing.T) {
 		t.Fatal("Esc after /run didn't go back to the card")
 	}
 	u.send("/giveup")
-	if s := u.transcript(); !strings.Contains(s, "CANONICAL VERSION") || !strings.Contains(s, "Next: Rep 2. /resume opens it.") || strings.Contains(s, "Rep 2 ·") {
+	if s := u.transcript(); !strings.Contains(s, "CANONICAL VERSION") || !strings.Contains(s, "Next: Rep 2. /drill starts it.") || strings.Contains(s, "Rep 2 ·") {
 		t.Error("the page isn't only the Rep just given up")
 	}
 	if bar := u.screenLines()[23]; strings.Contains(bar, "esc card") {
@@ -626,9 +625,9 @@ func TestNextRepWaitsBehindResume(t *testing.T) {
 	if u.m.home {
 		t.Fatal("Esc from a view opened the next Rep")
 	}
-	u.send("/resume")
+	u.send("/drill")
 	if !u.m.home || u.m.vp.YOffset() != 0 {
-		t.Fatal("/resume didn't open the next card at its top")
+		t.Fatal("/drill didn't open the next card at its top")
 	}
 	if first := strings.TrimSpace(u.screenLines()[0]); !strings.Contains(first, "Drill · Wait for N goroutines with WaitGroup.Go (wait-for-all-go)") || !strings.Contains(u.screen(), "Drill session · Rep 2") {
 		t.Errorf("the next card isn't at the top: %q", first)
@@ -680,9 +679,10 @@ func TestGiveUpOpensAtTheTop(t *testing.T) {
 	}
 }
 
-// After a Rep, /resume opens the next card, and the menu offers it first
-// as Next; on a command's page over an open card, it's Resume. With
-// nothing active it says so.
+// After a Rep, /drill opens the next card, and the menu offers it first
+// as Next; /resume, with no card to go back to, isn't offered and points
+// to /drill. On a command's page over an open card, the menu starts with
+// Resume. With nothing active, /resume says so.
 func TestResume(t *testing.T) {
 	e := drillEnv(t)
 	u := newTUI(t, e)
@@ -691,14 +691,27 @@ func TestResume(t *testing.T) {
 		t.Error("/resume offered with the card showing")
 	}
 	u.send("/giveup")
-	if !strings.Contains(u.transcript(), "Next: Rep 2. /resume opens it.") {
-		t.Errorf("the Rep's last line doesn't offer /resume:\n%s", u.transcript()[strings.LastIndex(u.transcript(), "Next: Rep"):])
+	if !strings.Contains(u.transcript(), "Next: Rep 2. /drill starts it.") {
+		t.Errorf("the Rep's last line doesn't offer /drill:\n%s", u.transcript()[strings.LastIndex(u.transcript(), "Next: Rep"):])
 	}
-	if items := u.m.menuItems(); items[0].Label != "Next" || items[0].Line != "/resume" {
+	if items := u.m.menuItems(); items[0].Label != "Next" || items[0].Line != "/drill" {
 		t.Errorf("the menu doesn't start with Next: %v", items[0])
 	}
 	if bar := u.screenLines()[23]; !strings.Contains(bar, "Next") {
 		t.Errorf("the action bar lacks Next: %q", bar)
+	}
+	u.m.input.SetValue("/res")
+	if slices.ContainsFunc(u.m.slashMatches(), func(c command) bool { return c.name == "/resume" }) {
+		t.Error("/resume offered with a Rep waiting")
+	}
+	u.m.input.SetValue("/dr")
+	if m := u.m.slashMatches(); len(m) == 0 || m[0].name != "/drill" {
+		t.Errorf("/drill isn't first in the slash menu: %v", m)
+	}
+	u.m.input.SetValue("")
+	u.send("/resume")
+	if u.m.home || !strings.Contains(u.transcript(), "The Rep is done. /drill starts the next one.") {
+		t.Error("/resume with a Rep waiting didn't point to /drill")
 	}
 	u.key(tea.KeyPressMsg{Code: tea.KeyTab}) // the menu, on Next
 	u.key(keyEnter)
