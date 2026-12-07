@@ -48,8 +48,12 @@ type Session struct {
 	// capped (failing checks, no stated reasoning).
 	askingVerdict bool
 	// skipForPick: the map's second Enter asked for the open exercise to
-	// be skipped before the /practice or /drill it sends.
+	// be left before the /practice or /drill it sends: paused if /next
+	// offered it, else skipped.
 	skipForPick bool
+	// paused is the exercise left for a pick from /map, which /next comes
+	// back to; nil if none. Its workspace and chat are kept.
+	paused *active
 
 	chatLog   *chatLog // the chat of the current or last Attempt or Rep
 	chatPopup bool     // replies are read in the chat popup
@@ -173,6 +177,9 @@ func NewSession(o Options) (*Session, error) {
 			ok = false
 		}
 	}
+	if err := s.loadPaused(); err != nil {
+		return nil, err
+	}
 	if ok && st.Drill != "" {
 		k, found := s.catalog.Drill(st.Drill)
 		if !found {
@@ -189,6 +196,26 @@ func NewSession(o Options) (*Session, error) {
 		s.beginChat(ex.Title, st.Transcript)
 	}
 	return s, nil
+}
+
+// loadPaused finds the paused exercise in the workspace root, if any.
+func (s *Session) loadPaused() error {
+	dir, st, ok, err := workspace.Paused(s.root)
+	if err != nil || !ok {
+		return err
+	}
+	if done, err := s.recorded(st); err != nil {
+		return err
+	} else if done {
+		_ = workspace.Remove(dir)
+		return nil
+	}
+	ex, found := s.catalog.Exercise(st.Exercise)
+	if !found {
+		return fmt.Errorf("%s holds a paused Attempt at unknown exercise %q; delete it to continue", dir, st.Exercise)
+	}
+	s.paused = &active{ex: ex, dir: dir, st: st}
+	return nil
 }
 
 // recorded reports whether the log already holds the Attempt or Rep in
@@ -397,7 +424,7 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 	arg = strings.TrimSpace(arg)
 	if s.skipForPick {
 		s.skipForPick = false
-		if (cmd == "/practice" || cmd == "/drill") && s.active != nil && !s.skipForMap(out) {
+		if (cmd == "/practice" || cmd == "/drill") && s.active != nil && !s.leaveForMap(out) {
 			return false
 		}
 	}
@@ -449,6 +476,8 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 		// The full-screen shell brings the card back itself.
 		if p := s.nextRep; p != nil {
 			s.startRep(p.pick, p.done, p.since, out)
+		} else if s.active == nil && s.rep == nil && s.paused != nil {
+			s.resumePaused(out)
 		} else if s.active == nil && s.rep == nil {
 			fmt.Fprintln(out, noResume)
 		}
@@ -495,6 +524,10 @@ func (s *Session) next(out io.Writer) {
 	if s.refuseIfActive(out) {
 		return
 	}
+	if s.paused != nil {
+		s.resumePaused(out)
+		return
+	}
 	h, ok := s.history(out)
 	if !ok {
 		return
@@ -509,7 +542,7 @@ func (s *Session) next(out io.Writer) {
 		}
 		return
 	}
-	s.start(p, p.Reason == schedule.DueReview, out)
+	s.start(p, p.Reason == schedule.DueReview, true, out)
 	if p.Reason == schedule.UnmetPrerequisite {
 		waiting, _ := s.catalog.Concept(p.For)
 		k, _ := s.catalog.Concept(p.Concept)
@@ -540,7 +573,7 @@ func (s *Session) practice(arg string, out io.Writer) {
 		fmt.Fprintf(out, "No exercises yet for %q.\n", arg)
 		return
 	}
-	s.start(p, false, out) // the learner chose the Concept, so it stays named
+	s.start(p, false, false, out) // the learner chose the Concept, so it stays named
 }
 
 // match finds Concepts by Topic or Concept id or title: exact first, then
@@ -580,10 +613,16 @@ func (s *Session) listCurriculum(out io.Writer) {
 }
 
 // start begins an Attempt at the exercise picked; hide keeps its Concept
-// hidden until the Verdict, for a Review /next offers (ADR 0008).
-func (s *Session) start(p schedule.Pick, hide bool, out io.Writer) {
+// hidden until the Verdict, for a Review /next offers (ADR 0008), and
+// scheduled says /next offered it, so leaving it from /map pauses it. A
+// pick of the paused exercise resumes it.
+func (s *Session) start(p schedule.Pick, hide, scheduled bool, out io.Writer) {
+	if s.paused != nil && s.paused.ex.ID == p.Exercise {
+		s.resumePaused(out)
+		return
+	}
 	ex, _ := s.catalog.Exercise(p.Exercise)
-	st := workspace.State{Exercise: ex.ID, Concept: ex.Concept, Started: s.now(), HideConcept: hide}
+	st := workspace.State{Exercise: ex.ID, Concept: ex.Concept, Started: s.now(), HideConcept: hide, Scheduled: scheduled}
 	dir, err := workspace.Create(s.root, ex.Workspace(), st)
 	if err != nil {
 		fmt.Fprintln(out, "Can't create the workspace:", err)
@@ -1345,6 +1384,54 @@ func (s *Session) skip(out io.Writer) {
 	}
 }
 
+// leaveForMap leaves the open exercise for a pick from the map: it's
+// paused if /next offered it, else skipped. It reports whether the
+// exercise was left.
+func (s *Session) leaveForMap(out io.Writer) bool {
+	if s.pausesForMap() {
+		return s.pause(out)
+	}
+	return s.skipForMap(out)
+}
+
+// pausesForMap reports whether leaving the open exercise for a pick from
+// the map pauses it rather than skipping it.
+func (s *Session) pausesForMap() bool {
+	return s.active != nil && s.active.st.Scheduled && s.paused == nil
+}
+
+// pause sets the open exercise aside, its workspace and chat kept, with
+// one line saying so; /next comes back to it. Nothing is recorded until
+// it ends. It reports whether the exercise was paused.
+func (s *Session) pause(out io.Writer) bool {
+	a := s.active
+	a.st.Paused = true
+	if err := workspace.Save(a.dir, a.st); err != nil {
+		a.st.Paused = false
+		fmt.Fprintln(out, "Can't pause the exercise:", err)
+		return false
+	}
+	s.paused, s.active = a, nil
+	fmt.Fprintln(out, s.text.muted(a.ex.ID+" paused; /next comes back to it."))
+	return true
+}
+
+// resumePaused makes the paused exercise the open one again and shows its
+// card.
+func (s *Session) resumePaused(out io.Writer) {
+	a := s.paused
+	a.st.Paused = false
+	if err := workspace.Save(a.dir, a.st); err != nil {
+		a.st.Paused = true
+		fmt.Fprintln(out, "Can't resume the paused exercise:", err)
+		return
+	}
+	s.paused, s.active = nil, a
+	s.leaveFinished()
+	s.beginChat(a.ex.Title, a.st.Transcript)
+	s.describe("Paused · started "+a.st.Started.Format("Mon 2 Jan 15:04"), out)
+}
+
 // skipForMap ends the open exercise as a skip marked switched, for a pick
 // from the map, with one line saying so. It reports whether the exercise
 // ended.
@@ -1427,6 +1514,9 @@ func (s *Session) overview() string {
 		}
 	}
 	var parts []string
+	if s.paused != nil {
+		parts = append(parts, "an exercise is paused (/next comes back to it)")
+	}
 	switch {
 	case due > 0:
 		parts = append(parts, reviewsDue(due))

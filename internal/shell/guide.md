@@ -49,6 +49,7 @@ A **Clean rep** passes on the first `/check`. A Drill is **Fluent** after Clean 
 
 ## Skip, Give up, Reset
 
+- Picking something else from `/map` while an exercise `/next` gave you is open **pauses** it: nothing is recorded, your code and chat are kept, and `/next` comes back to it first. One you picked yourself is skipped instead.
 - `/skip` moves on without penalty. On an exercise it asks first, because your code is deleted and there's no undo.
 - `/giveup` shows the answer and counts as a fail. On a Drill, it means the Rep isn't clean.
 - `/reset <concept>` starts a Concept over from scratch, without replaying exercises you saw recently.

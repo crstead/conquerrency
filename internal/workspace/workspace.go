@@ -88,7 +88,12 @@ type State struct {
 	ConceptShown bool `json:"concept_shown,omitempty"`
 	// WhatIf is the What-if the Tutor posed on a repeat, once it has.
 	WhatIf *tutor.WhatIf `json:"what_if,omitempty"`
-	Rep    RepState      `json:"rep,omitzero"`
+	// Scheduled: /next offered the exercise, so leaving it for a pick
+	// from /map pauses it rather than ending it.
+	Scheduled bool `json:"scheduled,omitempty"`
+	// Paused: left for a pick from /map; /next comes back to it.
+	Paused bool     `json:"paused,omitempty"`
+	Rep    RepState `json:"rep,omitzero"`
 }
 
 // RepState is what a Rep in progress needs beyond an Attempt's state.
@@ -154,8 +159,19 @@ func Save(dir string, st State) error {
 	return os.Rename(tmp, filepath.Join(dir, stateFile))
 }
 
-// Active finds an Attempt or Rep left in progress under root, if any.
+// Active finds an Attempt or Rep left in progress under root, if any; a
+// paused Attempt doesn't count.
 func Active(root string) (dir string, st State, ok bool, err error) {
+	return find(root, false)
+}
+
+// Paused finds the paused Attempt under root, if any.
+func Paused(root string) (dir string, st State, ok bool, err error) {
+	return find(root, true)
+}
+
+// find finds the Attempt or Rep under root that's paused or not, as asked.
+func find(root string, paused bool) (dir string, st State, ok bool, err error) {
 	entries, err := os.ReadDir(root)
 	if errors.Is(err, os.ErrNotExist) {
 		return "", st, false, nil
@@ -175,12 +191,15 @@ func Active(root string) (dir string, st State, ok bool, err error) {
 		if err != nil {
 			return "", st, false, err
 		}
+		st = State{}
 		if err := json.Unmarshal(data, &st); err != nil {
 			return "", st, false, fmt.Errorf("%s: %w", d, err)
 		}
-		return d, st, true, nil
+		if st.Paused == paused {
+			return d, st, true, nil
+		}
 	}
-	return "", st, false, nil
+	return "", State{}, false, nil
 }
 
 // Code returns the learner's files: everything except go.mod, go.sum, the

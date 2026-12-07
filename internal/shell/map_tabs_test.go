@@ -476,11 +476,11 @@ func switchedFrom(t *testing.T, e *env, id string) bool {
 	})
 }
 
-// With an exercise open, a first Enter on a Drill only asks: the map
-// stays open, nothing changes, and the panel says a second Enter skips the
-// exercise; moving on clears it. A second Enter skips the exercise and
-// starts the Rep.
-func TestMapDrillSkipsTheExerciseOnSecondEnter(t *testing.T) {
+// With an exercise /next offered open, a first Enter on a Drill only
+// asks: the map stays open, nothing changes, and the panel says a second
+// Enter pauses the exercise; moving on clears it. A second Enter pauses
+// the exercise, recording nothing, and starts the Rep.
+func TestMapDrillPausesTheExerciseOnSecondEnter(t *testing.T) {
 	e := drillEnv(t)
 	u := newTUI(t, e)
 	u.send("/next")
@@ -494,7 +494,7 @@ func TestMapDrillSkipsTheExerciseOnSecondEnter(t *testing.T) {
 	if e.s.rep != nil || e.s.active == nil || e.s.active.ex.ID != id {
 		t.Fatal("the first Enter changed what's in progress")
 	}
-	ask := "Enter again to skip " + id + " and start this · Esc cancels"
+	ask := "Enter again to pause " + id + " and start this · Esc cancels"
 	if panel := strings.Join(u.m.ovPanel, "\n"); !strings.Contains(panel, ask) {
 		t.Errorf("the panel doesn't ask:\n%s", panel)
 	}
@@ -511,20 +511,25 @@ func TestMapDrillSkipsTheExerciseOnSecondEnter(t *testing.T) {
 	if e.s.active != nil || e.s.rep == nil || e.s.rep.k.ID != drill {
 		t.Fatalf("the second Enter didn't start a Rep of %s", drill)
 	}
-	if !switchedFrom(t, e, id) {
-		t.Errorf("%s wasn't recorded as a switched skip", id)
+	if e.s.paused == nil || e.s.paused.ex.ID != id {
+		t.Fatalf("%s wasn't paused", id)
 	}
-	if !strings.Contains(u.transcript(), id+" skipped; no effect on your schedule.") {
-		t.Errorf("no line says the exercise was skipped:\n%s", u.transcript())
+	if skipped(t, e, id) {
+		t.Errorf("%s was recorded as a skip", id)
+	}
+	if !strings.Contains(u.transcript(), id+" paused; /next comes back to it.") {
+		t.Errorf("no line says the exercise was paused:\n%s", u.transcript())
 	}
 }
 
-// With an exercise open, Enter on a Concept asks the same way, and a
-// second Enter skips the exercise and practises the Concept.
-func TestMapConceptSkipsTheExerciseOnSecondEnter(t *testing.T) {
+// With an exercise you picked yourself open, Enter on a Concept asks the
+// same way, and a second Enter skips the exercise, as a switch, and
+// practises the Concept.
+func TestMapConceptSkipsAPickedExerciseOnSecondEnter(t *testing.T) {
 	e := drillEnv(t)
 	u := newTUI(t, e)
-	u.send("/next")
+	first, _ := e.cat.Exercise("enqueue-all")
+	u.send("/practice " + first.Concept)
 	id := e.s.active.ex.ID
 	// Another Concept with an exercise in this catalog.
 	var concept string
@@ -555,6 +560,12 @@ func TestMapConceptSkipsTheExerciseOnSecondEnter(t *testing.T) {
 	}
 	if !switchedFrom(t, e, id) {
 		t.Errorf("%s wasn't recorded as a switched skip", id)
+	}
+	if e.s.paused != nil {
+		t.Errorf("%s was paused, though you picked it yourself", id)
+	}
+	if !strings.Contains(u.transcript(), id+" skipped; no effect on your schedule.") {
+		t.Errorf("no line says the exercise was skipped:\n%s", u.transcript())
 	}
 }
 

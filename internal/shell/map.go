@@ -323,7 +323,11 @@ func (s *Session) MapConfirm() bool {
 // skipAsk is the panel's question when Enter is pressed on a row with an
 // exercise open.
 func (s *Session) skipAsk() string {
-	return "Enter again to skip " + s.active.ex.ID + " and start this · Esc cancels"
+	verb := "skip "
+	if s.pausesForMap() {
+		verb = "pause "
+	}
+	return "Enter again to " + verb + s.active.ex.ID + " and start this · Esc cancels"
 }
 
 // MapCancel drops a pending "practise anyway?" question, reporting
@@ -395,6 +399,12 @@ func (s *Session) roadmap(out io.Writer) {
 		top = s.drillBar(states, width)
 	default:
 		top = s.conceptBar(h, width)
+	}
+	if s.paused != nil {
+		if top != "" {
+			top += "\n"
+		}
+		top += s.pausedLine(width, st)
 	}
 	ms.head = 0
 	if top != "" {
@@ -479,6 +489,23 @@ func (ms *mapState) bestMatch(ids, titles []string) string {
 		}
 	}
 	return id
+}
+
+// pausedLine says an exercise is paused: its Concept, unless it's a
+// Review whose Concept is hidden (ADR 0008).
+func (s *Session) pausedLine(width int, st mapStyler) string {
+	what, sep, title := "Review", "", ""
+	if !s.paused.hidden() {
+		k, _ := s.catalog.Concept(s.paused.ex.Concept)
+		what, sep, title = "Exercise", " - ", k.Title
+	}
+	rest := " · /next comes back to it"
+	room := width - ansi.StringWidth("Paused: "+what+sep+rest)
+	if ansi.StringWidth(title) > room {
+		title = ansi.Truncate(title, max(room, 8), "…")
+	}
+	line := st(boldStyle, "Paused:") + " " + st(boldStyle, what) + sep + title + st(mutedStyle, rest)
+	return ansi.Truncate(line, width, "…")
 }
 
 // nowLine says what's in progress: what, in bold, then " - " and title if

@@ -142,3 +142,25 @@ func TestFindUnmarkedWorkspace(t *testing.T) {
 		t.Errorf("marked, empty: Find = %s, want %s", got, root)
 	}
 }
+
+// A paused Attempt isn't the one in progress: Active passes over it and
+// Paused finds it, each with its own state.
+func TestActiveAndPaused(t *testing.T) {
+	root := t.TempDir()
+	files := check.Files{"main.go": []byte("package main\n")}
+	if _, err := Create(root, files, State{Exercise: "a-paused", Paused: true, Scheduled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok, err := Active(root); err != nil || ok {
+		t.Fatalf("Active found the paused Attempt (ok %v, err %v)", ok, err)
+	}
+	if _, err := Create(root, files, State{Drill: "b-rep"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, st, ok, err := Active(root); err != nil || !ok || st.Drill != "b-rep" || st.Exercise != "" {
+		t.Errorf("Active = %+v, %v, %v; want the Rep alone", st, ok, err)
+	}
+	if _, st, ok, err := Paused(root); err != nil || !ok || st.Exercise != "a-paused" || st.Drill != "" {
+		t.Errorf("Paused = %+v, %v, %v; want the paused Attempt alone", st, ok, err)
+	}
+}

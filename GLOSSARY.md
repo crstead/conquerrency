@@ -116,6 +116,10 @@ _Avoid_: Repetition, revision
 Starting a Concept over: from a Reset on, the Concept counts as not started and its Mastery is rebuilt from scratch, while its earlier Attempts stay in the history.
 _Avoid_: Clear, wipe, forget
 
+**Paused exercise**:
+An exercise `/next` offered that you left for something picked from the map; nothing is recorded, your code and chat are kept, and `/next` comes back to it before anything else.
+_Avoid_: Suspended, parked
+
 **Skip**:
 Abandoning the active Exercise or Drill without penalty; recorded but not counted as a fail.
 _Avoid_: Abandon, pass (in the card-game sense)
