@@ -82,9 +82,9 @@ func TestStatsProgressBeforeAnything(t *testing.T) {
 	out := e.do("/stats")
 	p := section(t, out, "PROGRESS")
 	has(t, p,
-		"Primitives   ░░░░░░░░░░░░░░░░░░\n               0 of 6 Concepts passed · 0 of 36 exercises",
-		"Patterns     ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░\n               0 of 12 Concepts passed · 0 of 72 exercises",
-		"Composition  ░░░░░░░░░░░░░░░░░░░░░░░░░░░\n               0 of 9 Concepts passed · 0 of 54 exercises",
+		"Primitives   ░░░░░░░░░░░░░░░░░░\n               0 of 36 exercises · 0 of 6 Concepts passed",
+		"Patterns     ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░\n               0 of 72 exercises · 0 of 12 Concepts passed",
+		"Composition  ░░░░░░░░░░░░░░░░░░░░░░░░░░░\n               0 of 54 exercises · 0 of 9 Concepts passed",
 		fmt.Sprintf("Drills       %s\n               0 of %d fluent · 0 learning", strings.Repeat("░", (len(e.cat.Drills)+1)/2), len(e.cat.Drills)),
 		"/next starts your first exercise.")
 	lacks(t, out, "Systems", "BY TOPIC", "HOW YOU'RE DOING", "ACTIVITY", "REVIEWS AHEAD", "NEEDS WORK", "\nDRILLS")
@@ -108,8 +108,8 @@ func TestStatsProgressByLevel(t *testing.T) {
 	out := e.do("/stats")
 	p := section(t, out, "PROGRESS")
 	has(t, p,
-		"Primitives   █░░░░░░░░░░░░░░░░░\n               1 of 6 Concepts passed · 2 of 36 exercises",
-		"Patterns     ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░\n               0 of 12 Concepts passed · 0 of 72 exercises",
+		"Primitives   █░░░░░░░░░░░░░░░░░\n               2 of 36 exercises · 1 of 6 Concepts passed",
+		"Patterns     ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░\n               0 of 72 exercises · 0 of 12 Concepts passed",
 		fmt.Sprintf("Drills       █%s\n               1 of %d fluent · 1 learning", strings.Repeat("░", (len(e.cat.Drills)+1)/2-1), len(e.cat.Drills)))
 	lacks(t, p, "green:", "Exercises") // the colours speak for themselves
 	lacks(t, p, "/next starts")
@@ -391,7 +391,7 @@ func TestStatsAfterPractice(t *testing.T) {
 	e.do("/skip")
 
 	out := e.must("/stats",
-		"Primitives   ░░\n               0 of 6 Concepts passed · 0 of 3 exercises",
+		"Primitives   ░░\n               0 of 3 exercises · 0 of 6 Concepts passed",
 		"···························▪  today",
 		"Streak 1 day",
 		"This week 30 min · last week 0 min",

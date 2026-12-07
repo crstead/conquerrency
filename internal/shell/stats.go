@@ -163,8 +163,8 @@ func percent(n, total int) int {
 	return int(math.Round(100 * float64(n) / float64(total)))
 }
 
-// progress: per level, a bar of the exercises passed, and the Concepts
-// and exercises passed (since the Concept's latest Reset); then the
+// progress: per level, a bar of the exercises passed, and the exercises
+// and Concepts passed (since the Concept's latest Reset); then the
 // Drills. Always shown.
 func (p *statsPage) progress() {
 	s := p.s
@@ -207,7 +207,7 @@ func (p *statsPage) progress() {
 			}
 		}
 		if n > 0 {
-			rows = append(rows, row{name, xPassed, xs, fmt.Sprintf("%d of %d Concepts passed · %d of %d exercises", passed, n, xPassed, xs)})
+			rows = append(rows, row{name, xPassed, xs, fmt.Sprintf("%d of %d exercises · %d of %d Concepts passed", xPassed, xs, passed, n)})
 		}
 	}
 	if len(p.states) > 0 {
