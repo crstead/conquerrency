@@ -80,6 +80,9 @@ type Input struct {
 	// WhatIf is the What-if posed in this Attempt, if any, for the Verdict
 	// to judge.
 	WhatIf *WhatIf
+	// Finished says how the Attempt or Rep ended, once it has: the Tutor
+	// may then discuss the answer freely (Say only). "" while it goes on.
+	Finished string
 }
 
 // WhatIf is one question that changes a single thing about the setup and
@@ -94,7 +97,16 @@ type WhatIf struct {
 // What-if is owed, the reply may end with one; SplitWhatIf separates it.
 func (t *Tutor) Say(ctx context.Context, c *Conversation, in Input, msg string) (string, error) {
 	body := "<learner_message>\n" + msg + "\n</learner_message>"
-	if in.WhatIfOwed {
+	if in.Finished != "" {
+		// A conversation keeps the instructions it started with, so the
+		// lifted rules go with every message too.
+		over, err := render("finished.md", finishedData(in))
+		if err != nil {
+			return "", err
+		}
+		body = "<attempt_over>\n" + over + "</attempt_over>\n\n" + body
+	}
+	if in.WhatIfOwed && in.Finished == "" {
 		owed, err := render("whatif_owed.md", nil)
 		if err != nil {
 			return "", err
@@ -254,6 +266,7 @@ func systemPrompt(in Input) (string, error) {
 			"Title": k.Title, "Concept": in.ConceptTitle, "Spec": strings.TrimSpace(k.Spec),
 			"Given": sortedFiles(k.Starter), "Canonical": sortedFiles(k.Canonical),
 			"Notes": strings.TrimSpace(k.Notes), "Tests": sortedFiles(k.Tests),
+			"Finished": finishedData(in),
 		})
 	}
 	return render("system.md", systemData(in))
@@ -265,7 +278,8 @@ func systemData(in Input) map[string]any {
 		"Kind": string(e.Kind), "Title": e.Title, "Concept": in.ConceptTitle, "Difficulty": e.Difficulty,
 		"Prompt": strings.TrimSpace(e.Prompt), "Given": sortedFiles(e.Workspace()),
 		"Explanation": strings.TrimSpace(e.Explanation),
-		"HideConcept": in.HideConcept, "Repeat": in.Repeat,
+		"HideConcept": in.HideConcept && in.Finished == "", "Repeat": in.Repeat && in.Finished == "",
+		"Finished": finishedData(in),
 	}
 	if e.Kind == exercise.Construction {
 		d["Solution"] = sortedFiles(e.ReferenceFiles())
@@ -274,6 +288,17 @@ func systemData(in Input) map[string]any {
 		d["Tests"] = sortedFiles(e.Probe)
 	}
 	return d
+}
+
+// finishedData fills finished.md; nil while the Attempt or Rep goes on.
+func finishedData(in Input) map[string]any {
+	if in.Finished == "" {
+		return nil
+	}
+	if in.Drill != nil {
+		return map[string]any{"What": "Rep", "Outcome": in.Finished, "Answer": "Canonical version and its notes"}
+	}
+	return map[string]any{"What": "Attempt", "Outcome": in.Finished, "Answer": "Reference solution, the expected answer, the explanation and the Rubric", "Exercise": true}
 }
 
 func render(name string, data any) (string, error) {

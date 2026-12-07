@@ -642,6 +642,9 @@ func TestNextRepWaitsBehindResume(t *testing.T) {
 	// /skip with a Rep waiting opens the one after on its own card.
 	u.send("/giveup")
 	u.send("/skip")
+	if !u.m.home || !strings.Contains(u.screen(), "Drill session · Rep 4") {
+		t.Error("/skip with a Rep waiting didn't open the one after on its card")
+	}
 	u.send("/run")
 	u.key(keyEsc)
 	if !u.m.home {

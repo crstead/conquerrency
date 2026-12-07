@@ -190,11 +190,11 @@ type model struct {
 	unseen  bool // output arrived while scrolled up
 	home    bool // the page is the card (or the start), as Esc shows it
 
-	// A command that may start an exercise or a Rep, and the prompt
-	// before it: when the prompt changes, the page opens on the new card.
-	starting   bool
-	toTop      bool // the command's page opens at its top, not its end
-	lastPrompt string
+	// A command that may start an exercise or a Rep, and the count of
+	// cards started before it: when it starts one, the page opens on it.
+	starting  bool
+	toTop     bool // the command's page opens at its top, not its end
+	lastCards int
 
 	// The exercise card or a view (/map, /stats, /help), shown over the
 	// transcript.
@@ -227,6 +227,9 @@ type model struct {
 	// askingVerdict: at /verdict's question about a capped Verdict.
 	askingVerdict bool
 	inRep         bool // a Drill Rep is in progress, not an exercise
+	// finished: an Attempt or Rep has just ended, and messages still go
+	// to its chat.
+	finished bool
 
 	// openEditor opens $EDITOR on a message; a field for the tests.
 	openEditor func(text string) tea.Cmd
@@ -396,7 +399,7 @@ func (m *model) newPage() {
 // did start (see doneMsg). /giveup and /check can start the next Rep too,
 // but they show what you need to read first: the Canonical version, the
 // check results.
-var startsCard = map[string]bool{"/next": true, "/practice": true, "/drill": true, "/skip": true}
+var startsCard = map[string]bool{"/next": true, "/practice": true, "/drill": true, "/skip": true, "/resume": true}
 
 // opensAtTop are the commands whose page you read from the start, however
 // long: /giveup shows the Reference solution or Canonical version.
@@ -440,7 +443,6 @@ func (m *model) goHome() bool {
 	m.vp.GotoTop()
 	m.scrolled()
 	m.home = true
-	m.s.CardShown()
 	return true
 }
 
@@ -659,7 +661,7 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		m.refresh()
 		m.setPrompt()
 		// /skip's question isn't a card: it stays on its page.
-		if m.starting && m.card != "" && m.s.Prompt() != m.lastPrompt && m.s.Prompt() != skipPrompt {
+		if m.starting && m.card != "" && m.s.Cards() != m.lastCards && m.s.Prompt() != skipPrompt {
 			m.openOnCard()
 		}
 		m.starting = false
@@ -735,9 +737,8 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			if cmd, ok := m.slashKey(msg); ok {
 				return cmd
 			}
-			// Esc on a command's page goes back to the card; not
-			// forward to a Rep waiting behind the last one's results.
-			if msg.String() == "esc" && m.input.Value() == "" && !m.s.RepWaiting() && m.goHome() {
+			// Esc on a command's page goes back to the card.
+			if msg.String() == "esc" && m.input.Value() == "" && m.goHome() {
 				return nil
 			}
 		}
@@ -1037,9 +1038,9 @@ func (m *model) submit() tea.Cmd {
 	if strings.TrimSpace(text) == "/edit" {
 		return m.openEditor("")
 	}
-	// /resume goes back to the card, or on to the next Rep, without a
-	// page of its own.
-	if strings.TrimSpace(text) == "/resume" {
+	// /resume goes back to the card without a page of its own; the next
+	// Rep of a Drill session it starts, like /drill.
+	if strings.TrimSpace(text) == "/resume" && !m.s.RepWaiting() {
 		if m.card == "" {
 			m.notice(noResume)
 		} else {
@@ -1049,7 +1050,7 @@ func (m *model) submit() tea.Cmd {
 	}
 	// A message goes to the chat, which shows it and the reply: the page
 	// behind stays as it is.
-	if !strings.HasPrefix(strings.TrimSpace(line), "/") && !m.grading && !m.resetting && !m.skipping && !m.askingVerdict && m.card != "" {
+	if !strings.HasPrefix(strings.TrimSpace(line), "/") && !m.grading && !m.resetting && !m.skipping && !m.askingVerdict && (m.card != "" || m.finished) {
 		m.pending = line
 		m.openChat()
 		m.input.Blur()
@@ -1063,7 +1064,7 @@ func (m *model) submit() tea.Cmd {
 	cmd, _, _ := strings.Cut(strings.TrimSpace(line), " ")
 	// A yes to /skip's question starts the next exercise.
 	yes := strings.EqualFold(cmd, "y") || strings.EqualFold(cmd, "yes")
-	m.starting, m.lastPrompt = startsCard[cmd] || prompt == skipPrompt && yes, prompt
+	m.starting, m.lastCards = startsCard[cmd] || prompt == skipPrompt && yes, m.s.Cards()
 	m.toTop = opensAtTop[cmd]
 	m.input.Blur()
 	return m.start(line)
@@ -1123,6 +1124,7 @@ func (m *model) refresh() {
 	m.skipping = m.s.Prompt() == skipPrompt
 	m.askingVerdict = m.s.Prompt() == verdictPrompt
 	m.inRep = strings.HasPrefix(m.s.Prompt(), "drill/")
+	m.finished = m.s.Finished()
 	m.input.Placeholder = m.placeholder()
 	m.chatTitle, m.chatTurns, m.chatOK = m.s.Chat()
 	m.pending = ""
@@ -1169,13 +1171,13 @@ func (m *model) placeholder() string {
 // canResume reports whether /resume has a card to bring back: one
 // that isn't the page, and no question waiting for its answer.
 func (m *model) canResume() bool {
-	return m.card != "" && !m.home && !m.grading && !m.resetting && !m.skipping && !m.askingVerdict
+	return (m.card != "" && !m.home || m.s.RepWaiting()) && !m.grading && !m.resetting && !m.skipping && !m.askingVerdict
 }
 
 // menuItems are the action menu's items: the session's, led by /resume
 // while there's a card that isn't the page. It's Next when a Rep has
-// ended and the next one waits, and Resume otherwise, bringing the card
-// back as Esc does.
+// ended and the next one waits, starting it, and Resume otherwise,
+// bringing the card back as Esc does.
 func (m *model) menuItems() []Action {
 	if !m.canResume() {
 		return m.actions
@@ -1357,10 +1359,7 @@ func (m *model) menuBar() string {
 		hint = "esc close · pgup/pgdn scroll"
 	case m.card != "" && !m.home:
 		hint = "tab menu · esc card · ctrl+t chat"
-		if m.s.RepWaiting() {
-			hint = "tab menu · ctrl+t chat" // Esc doesn't go forward
-		}
-	case m.card != "":
+	case m.card != "" || m.finished && m.chatOK:
 		hint = "tab menu · ctrl+t chat · pgup/pgdn scroll"
 	}
 	room := max(m.width-1, 10) - ansi.StringWidth(hint) - 2

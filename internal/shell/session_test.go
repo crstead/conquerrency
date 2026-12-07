@@ -617,3 +617,40 @@ func TestCardShowsTheWorkspaceRelative(t *testing.T) {
 	k.do("/drill")
 	k.mustCard("`workspace/")
 }
+
+// After the Attempt ends the prompt stays on its exercise, and messages
+// still go to the Tutor, which may now discuss the answer, until another
+// starts.
+func TestTutorAfterTheAttempt(t *testing.T) {
+	b := &scripted{replies: []string{"Because the channel is unbuffered."}}
+	e := withTutor(t, b)
+	e.do("/next")
+	e.must("/giveup", "Questions about it still go to the Tutor.", "/next for the next exercise.")
+	if p := e.s.Prompt(); p != "enqueue-all> " {
+		t.Errorf("prompt = %q", p)
+	}
+	e.must("why does it block?", "tutor: Because the channel is unbuffered.")
+	if !strings.Contains(b.prompts[0], "<attempt_over>") || !strings.Contains(b.prompts[0], "the learner gave up") {
+		t.Errorf("the message didn't say the Attempt is over:\n%s", b.prompts[0])
+	}
+	if !strings.Contains(b.systems[0], "The rules that kept the answer back no longer apply") || strings.Contains(b.systems[0], "(never reveal)") {
+		t.Error("the instructions still keep the answer back")
+	}
+	if a := e.attempts(); len(a) != 1 || len(a[0].Transcript) != 0 {
+		t.Fatalf("the chat after the Attempt changed its record: %+v", a)
+	}
+	if out := e.do("/practice buffered-vs-unbuffered"); e.s.active == nil || e.s.finished != nil {
+		t.Errorf("/practice didn't leave the Attempt that ended:\n%s", out)
+	}
+}
+
+// Without a Tutor, a message after the Attempt sends nothing.
+func TestNoTutorAfterTheAttempt(t *testing.T) {
+	e := newEnv(t)
+	e.do("/next")
+	out := e.do("/giveup")
+	if strings.Contains(out, "still go to the Tutor") {
+		t.Error("offers a Tutor there isn't")
+	}
+	e.must("why?", "nothing was sent")
+}

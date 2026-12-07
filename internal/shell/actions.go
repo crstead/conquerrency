@@ -284,7 +284,7 @@ func (s *Session) Actions() []Action {
 		)
 	}
 	var a []Action
-	if s.drillsReady() > 0 {
+	if s.drillsReady() > 0 && s.nextRep == nil { // the shell offers Next
 		a = append(a, Action{Label: "Drill session", Line: "/drill"})
 	}
 	return append(a, []Action{

@@ -56,9 +56,31 @@ type Session struct {
 
 	mapState mapState // the roadmap's highlight
 	helpTab  int      // /help's tab, Guide or Commands, kept for the session
-	// repWaiting: a Rep ended and the next one started behind its
-	// results; only /resume opens its card, since Esc means back.
-	repWaiting bool
+	// finished is the Attempt or Rep just ended, until something else
+	// starts; nil if none.
+	finished *finished
+	// nextRep is the Drill session's next Rep, started by /resume once
+	// you're done with the last one's results; nil if none waits.
+	nextRep *pendingRep
+	// cards counts the cards started, so the shell can tell a command
+	// started one.
+	cards int
+}
+
+// finished is an Attempt or Rep that has ended with a pass, a give-up or
+// a Verdict. The prompt stays on it, and the Tutor can still be asked
+// about it, the answer no longer kept back.
+type finished struct {
+	prompt string
+	in     tutor.Input // Finished set; Transcript is the chat so far
+	conv   tutor.Conversation
+}
+
+// pendingRep is a Rep picked to come next in the Drill session.
+type pendingRep struct {
+	pick  schedule.RepPick
+	done  int
+	since time.Time
 }
 
 type active struct {
@@ -322,6 +344,8 @@ func (s *Session) Prompt() string {
 		return "drill/" + s.rep.k.ID + "> "
 	case s.active != nil:
 		return s.active.ex.ID + "> "
+	case s.finished != nil:
+		return s.finished.prompt
 	}
 	return "conq> "
 }
@@ -396,6 +420,14 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 	case "/verdict":
 		s.verdict(ctx, out, false)
 	case "/skip":
+		if p := s.nextRep; p != nil && s.active == nil {
+			// The Rep waiting is declined unseen, so the one after opens.
+			s.startRep(p.pick, p.done, p.since, io.Discard)
+			if s.rep != nil {
+				s.endRep(attempts.Skip, out, true)
+			}
+			return false
+		}
 		s.askSkip(out)
 	case "/giveup":
 		s.giveUp(out)
@@ -415,7 +447,9 @@ func (s *Session) Handle(ctx context.Context, line string, out io.Writer) (quit 
 		s.help(out)
 	case "/resume":
 		// The full-screen shell brings the card back itself.
-		if s.active == nil && s.rep == nil {
+		if p := s.nextRep; p != nil {
+			s.startRep(p.pick, p.done, p.since, out)
+		} else if s.active == nil && s.rep == nil {
 			fmt.Fprintln(out, noResume)
 		}
 	case "/quit", "/exit":
@@ -556,6 +590,7 @@ func (s *Session) start(p schedule.Pick, hide bool, out io.Writer) {
 		return
 	}
 	s.active = &active{ex: ex, dir: dir, st: st}
+	s.leaveFinished()
 	s.beginChat(ex.Title, nil)
 	switch p.Reason {
 	case schedule.DueReview:
@@ -655,6 +690,10 @@ func (s *Session) howToFinish() string {
 }
 
 func (s *Session) chat(ctx context.Context, text string, out io.Writer) {
+	if s.active == nil && s.finished != nil {
+		s.finishedChat(ctx, text, out)
+		return
+	}
 	if !s.requireActive(out) {
 		return
 	}
@@ -1175,10 +1214,17 @@ func (s *Session) end(o attempts.Outcome, how ending, code check.Files, out io.W
 		s.mdBlock(out, md)
 	}
 
+	in := s.tutorInput()
 	if err := workspace.Remove(a.dir); err != nil {
 		fmt.Fprintln(out, "Couldn't delete the workspace:", err)
 	}
 	s.active = nil
+	s.finished = nil
+	if o != attempts.Skip {
+		in.Code, in.HideConcept, in.Repeat, in.WhatIf = code, false, false, nil
+		in.Finished = exerciseEnding(o, how)
+		s.finished = &finished{prompt: a.ex.ID + "> ", in: in, conv: a.st.Tutor}
+	}
 
 	if h, ok := s.history(out); ok && o != attempts.Skip {
 		if st, ok := schedule.Masteries(h)[a.ex.Concept]; ok {
@@ -1192,8 +1238,62 @@ func (s *Session) end(o attempts.Outcome, how ending, code check.Files, out io.W
 	if ov := s.overview(); ov != "" {
 		fmt.Fprintln(out, s.text.muted(ov))
 	}
+	s.askOn(out)
 	fmt.Fprintln(out, "/next for the next exercise.")
 }
+
+// exerciseEnding says how an Attempt ended, for the Tutor.
+func exerciseEnding(o attempts.Outcome, how ending) string {
+	switch {
+	case o == attempts.GiveUp:
+		return "the learner gave up, and has been shown the Reference solution, explanation and key points"
+	case how.selfGraded:
+		return "the learner graded it themselves: " + string(o)
+	}
+	return "your Verdict was " + string(o)
+}
+
+// askOn says the Tutor can still be asked about what just finished.
+func (s *Session) askOn(out io.Writer) {
+	if s.tutor != nil && s.finished != nil {
+		fmt.Fprintln(out, s.text.muted("Questions about it still go to the Tutor."))
+	}
+}
+
+// leaveFinished forgets the Attempt or Rep that finished, and any Rep
+// waiting, as something else starts.
+func (s *Session) leaveFinished() {
+	s.finished, s.nextRep = nil, nil
+	s.cards++
+}
+
+// finishedChat sends a message about the Attempt or Rep that finished to
+// the Tutor. The chat isn't recorded: the Attempt or Rep already is.
+func (s *Session) finishedChat(ctx context.Context, text string, out io.Writer) {
+	f := s.finished
+	if s.tutor == nil {
+		s.chatNote(out, "(No Tutor, so nothing was sent. /tutor picks one.)")
+		return
+	}
+	in := f.in
+	f.in.Transcript = append(f.in.Transcript, attempts.Message{Role: "learner", Text: text, At: s.now()})
+	s.chatTurn("learner", text)
+	reply, err := s.tutor.Say(ctx, &f.conv, in, text)
+	if err != nil {
+		s.tutorFailed(out, err, "")
+		return
+	}
+	f.in.Transcript = append(f.in.Transcript, attempts.Message{Role: "tutor", Text: reply, At: s.now()})
+	s.chatTurn("tutor", reply)
+	s.tutorReply(reply, out)
+}
+
+// Finished reports whether an Attempt or Rep has just finished, so
+// messages still go to its chat.
+func (s *Session) Finished() bool { return s.active == nil && s.rep == nil && s.finished != nil }
+
+// Cards counts the cards started this session.
+func (s *Session) Cards() int { return s.cards }
 
 // skipPrompt is the prompt while /skip waits for a yes or no.
 const skipPrompt = "skip? "

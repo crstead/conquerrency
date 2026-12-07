@@ -138,3 +138,14 @@ func TestEmptyChatSaysWhatItsFor(t *testing.T) {
 		t.Errorf("Drill chat:\n%s", sc)
 	}
 }
+
+// After a give-up a message still opens the chat, for the Attempt just
+// ended.
+func TestChatPopupAfterTheAttempt(t *testing.T) {
+	u, _ := chatTUI(t, "It blocks on the unbuffered send.")
+	u.send("/giveup")
+	u.send("why did it hang?")
+	if !u.m.chat || !strings.Contains(u.screen(), "It blocks on the unbuffered send.") {
+		t.Fatal("the message after the give-up didn't go to the chat")
+	}
+}

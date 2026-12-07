@@ -110,15 +110,21 @@ func TestDrillSessionEndToEnd(t *testing.T) {
 	if !strings.Contains(out, "Next: Rep 2. /resume opens it.\n") || strings.Contains(out, "/next") {
 		t.Errorf("the Rep's last line offers /next:\n%s", out[strings.LastIndex(out, "Next: Rep"):])
 	}
-	e.mustCard("Drill · Wait for N goroutines with WaitGroup.Go (wait-for-all-go)", "Rep 2")
+	// The prompt stays on the Rep just done until /resume starts the next.
+	if p := e.s.Prompt(); p != "drill/wait-for-all> " || e.s.rep != nil {
+		t.Errorf("after the pass, prompt = %q, Rep = %v", p, e.s.rep)
+	}
 	if _, err := os.Stat(ws); !os.IsNotExist(err) {
 		t.Error("first Rep's workspace not deleted")
 	}
+	e.do("/resume")
+	e.mustCard("Drill · Wait for N goroutines with WaitGroup.Go (wait-for-all-go)", "Rep 2")
 	// Open-ended: a third Rep follows the second.
 	e.must("/giveup", "CANONICAL VERSION", "Next: Rep 3. /resume opens it")
-	if e.s.rep == nil {
+	if !e.s.RepWaiting() {
 		t.Fatal("the Drill session stopped after two Reps")
 	}
+	e.do("/resume")
 	e.mustCard("Rep 3")
 	reps := e.reps()
 	if len(reps) != 2 {
@@ -154,8 +160,10 @@ func TestDrillSessionOffersEachDrillOnceADay(t *testing.T) {
 		case 0:
 			e.solve()
 			e.do("/check")
+			e.do("/resume")
 		case 1:
 			e.do("/giveup")
+			e.do("/resume")
 		case 2:
 			e.do("/skip")
 		}
@@ -277,7 +285,7 @@ func TestCleanFirstRepIsFluentAndMaintenanceComesBack(t *testing.T) {
 	e.do("/drill")
 	e.solve()
 	e.must("/check", "Clean rep", "fluent now; maintenance Tue 24 Nov (in 7 days)", "Next: Rep 2")
-	e.do("/skip")
+	e.do("/skip") // the Rep waiting, unseen
 	if r := e.reps()[0]; !r.Clean || r.Checks != 1 {
 		t.Fatalf("rep = %+v", r)
 	}
@@ -305,9 +313,10 @@ func TestReference(t *testing.T) {
 	e.do("/drill")
 	e.must("/reference", "shows once you've passed it or given up")
 	e.do("/giveup")
+	e.do("/resume")
 	e.must("/reference", "WaitGroup.Go (wait-for-all-go) shows once you've passed it or given up") // the second Rep's Drill
 	e.do("/giveup")
-	e.do("/next") // leaves the session, skipping the third Rep
+	e.do("/next") // leaves the session; the third Rep never started
 	e.abandon()
 	// A skipped Drill has nothing to show, so the last one is the second.
 	e.must("/reference", "Wait for N goroutines with WaitGroup.Go (wait-for-all-go)", "CANONICAL VERSION")
@@ -317,6 +326,7 @@ func TestReferenceDuringARepMakesItNotClean(t *testing.T) {
 	e := drillEnv(t)
 	e.do("/drill")
 	e.do("/giveup") // seen now
+	e.do("/resume")
 	e.do("/giveup")
 	e.abandonRep()
 	e.now = now.AddDate(0, 0, 1)
@@ -419,9 +429,10 @@ func TestDrillSessionHintOnTheDaysFirstSession(t *testing.T) {
 	}
 }
 
-// abandonRep ends any Rep in progress without recording it.
+// abandonRep ends any Rep in progress, or waiting, without recording it.
 func (e *env) abandonRep() {
 	e.t.Helper()
+	e.s.nextRep = nil // never started, so nothing to abandon
 	if e.s.rep == nil {
 		return
 	}
@@ -463,5 +474,43 @@ func TestTaskActionsKeepMap(t *testing.T) {
 		if !strings.Contains(bar, " Map ") {
 			t.Errorf("%s: Map doesn't fit on the bar at 80 columns: %q", name, bar)
 		}
+	}
+}
+
+// After a pass or a give-up the prompt stays on the Rep just done, and
+// messages still go to the Tutor about it, with the answer no longer
+// kept back; the Rep is recorded already, so they don't change it.
+func TestTutorAfterTheRep(t *testing.T) {
+	b := &scripted{replies: []string{"Because Wait needs the count first.", "It's the same either way."}}
+	e := drillEnv(t)
+	e.b = b
+	e.s = e.open()
+	e.do("/drill")
+	e.solve()
+	e.must("/check", "Clean rep", "Questions about it still go to the Tutor.", "Next: Rep 2")
+	if p := e.s.Prompt(); p != "drill/wait-for-all> " {
+		t.Errorf("prompt = %q", p)
+	}
+	e.must("why Add before go?", "tutor: Because Wait needs the count first.")
+	if !strings.Contains(b.prompts[0], "<attempt_over>") || !strings.Contains(b.prompts[0], "the learner passed the checks") {
+		t.Errorf("the message didn't say the Rep is over:\n%s", b.prompts[0])
+	}
+	if !strings.Contains(b.systems[0], "The rules that kept the answer back no longer apply") || strings.Contains(b.systems[0], "only if asked for outright") {
+		t.Error("the instructions still keep the answer back")
+	}
+	if r := e.reps(); len(r) != 1 || !r[0].Clean || r[0].Tutored {
+		t.Fatalf("reps = %+v", r)
+	}
+	if _, turns, _ := e.s.Chat(); len(turns) < 2 || turns[len(turns)-1].text != "Because Wait needs the count first." {
+		t.Errorf("chat = %+v", turns)
+	}
+	// /resume moves on; the Rep after has a chat of its own.
+	e.do("/resume")
+	if p := e.s.Prompt(); p != "drill/wait-for-all-go> " {
+		t.Errorf("prompt = %q", p)
+	}
+	e.must("and here?", "won't be clean", "tutor: It's the same either way.")
+	if strings.Contains(b.prompts[1], "<attempt_over>") {
+		t.Error("the next Rep's message said it's over")
 	}
 }

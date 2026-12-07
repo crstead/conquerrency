@@ -107,6 +107,10 @@ func (s *Session) drillSession(id string, out io.Writer) {
 		s.pickDrill(id, out)
 		return
 	}
+	if p := s.nextRep; p != nil {
+		s.startRep(p.pick, p.done, p.since, out)
+		return
+	}
 	states, ok := s.drillStates(out)
 	if !ok {
 		return
@@ -224,7 +228,6 @@ func nextMaintenance(states []schedule.DrillState) time.Time {
 // session came before it, which offers Drills skipped from since on no
 // more.
 func (s *Session) startRep(p schedule.RepPick, done int, since time.Time, out io.Writer) {
-	s.repWaiting = false // set again by the caller when this one waits behind results
 	k, ok := s.catalog.Drill(p.Drill)
 	if !ok {
 		fmt.Fprintf(out, "No Drill %q.\n", p.Drill)
@@ -241,6 +244,7 @@ func (s *Session) startRep(p schedule.RepPick, done int, since time.Time, out io
 		return
 	}
 	s.rep = &rep{k: k, dir: dir, st: st}
+	s.leaveFinished()
 	s.beginChat(drillName(k), nil)
 	s.describeDrill("", out)
 }
@@ -449,12 +453,19 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer, next bool) (ok bool)
 	case attempts.GiveUp:
 		s.mdBlock(out, canonical(r.k))
 	}
+	in := s.repTutorInput()
 	if err := workspace.Remove(r.dir); err != nil {
 		fmt.Fprintln(out, "Couldn't delete the workspace:", err)
 	}
 	s.rep = nil
+	s.finished = nil
 	if o != attempts.Skip {
 		s.lastDrill = r.k.ID // a skipped Drill has nothing for /reference
+		in.Finished = "the learner passed the checks"
+		if o == attempts.GiveUp {
+			in.Finished = "the learner gave up, and has been shown the Canonical version and its notes"
+		}
+		s.finished = &finished{prompt: "drill/" + r.k.ID + "> ", in: in, conv: r.st.Tutor}
 	}
 
 	after, ok := s.drillStates(out)
@@ -463,6 +474,7 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer, next bool) (ok bool)
 	}
 	if o != attempts.Skip {
 		fmt.Fprintf(out, "\nRecorded. %s: %s.\n", drillName(r.k), s.standing(drillState(before, r.k.ID), drillState(after, r.k.ID)))
+		s.askOn(out)
 	}
 	if !next {
 		return true
@@ -479,18 +491,15 @@ func (s *Session) endRep(o attempts.Outcome, out io.Writer, next bool) (ok bool)
 		return true
 	}
 	// Skipping opens on the next card: its "Rep n" says you've moved on.
-	// Otherwise the page stays on the Rep just done, and Esc (the card
-	// page) shows the next one.
+	// Otherwise the prompt stays on the Rep just done, so you can ask the
+	// Tutor about it, and /resume starts the next.
 	if o == attempts.Skip {
 		s.startRep(picks[0], rs.Done+1, rs.Since, out)
 		return true
 	}
-	s.startRep(picks[0], rs.Done+1, rs.Since, io.Discard)
-	if s.rep != nil {
-		s.repWaiting = true
-		// /next isn't named here: read as the way on, it ends the session.
-		fmt.Fprintf(out, "\nNext: Rep %d. /resume opens it.\n", rs.Done+2)
-	}
+	s.nextRep = &pendingRep{pick: picks[0], done: rs.Done + 1, since: rs.Since}
+	// /next isn't named here: read as the way on, it ends the session.
+	fmt.Fprintf(out, "\nNext: Rep %d. /resume opens it.\n", rs.Done+2)
 	return true
 }
 
@@ -616,9 +625,6 @@ func firstSessionToday(path string, now time.Time) bool {
 	return true
 }
 
-// RepWaiting reports whether a Rep has started behind the last one's
-// results, its card not shown yet: /resume opens it, Esc doesn't.
-func (s *Session) RepWaiting() bool { return s.repWaiting && s.rep != nil }
-
-// CardShown records that the card is the page again.
-func (s *Session) CardShown() { s.repWaiting = false }
+// RepWaiting reports whether the Drill session's next Rep waits for
+// /resume to start it.
+func (s *Session) RepWaiting() bool { return s.nextRep != nil }

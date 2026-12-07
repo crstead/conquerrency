@@ -45,6 +45,7 @@ func TestDrillPick(t *testing.T) {
 	}
 	// When the picked Rep ends, the Drill session goes on.
 	e.do("/giveup")
+	e.do("/resume")
 	if e.s.rep == nil || e.s.rep.k.ID == "fan-in" {
 		t.Fatal("the Drill session didn't go on after the picked Rep")
 	}
@@ -112,6 +113,7 @@ func TestDrillPickKeepsDeclinesOnly(t *testing.T) {
 	}
 	e.do("/drill " + pick)
 	e.do("/giveup")
+	e.do("/resume")
 	if e.s.rep == nil || e.s.rep.k.ID != switched {
 		t.Fatalf("after the pick the session offers %v, not %s, the Drill switched from", e.s.rep, switched)
 	}
