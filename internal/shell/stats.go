@@ -87,15 +87,11 @@ func (s *Session) stats(out io.Writer) {
 
 func (p *statsPage) section(name string) {
 	if p.started {
-		fmt.Fprintln(p.out)
+		fmt.Fprint(p.out, "\n\n") // sections stand further apart than the blank lines inside them
 	}
 	p.started = true
 	fmt.Fprintln(p.out, p.s.text.sectionLabel(name, 0))
 }
-
-// blockGap sets Progress's blocks (Concepts, Drills, and the line on
-// where you stand) further apart than the bars inside them.
-const blockGap = "\n\n"
 
 // subheading names a block inside a section: wheat and bold on a
 // terminal, plain off one.
@@ -256,7 +252,7 @@ func (p *statsPage) progress() {
 			return
 		}
 		if heading == "Drills" && len(concepts) > 0 {
-			fmt.Fprint(p.out, blockGap)
+			fmt.Fprintln(p.out)
 		}
 		p.line("%s", p.subheading(heading))
 		for i, r := range rows {
@@ -272,7 +268,7 @@ func (p *statsPage) progress() {
 	rows := append(concepts, drills...)
 	if len(p.masteries) == 0 {
 		if len(rows) > 0 {
-			fmt.Fprint(p.out, blockGap)
+			fmt.Fprintln(p.out)
 		}
 		p.line("No Concepts started yet (%d to go).", len(s.catalog.Concepts))
 		if s.active == nil && s.rep == nil && !seen {

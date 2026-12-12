@@ -77,9 +77,11 @@ func section(t *testing.T, page, heading string) string {
 		if j < 0 {
 			return rest
 		}
-		i += j + 2
-		if i < len(rest) && rest[i] != ' ' && rest[i] != '\n' {
-			return rest[:i-2]
+		end := i + j
+		for i = end + 1; i < len(rest) && rest[i] == '\n'; i++ {
+		}
+		if i < len(rest) && rest[i] != ' ' {
+			return rest[:end]
 		}
 	}
 }
@@ -94,12 +96,12 @@ func TestStatsProgressBeforeAnything(t *testing.T) {
 		"    Patterns     ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░\n                 0 of 72 exercises · 0 of 12 Concepts passed",
 		"    Composition  ░░░░░░░░░░░░░░░░░░░░░░░░░░░\n                 0 of 54 exercises · 0 of 9 Concepts passed",
 		"  Concepts\n    Primitives",
-		"0 of 9 Concepts passed\n\n\n  Drills\n    Primitives",
+		"0 of 9 Concepts passed\n\n  Drills\n    Primitives",
 		"0 of 6 Concepts passed\n\n    Patterns",
 		"0 learning\n\n    Patterns",
 		e.drillBar(exercise.GroupPrimitive, 0, 0),
 		e.drillBar(exercise.GroupPattern, 0, 0),
-		"0 learning\n\n\n  No Concepts started yet",
+		"0 learning\n\n  No Concepts started yet",
 		"/next starts your first exercise.")
 	lacks(t, out, "Systems", "BY TOPIC", "HOW YOU'RE DOING", "ACTIVITY", "REVIEWS AHEAD", "NEEDS WORK", "\nDRILLS")
 }
@@ -364,7 +366,10 @@ func TestStatsDrills(t *testing.T) {
 	e.addRep("wait-for-all", attempts.Pass, true, 2) // learning, 1 day
 	e.addRep("close-once", attempts.GiveUp, false, 0)
 	e.addRep("barrier", attempts.Pass, true, 9) // fluent at once, due after 7 days
-	d := section(t, e.do("/stats"), "DRILLS")
+	page := e.do("/stats")
+	has(t, page, "\n\n\nACTIVITY\n", "\n\n\nDRILLS\n") // two blank lines between sections
+	lacks(t, page, "\n\n\n\n")
+	d := section(t, page, "DRILLS")
 	name := func(id string) string { k, _ := e.cat.Drill(id); return drillName(k) }
 	has(t, d,
 		name("wait-for-all")+"\n    passed first try on 1 of 3 days · next one counts today\n\n  "+name("close-once"),
