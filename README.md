@@ -111,7 +111,7 @@ On `/map`, **←/→** switch tabs, **/** finds a Concept or Drill by name, and 
 - the check defaults
 - whether the mouse is captured
 
-To print an example config, run `conq config`. Your history is a log in `~/.local/share/conquerrency/` that's only ever added to.
+To print an example config, run `conq config`. Your history is an append-only log in `~/.local/share/conquerrency/`.
 
 ## Development
 
