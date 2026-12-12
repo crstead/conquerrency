@@ -287,7 +287,7 @@ func TestStatsActivity(t *testing.T) {
 	has(t, a,
 		"▪·················▪▪······▪▪  today",
 		"Streak 2 days",
-		"This week 2 h 20 min · last week 45 min",
+		"This week: 2 h 20 min · last week: 45 min",
 		"Average 40 min a graded Attempt (last 30 days)")
 }
 
@@ -368,7 +368,7 @@ func TestStatsDrills(t *testing.T) {
 	e.addRep("barrier", attempts.Pass, true, 9) // fluent at once, due after 7 days
 	page := e.do("/stats")
 	has(t, page, "\n\n\nACTIVITY\n", "\n\n\nDRILLS\n") // two blank lines between sections
-	has(t, page, "Streak 1 day\n\n  This week") // the streak apart from the time spent
+	has(t, page, "Streak 1 day\n\n  This week:") // the streak apart from the time spent
 	lacks(t, page, "\n\n\n\n")
 	d := section(t, page, "DRILLS")
 	name := func(id string) string { k, _ := e.cat.Drill(id); return drillName(k) }
@@ -441,7 +441,7 @@ func TestStatsAfterPractice(t *testing.T) {
 		"    Primitives   ░░\n                 0 of 3 exercises · 0 of 6 Concepts passed",
 		"···························▪  today",
 		"Streak 1 day",
-		"This week 30 min · last week 0 min",
+		"This week: 30 min · last week: 0 min",
 		"Outcomes    1 gave up",
 		"Start N goroutines and wait for them (wait-for-all)\n    passed first try on 0 of 3 days · next one counts tomorrow",
 		"1 of the last 1 Attempts failed · last: give up",
@@ -450,5 +450,5 @@ func TestStatsAfterPractice(t *testing.T) {
 
 	// Two days on, the streak has lapsed and the day has moved along.
 	e.now = e.now.AddDate(0, 0, 2)
-	e.must("/stats", "·························▪··  today", "No streak", "This week 30 min")
+	e.must("/stats", "·························▪··  today", "No streak", "This week: 30 min")
 }
