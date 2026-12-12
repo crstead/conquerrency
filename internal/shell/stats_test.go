@@ -94,12 +94,12 @@ func TestStatsProgressBeforeAnything(t *testing.T) {
 		"    Patterns     ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░\n                 0 of 72 exercises · 0 of 12 Concepts passed",
 		"    Composition  ░░░░░░░░░░░░░░░░░░░░░░░░░░░\n                 0 of 54 exercises · 0 of 9 Concepts passed",
 		"  Concepts\n    Primitives",
-		"0 of 9 Concepts passed\n\n  Drills\n    Primitives",
+		"0 of 9 Concepts passed\n\n\n  Drills\n    Primitives",
 		"0 of 6 Concepts passed\n\n    Patterns",
 		"0 learning\n\n    Patterns",
 		e.drillBar(exercise.GroupPrimitive, 0, 0),
 		e.drillBar(exercise.GroupPattern, 0, 0),
-		"0 learning\n\n  No Concepts started yet",
+		"0 learning\n\n\n  No Concepts started yet",
 		"/next starts your first exercise.")
 	lacks(t, out, "Systems", "BY TOPIC", "HOW YOU'RE DOING", "ACTIVITY", "REVIEWS AHEAD", "NEEDS WORK", "\nDRILLS")
 }
