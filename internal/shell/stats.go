@@ -234,6 +234,9 @@ func (p *statsPage) progress() {
 		p.line("%-11s  %s", "", r.text)
 	}
 	if len(p.masteries) == 0 {
+		if len(rows) > 0 {
+			fmt.Fprintln(p.out)
+		}
 		p.line("No Concepts started yet (%d to go).", len(s.catalog.Concepts))
 		if s.active == nil && s.rep == nil && !seen {
 			p.line("%s", s.text.muted("/next starts your first exercise."))
@@ -676,7 +679,15 @@ func (p *statsPage) drills() {
 		return
 	}
 	p.section("Drills")
+	first := true
+	entry := func() {
+		if !first {
+			fmt.Fprintln(p.out)
+		}
+		first = false
+	}
 	for _, st := range learning {
+		entry()
 		next := "today"
 		if !st.Last.Before(p.today) {
 			next = "tomorrow"
@@ -685,6 +696,7 @@ func (p *statsPage) drills() {
 		p.line("  passed first try on %d of %d days · next one counts %s", st.CleanDays, schedule.FluentDays, next)
 	}
 	for _, st := range due {
+		entry()
 		p.line("%s", name(st.ID))
 		p.line("  fluent, due for maintenance · /drill")
 	}

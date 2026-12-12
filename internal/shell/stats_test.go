@@ -70,10 +70,18 @@ func section(t *testing.T, page, heading string) string {
 	if !ok {
 		t.Fatalf("no %s section:\n%s", heading, page)
 	}
-	if i := strings.Index(rest, "\n\n"); i >= 0 {
-		rest = rest[:i]
+	// A blank line can sit inside a section; the next heading is the
+	// first unindented line after one.
+	for i := 0; ; {
+		j := strings.Index(rest[i:], "\n\n")
+		if j < 0 {
+			return rest
+		}
+		i += j + 2
+		if i < len(rest) && rest[i] != ' ' && rest[i] != '\n' {
+			return rest[:i-2]
+		}
 	}
-	return rest
 }
 
 // Progress is always there; the other sections only with something to show.
@@ -86,6 +94,7 @@ func TestStatsProgressBeforeAnything(t *testing.T) {
 		"Patterns     ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░\n               0 of 72 exercises · 0 of 12 Concepts passed",
 		"Composition  ░░░░░░░░░░░░░░░░░░░░░░░░░░░\n               0 of 54 exercises · 0 of 9 Concepts passed",
 		fmt.Sprintf("Drills       %s\n               0 of %d fluent · 0 learning", strings.Repeat("░", (len(e.cat.Drills)+1)/2), len(e.cat.Drills)),
+		"0 learning\n\n  No Concepts started yet",
 		"/next starts your first exercise.")
 	lacks(t, out, "Systems", "BY TOPIC", "HOW YOU'RE DOING", "ACTIVITY", "REVIEWS AHEAD", "NEEDS WORK", "\nDRILLS")
 }
@@ -326,7 +335,7 @@ func TestStatsDrills(t *testing.T) {
 	d := section(t, e.do("/stats"), "DRILLS")
 	name := func(id string) string { k, _ := e.cat.Drill(id); return drillName(k) }
 	has(t, d,
-		name("wait-for-all")+"\n    passed first try on 1 of 3 days · next one counts today",
+		name("wait-for-all")+"\n    passed first try on 1 of 3 days · next one counts today\n\n  "+name("close-once"),
 		name("close-once")+"\n    passed first try on 0 of 3 days · next one counts tomorrow",
 		name("barrier")+"\n    fluent, due for maintenance · /drill")
 }
