@@ -523,6 +523,7 @@ func (p *statsPage) activity() {
 	} else {
 		p.line("No streak")
 	}
+	fmt.Fprintln(p.out)
 	p.line("This week %s · last week %s", minutes(thisWeek), minutes(lastWeek))
 	if t := p.tally(p.now.AddDate(0, 0, -statsWindow), p.now.AddDate(100, 0, 0)); t.graded > 0 {
 		p.line("Average %s a graded Attempt (last %d days)", minutes(t.spent/time.Duration(t.graded)), statsWindow)
