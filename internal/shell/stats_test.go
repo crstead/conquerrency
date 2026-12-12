@@ -90,18 +90,22 @@ func TestStatsProgressBeforeAnything(t *testing.T) {
 	out := e.do("/stats")
 	p := section(t, out, "PROGRESS")
 	has(t, p,
-		"Primitives   ░░░░░░░░░░░░░░░░░░\n               0 of 36 exercises · 0 of 6 Concepts passed",
-		"Patterns     ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░\n               0 of 72 exercises · 0 of 12 Concepts passed",
-		"Composition  ░░░░░░░░░░░░░░░░░░░░░░░░░░░\n               0 of 54 exercises · 0 of 9 Concepts passed",
-		fmt.Sprintf("Drills       %s\n               0 of %d fluent · 0 learning", strings.Repeat("░", (len(e.cat.Drills)+1)/2), len(e.cat.Drills)),
+		"    Primitives   ░░░░░░░░░░░░░░░░░░\n                 0 of 36 exercises · 0 of 6 Concepts passed",
+		"    Patterns     ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░\n                 0 of 72 exercises · 0 of 12 Concepts passed",
+		"    Composition  ░░░░░░░░░░░░░░░░░░░░░░░░░░░\n                 0 of 54 exercises · 0 of 9 Concepts passed",
+		"  Concepts\n    Primitives",
+		"0 of 9 Concepts passed\n\n  Drills\n    Primitives",
+		e.drillBar(exercise.GroupPrimitive, 0, 0),
+		e.drillBar(exercise.GroupPattern, 0, 0),
 		"0 learning\n\n  No Concepts started yet",
 		"/next starts your first exercise.")
 	lacks(t, out, "Systems", "BY TOPIC", "HOW YOU'RE DOING", "ACTIVITY", "REVIEWS AHEAD", "NEEDS WORK", "\nDRILLS")
 }
 
-// Each level has a bar of its exercises, half a column each, green in
-// whole columns for those passed since their Concept's latest Reset, with the Concepts and
-// exercises passed under it.
+// Under Concepts each level has a bar of its exercises, half a column
+// each, green in whole columns for those passed since their Concept's
+// latest Reset, with the exercises and Concepts passed under it; under
+// Drills each group has a bar of its Drills.
 func TestStatsProgressByLevel(t *testing.T) {
 	e := statsEnv(t)
 	e.addAt("buffered-vs-unbuffered", attempts.Pass, 3)
@@ -117,11 +121,37 @@ func TestStatsProgressByLevel(t *testing.T) {
 	out := e.do("/stats")
 	p := section(t, out, "PROGRESS")
 	has(t, p,
-		"Primitives   █░░░░░░░░░░░░░░░░░\n               2 of 36 exercises · 1 of 6 Concepts passed",
-		"Patterns     ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░\n               0 of 72 exercises · 0 of 12 Concepts passed",
-		fmt.Sprintf("Drills       █%s\n               1 of %d fluent · 1 learning", strings.Repeat("░", (len(e.cat.Drills)+1)/2-1), len(e.cat.Drills)))
+		"    Primitives   █░░░░░░░░░░░░░░░░░\n                 2 of 36 exercises · 1 of 6 Concepts passed",
+		"    Patterns     ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░\n                 0 of 72 exercises · 0 of 12 Concepts passed",
+		e.drillBar(exercise.GroupPrimitive, 1, 1))
 	lacks(t, p, "green:", "Exercises") // the colours speak for themselves
 	lacks(t, p, "/next starts")
+}
+
+// drillBar is the Progress row for a group of Drills, all of them
+// learning or fluent, the fluent ones first.
+func (e *env) drillBar(group string, fluent, learning int) string {
+	label, n := "Patterns", e.inGroup(group)
+	if group == exercise.GroupPrimitive {
+		label = "Primitives"
+	}
+	full := 0
+	if fluent > 0 {
+		full = max(fluent/2, 1) // a few fluent, so one column at least
+	}
+	return fmt.Sprintf("    %-11s  %s%s\n%s%d of %d fluent · %d learning",
+		label, strings.Repeat("█", full), strings.Repeat("░", (n+1)/2-full), strings.Repeat(" ", 17), fluent, n, learning)
+}
+
+// inGroup is how many Drills are in group.
+func (e *env) inGroup(group string) int {
+	n := 0
+	for _, k := range e.cat.Drills {
+		if k.Group == group {
+			n++
+		}
+	}
+	return n
 }
 
 // A bar takes half a column per exercise or Drill; on a terminal too
@@ -129,12 +159,12 @@ func TestStatsProgressByLevel(t *testing.T) {
 // wraps.
 func TestStatsBarsScaleToFit(t *testing.T) {
 	e := statsEnv(t)
-	e.s.SetWidth(2 + 11 + 2 + 36)
+	e.s.SetWidth(4 + 11 + 2 + 36)
 	p := section(t, e.do("/stats"), "PROGRESS")
-	has(t, p, "Patterns     "+strings.Repeat("░", 36)+"\n", "Primitives   "+strings.Repeat("░", 18)+"\n")
-	e.s.SetWidth(2 + 11 + 2 + 18)
+	has(t, p, "    Patterns     "+strings.Repeat("░", 36)+"\n", "    Primitives   "+strings.Repeat("░", 18)+"\n")
+	e.s.SetWidth(4 + 11 + 2 + 18)
 	p = section(t, e.do("/stats"), "PROGRESS")
-	has(t, p, "Patterns     "+strings.Repeat("░", 18)+"\n", "Primitives   "+strings.Repeat("░", 9)+"\n")
+	has(t, p, "    Patterns     "+strings.Repeat("░", 18)+"\n", "    Primitives   "+strings.Repeat("░", 9)+"\n")
 }
 
 // By Topic merges a Topic's blocks, in curriculum order, leaves out Topics
@@ -400,7 +430,7 @@ func TestStatsAfterPractice(t *testing.T) {
 	e.do("/skip")
 
 	out := e.must("/stats",
-		"Primitives   ░░\n               0 of 3 exercises · 0 of 6 Concepts passed",
+		"    Primitives   ░░\n                 0 of 3 exercises · 0 of 6 Concepts passed",
 		"···························▪  today",
 		"Streak 1 day",
 		"This week 30 min · last week 0 min",

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/lipgloss/v2"
+
 	"github.com/crstead/conquerrency/internal/attempts"
 	"github.com/crstead/conquerrency/internal/exercise"
 	"github.com/crstead/conquerrency/internal/schedule"
@@ -31,7 +33,7 @@ const (
 	statsWidth = 64
 	// barIndent is the columns before a Progress bar: the indent and the
 	// label.
-	barIndent = 2 + 11 + 2
+	barIndent = 4 + 11 + 2
 	// minBarCells is the fewest columns the longest Progress bar shrinks
 	// to on a narrow terminal.
 	minBarCells = 12
@@ -89,6 +91,15 @@ func (p *statsPage) section(name string) {
 	}
 	p.started = true
 	fmt.Fprintln(p.out, p.s.text.sectionLabel(name, 0))
+}
+
+// subheading names a block inside a section: wheat and bold on a
+// terminal, plain off one.
+func (p *statsPage) subheading(name string) string {
+	if !p.s.text.styled.Load() {
+		return name
+	}
+	return lipgloss.NewStyle().Foreground(headingColor).Bold(true).Render(name)
 }
 
 func (p *statsPage) line(format string, args ...any) {
@@ -163,9 +174,10 @@ func percent(n, total int) int {
 	return int(math.Round(100 * float64(n) / float64(total)))
 }
 
-// progress: per level, a bar of the exercises passed, and the exercises
-// and Concepts passed (since the Concept's latest Reset); then the
-// Drills. Always shown.
+// progress, in two blocks: Concepts, per level a bar of the exercises
+// passed, and the exercises and Concepts passed (since the Concept's
+// latest Reset); then Drills, per group a bar of the Drills fluent.
+// Always shown.
 func (p *statsPage) progress() {
 	s := p.s
 	p.section("Progress")
@@ -188,7 +200,7 @@ func (p *statsPage) progress() {
 		done, n int
 		text    string
 	}
-	var rows []row
+	var concepts, drills []row
 	for i, name := range exercise.Levels {
 		n, passed, xs, xPassed := 0, 0, 0, 0
 		for _, k := range s.catalog.Concepts {
@@ -207,12 +219,16 @@ func (p *statsPage) progress() {
 			}
 		}
 		if n > 0 {
-			rows = append(rows, row{name, xPassed, xs, fmt.Sprintf("%d of %d exercises · %d of %d Concepts passed", xPassed, xs, passed, n)})
+			concepts = append(concepts, row{name, xPassed, xs, fmt.Sprintf("%d of %d exercises · %d of %d Concepts passed", xPassed, xs, passed, n)})
 		}
 	}
-	if len(p.states) > 0 {
-		fluent, learning := 0, 0
+	for _, g := range []struct{ id, label string }{{exercise.GroupPrimitive, "Primitives"}, {exercise.GroupPattern, "Patterns"}} {
+		n, fluent, learning := 0, 0, 0
 		for _, st := range p.states {
+			if k, ok := s.catalog.Drill(st.ID); !ok || k.Group != g.id {
+				continue
+			}
+			n++
 			switch st.Status {
 			case schedule.DrillFluent:
 				fluent++
@@ -220,19 +236,33 @@ func (p *statsPage) progress() {
 				learning++
 			}
 		}
-		rows = append(rows, row{"Drills", fluent, len(p.states), fmt.Sprintf("%d of %d fluent · %d learning", fluent, len(p.states), learning)})
+		if n > 0 {
+			drills = append(drills, row{g.label, fluent, n, fmt.Sprintf("%d of %d fluent · %d learning", fluent, n, learning)})
+		}
 	}
 	most := 0
-	for _, r := range rows {
+	for _, r := range append(slices.Clone(concepts), drills...) {
 		most = max(most, r.n)
 	}
 	// A bar has half a column per exercise or Drill, so its length shows
-	// how much there is; the counts go underneath, as they wouldn't fit
-	// beside the longest.
-	for _, r := range rows {
-		p.line("%-11s  %s", r.label, p.bar(r.done, r.n, p.barHalves(r.n, most)))
-		p.line("%-11s  %s", "", r.text)
+	// how much there is, across both blocks; the counts go underneath, as
+	// they wouldn't fit beside the longest.
+	block := func(heading string, rows []row) {
+		if len(rows) == 0 {
+			return
+		}
+		if heading == "Drills" && len(concepts) > 0 {
+			fmt.Fprintln(p.out)
+		}
+		p.line("%s", p.subheading(heading))
+		for _, r := range rows {
+			p.line("  %-11s  %s", r.label, p.bar(r.done, r.n, p.barHalves(r.n, most)))
+			p.line("  %-11s  %s", "", r.text)
+		}
 	}
+	block("Concepts", concepts)
+	block("Drills", drills)
+	rows := append(concepts, drills...)
 	if len(p.masteries) == 0 {
 		if len(rows) > 0 {
 			fmt.Fprintln(p.out)

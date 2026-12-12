@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/crstead/conquerrency/internal/attempts"
+	"github.com/crstead/conquerrency/internal/exercise"
 )
 
 // drillEnv is an env whose catalog has the seed exercises, ping-all-hosts
@@ -143,7 +144,7 @@ func TestDrillSessionEndToEnd(t *testing.T) {
 	}
 	// No limit on learning Drills.
 	e.do("/giveup")
-	e.must("/stats", fmt.Sprintf("0 of %d fluent · 3 learning", len(e.cat.Drills)))
+	e.must("/stats", fmt.Sprintf("0 of %d fluent · 3 learning", e.inGroup(exercise.GroupPrimitive)))
 }
 
 // A Drill session never offers a Drill again on a day it has had a Rep,
@@ -309,7 +310,7 @@ func TestCleanFirstRepIsFluentAndMaintenanceComesBack(t *testing.T) {
 	if r := e.reps()[2]; !r.Maintenance || r.Clean {
 		t.Fatalf("maintenance rep = %+v", r)
 	}
-	e.must("/stats", fmt.Sprintf("0 of %d fluent · 1 learning", len(e.cat.Drills)))
+	e.must("/stats", fmt.Sprintf("0 of %d fluent · 1 learning", e.inGroup(exercise.GroupPrimitive)))
 }
 
 func TestReference(t *testing.T) {

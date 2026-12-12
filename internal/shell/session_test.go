@@ -394,7 +394,7 @@ func TestStatsWhenSparse(t *testing.T) {
 	}
 	e := drillEnv(t)
 	out := e.must("/stats", fmt.Sprintf("No Concepts started yet (%d to go).", len(e.cat.Concepts)),
-		"/next starts your first exercise.", fmt.Sprintf("0 of %d fluent · 0 learning", len(e.cat.Drills)))
+		"/next starts your first exercise.", fmt.Sprintf("0 of %d fluent · 0 learning", e.inGroup(exercise.GroupPrimitive)))
 	lacks(t, out, "BY TOPIC", "ACTIVITY", "REVIEWS AHEAD", "NEEDS WORK", "\nDRILLS")
 
 	e.do("/next")
