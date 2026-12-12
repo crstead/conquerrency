@@ -11,15 +11,15 @@ import (
 	"time"
 )
 
-// Options configures a CLI backend.
+// Options configures a backend.
 type Options struct {
-	Model string // "" = the CLI's own default
+	Model string // "" = the backend's own default (ollama has none)
 	Dir   string // a stable, empty working directory (created if missing); calls run there
-	Path  string // executable; "" = look up "codex"/"claude" on PATH
+	Path  string // executable; "" = look up the backend's own name on PATH
 }
 
-// Available reports whether the named CLI ("codex" or "claude") is on PATH.
-func Available(name string) bool {
+// onPath reports whether the named executable is on PATH.
+func onPath(name string) bool {
 	_, err := exec.LookPath(name)
 	return err == nil
 }
@@ -38,16 +38,13 @@ type result struct {
 	exitErr error // non-nil when the process failed to start or exited non-zero
 }
 
-// run executes the CLI in o.Dir (created if missing) with stdin as input.
-// It returns an error only when ctx ended or the process could not be set
-// up; a non-zero exit is reported in result.exitErr so callers can still
-// parse what the CLI printed.
-func run(ctx context.Context, o Options, defaultName string, args []string, stdin string) (result, error) {
-	if o.Dir == "" {
-		return result{}, errors.New("no working directory configured")
-	}
-	if err := os.MkdirAll(o.Dir, 0o700); err != nil {
-		return result{}, fmt.Errorf("create working directory: %w", err)
+// run executes the CLI in o.Dir (created if missing) with stdin as input
+// and env added to the environment. It returns an error only when ctx
+// ended or the process could not be set up; a non-zero exit is reported in
+// result.exitErr so callers can still parse what the CLI printed.
+func run(ctx context.Context, o Options, defaultName string, args []string, stdin string, env ...string) (result, error) {
+	if err := workDir(o); err != nil {
+		return result{}, err
 	}
 	path := o.Path
 	if path == "" {
@@ -55,6 +52,9 @@ func run(ctx context.Context, o Options, defaultName string, args []string, stdi
 	}
 	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Dir = o.Dir
+	if len(env) > 0 {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	cmd.Stdin = strings.NewReader(stdin)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -65,6 +65,17 @@ func run(ctx context.Context, o Options, defaultName string, args []string, stdi
 		return result{}, ctx.Err()
 	}
 	return result{stdout: stdout.Bytes(), stderr: stderr.Bytes(), exitErr: err}, nil
+}
+
+// workDir creates o.Dir if it's missing.
+func workDir(o Options) error {
+	if o.Dir == "" {
+		return errors.New("no working directory configured")
+	}
+	if err := os.MkdirAll(o.Dir, 0o700); err != nil {
+		return fmt.Errorf("create working directory: %w", err)
+	}
+	return nil
 }
 
 // withStderr appends a trimmed tail of stderr to msg, when there is any.

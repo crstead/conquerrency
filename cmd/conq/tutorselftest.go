@@ -12,6 +12,7 @@ import (
 	"github.com/crstead/conquerrency/internal/exercise"
 	"github.com/crstead/conquerrency/internal/selftest"
 	"github.com/crstead/conquerrency/internal/tutor"
+	"github.com/crstead/conquerrency/internal/tutor/backend"
 )
 
 // runTutorSelftest replays the scripted chats against the Tutor backend and
@@ -29,7 +30,7 @@ func runTutorSelftest(ctx context.Context, cat *exercise.Catalog, backendName st
 		cfg.Tutor.Backend = backendName
 	}
 	if cfg.Tutor.Backend == "none" {
-		return errors.New("tutor.backend is \"none\"; pick one with -backend codex|claude")
+		return errors.New("tutor.backend is \"none\"; pick one with -backend " + strings.Join(backend.Names(), "|"))
 	}
 	// A separate directory keeps these sessions apart from real Attempts'.
 	t, err := newTutor(cfg, "tutor-selftest")
@@ -37,7 +38,7 @@ func runTutorSelftest(ctx context.Context, cat *exercise.Catalog, backendName st
 		return err
 	}
 	if t == nil {
-		return errors.New("no Tutor backend available: install codex or claude, or set tutor.backend")
+		return errors.New("no Tutor backend available: install codex, claude or gemini, or set tutor.backend")
 	}
 	cases, err := selftest.TutorCases(cat)
 	if err != nil {

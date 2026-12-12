@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -54,5 +55,24 @@ func TestMouse(t *testing.T) {
 				t.Errorf("Mouse() = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// Every backend's name is accepted, and only those and none.
+func TestLoadBackend(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	for _, name := range []string{"codex", "claude", "gemini", "ollama", "none"} {
+		if err := os.WriteFile(path, []byte("[tutor]\nbackend = \""+name+"\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if c, err := Load(path); err != nil || c.Tutor.Backend != name {
+			t.Errorf("%s: %+v, %v", name, c.Tutor, err)
+		}
+	}
+	if err := os.WriteFile(path, []byte("[tutor]\nbackend = \"cursor\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err == nil || !strings.Contains(err.Error(), "codex, claude, gemini, ollama, none") {
+		t.Errorf("err = %v, want the names listed", err)
 	}
 }

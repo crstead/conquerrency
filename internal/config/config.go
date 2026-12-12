@@ -14,13 +14,14 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/crstead/conquerrency/internal/check"
+	"github.com/crstead/conquerrency/internal/tutor/backend"
 )
 
 // Config holds the user's settings. Every field is optional.
 type Config struct {
 	Tutor struct {
-		Backend string `toml:"backend"` // "codex", "claude" or "none"
-		Model   string `toml:"model"`   // empty: the CLI's own default
+		Backend string `toml:"backend"` // one of Backends
+		Model   string `toml:"model"`   // empty: the backend's own default; ollama needs one
 	} `toml:"tutor"`
 	Check struct {
 		CPU     string `toml:"cpu"`
@@ -40,8 +41,9 @@ func (c Config) Mouse() bool { return c.Shell.Mouse == nil || *c.Shell.Mouse }
 const Example = `# ~/.config/conquerrency/config.toml
 
 [tutor]
-# backend = "codex" # codex | claude | none; unset: codex, else claude, if on PATH
-# model = ""        # empty: the CLI's own default
+# backend = "codex" # codex | claude | gemini | ollama | none
+#                   # unset: the first of codex, claude and gemini on PATH
+# model = ""        # empty: the CLI's own default; ollama needs one, e.g. "qwen3"
 
 [check]
 # Defaults for the Standard checks; an exercise's own settings win.
@@ -75,10 +77,8 @@ func Load(path string) (Config, error) {
 	if und := md.Undecoded(); len(und) > 0 {
 		return c, fmt.Errorf("%s: unknown keys %v", path, und)
 	}
-	switch c.Tutor.Backend {
-	case "", "codex", "claude", "none":
-	default:
-		return c, fmt.Errorf("%s: tutor.backend must be codex, claude or none", path)
+	if c.Tutor.Backend != "" && !slices.Contains(Backends, c.Tutor.Backend) {
+		return c, fmt.Errorf("%s: tutor.backend must be one of %s", path, strings.Join(Backends, ", "))
 	}
 	if _, err := c.CheckDefaults(); err != nil {
 		return c, fmt.Errorf("%s: %w", path, err)
@@ -101,7 +101,7 @@ func (c Config) CheckDefaults() (check.Settings, error) {
 }
 
 // Backends are the valid values of tutor.backend.
-var Backends = []string{"codex", "claude", "none"}
+var Backends = append(backend.Names(), "none")
 
 // SetTutorBackend saves backend as tutor.backend in the config at path,
 // creating the file if need be. It edits the file as text, so comments

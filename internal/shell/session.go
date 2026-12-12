@@ -282,7 +282,7 @@ func (s *Session) tutorLine() string {
 	case switchable:
 		return "No Tutor: you grade yourself · /tutor to pick one"
 	default:
-		return "No Tutor: you grade yourself · install the codex or claude CLI to get one"
+		return "No Tutor: you grade yourself · install the codex, claude or gemini CLI to get one"
 	}
 }
 

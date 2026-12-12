@@ -368,7 +368,7 @@ func TestStatsDrills(t *testing.T) {
 	e.addRep("barrier", attempts.Pass, true, 9) // fluent at once, due after 7 days
 	page := e.do("/stats")
 	has(t, page, "\n\n\nACTIVITY\n", "\n\n\nDRILLS\n") // two blank lines between sections
-	has(t, page, "Streak 1 day\n\n  This week:") // the streak apart from the time spent
+	has(t, page, "Streak 1 day\n\n  This week:")       // the streak apart from the time spent
 	lacks(t, page, "\n\n\n\n")
 	d := section(t, page, "DRILLS")
 	name := func(id string) string { k, _ := e.cat.Drill(id); return drillName(k) }

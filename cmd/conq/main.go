@@ -30,7 +30,7 @@ const usage = `usage:
   conq selftest [-runs N] [-j N] [id...]
                                 verify exercises and Drills (all by default;
                                 name a Drill as drill/<id> or <id>)
-  conq selftest -tutor [-backend codex|claude] [-j N] [-v] [case...]
+  conq selftest -tutor [-backend codex|claude|gemini|ollama] [-j N] [-v] [case...]
                                 replay scripted chats against the Tutor and
                                 check its Verdicts (cases: exercise or exercise/name)
 `
@@ -112,7 +112,7 @@ func runShell(ctx context.Context) error {
 		WorkspaceRoot: root,
 		Checks:        checks,
 		Tutor:         t,
-		Tutors:        tutorChoices(),
+		Tutors:        tutorChoices(cfg),
 		SessionStamp:  filepath.Join(filepath.Dir(logPath), "last-session"),
 		SwitchTutor: func(name string) (*tutor.Tutor, error) {
 			c := cfg
@@ -134,46 +134,52 @@ func runShell(ctx context.Context) error {
 }
 
 // newTutor picks the configured Tutor backend: with none configured, the
-// first of codex and claude found on PATH. It returns nil (self-grading)
-// for "none" or when no CLI is available.
+// first backend.Kinds marked Auto that's available. It returns nil
+// (self-grading) for "none" or when none is available.
 func newTutor(cfg config.Config, dir string) (*tutor.Tutor, error) {
-	name := cfg.Tutor.Backend
-	switch name {
+	var kind backend.Kind
+	switch name := cfg.Tutor.Backend; name {
 	case "none":
 		return nil, nil
 	case "":
-		for _, n := range []string{"codex", "claude"} {
-			if backend.Available(n) {
-				name = n
+		for _, k := range backend.Kinds {
+			if k.Auto && k.Available() {
+				kind = k
 				break
 			}
 		}
-		if name == "" {
+		if kind.New == nil {
 			return nil, nil
 		}
 	default:
-		if !backend.Available(name) {
-			fmt.Fprintf(os.Stderr, "conq: tutor.backend is %q but %s isn't on PATH; Verdicts will be self-graded.\n", name, name)
+		k, ok := backend.Lookup(name)
+		switch {
+		case !ok:
+			return nil, fmt.Errorf("unknown Tutor backend %q", name)
+		case !k.Available():
+			fmt.Fprintf(os.Stderr, "conq: tutor.backend is %q but %s isn't installed; Verdicts will be self-graded.\n", name, name)
+			return nil, nil
+		case k.NeedsModel && cfg.Tutor.Model == "":
+			fmt.Fprintf(os.Stderr, "conq: tutor.backend is %q but tutor.model is empty; name a model in the config. Verdicts will be self-graded.\n", name)
 			return nil, nil
 		}
+		kind = k
 	}
 	cache, err := os.UserCacheDir()
 	if err != nil {
 		return nil, err
 	}
 	o := backend.Options{Model: cfg.Tutor.Model, Dir: filepath.Join(cache, "conquerrency", dir)}
-	if name == "codex" {
-		return tutor.New(backend.NewCodex(o)), nil
-	}
-	return tutor.New(backend.NewClaude(o)), nil
+	return tutor.New(kind.New(o)), nil
 }
 
-// tutorChoices is the Tutor backends installed, then "none".
-func tutorChoices() []string {
+// tutorChoices is the Tutor backends available, then "none". One that
+// needs a model is left out until the config names one.
+func tutorChoices(cfg config.Config) []string {
 	var out []string
-	for _, n := range []string{"codex", "claude"} {
-		if backend.Available(n) {
-			out = append(out, n)
+	for _, k := range backend.Kinds {
+		if k.Available() && (!k.NeedsModel || cfg.Tutor.Model != "") {
+			out = append(out, k.Name)
 		}
 	}
 	return append(out, "none")

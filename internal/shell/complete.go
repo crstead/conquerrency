@@ -3,6 +3,8 @@ package shell
 import (
 	"sort"
 	"strings"
+
+	"github.com/crstead/conquerrency/internal/tutor/backend"
 )
 
 // argChoices are the slash-menu suggestions for the argument of a command
@@ -26,10 +28,13 @@ func (s *Session) argChoices(name, query string) []command {
 	case "/reset":
 		all = s.resetChoices()
 	case "/tutor":
-		descs := map[string]string{"codex": "Codex CLI", "claude": "Claude Code", "none": "no Tutor: you grade yourself"}
+		descs := map[string]string{"none": "no Tutor: you grade yourself"}
+		for _, k := range backend.Kinds {
+			descs[k.Name] = k.Desc
+		}
 		names := s.tutors
 		if len(names) == 0 {
-			names = []string{"codex", "claude", "none"}
+			names = append(backend.Names(), "none")
 		}
 		for _, n := range names {
 			desc := descs[n]

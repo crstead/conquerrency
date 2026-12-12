@@ -1,13 +1,14 @@
 // Package backend runs one Tutor turn through a locally installed agent
-// CLI (codex or claude). Every call runs non-interactively, with no tools,
-// in an empty directory: all context arrives in the prompt.
+// CLI (codex, claude or gemini) or a local Ollama server. Every call runs
+// non-interactively, with no tools or read-only, in an empty directory:
+// all context arrives in the prompt.
 package backend
 
 import "context"
 
 // Backend sends one turn of a conversation to an agent CLI.
 type Backend interface {
-	// Name is the config name: "codex" or "claude".
+	// Name is the config name, as in Kinds.
 	Name() string
 	// Turn sends req.Prompt. With an empty req.Session it starts a new
 	// conversation using req.System as the instructions; otherwise it

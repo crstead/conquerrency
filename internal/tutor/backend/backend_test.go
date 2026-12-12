@@ -31,6 +31,7 @@ type record struct {
 	Stdin  string
 	Cwd    string
 	Schema string // contents of the --output-schema file, read while running
+	System string // contents of the GEMINI_SYSTEM_MD file, read while running
 }
 
 func fakeCLI() int {
@@ -40,6 +41,10 @@ func fakeCLI() int {
 	if i := slices.Index(r.Args, "--output-schema"); i >= 0 && i+1 < len(r.Args) {
 		b, _ := os.ReadFile(r.Args[i+1])
 		r.Schema = string(b)
+	}
+	if p := os.Getenv("GEMINI_SYSTEM_MD"); p != "" {
+		b, _ := os.ReadFile(p)
+		r.System = string(b)
 	}
 	b, _ := json.Marshal(r)
 	_ = os.WriteFile(os.Getenv("CONQ_FAKE_RECORD"), b, 0o600)
@@ -301,7 +306,7 @@ func TestClaudeErrors(t *testing.T) {
 }
 
 func TestCancellation(t *testing.T) {
-	for _, mk := range []func(backend.Options) backend.Backend{backend.NewCodex, backend.NewClaude} {
+	for _, mk := range []func(backend.Options) backend.Backend{backend.NewCodex, backend.NewClaude, backend.NewGemini} {
 		o, _ := setup(t, "x", fake{stdout: codexOK, sleep: time.Minute}, "")
 		b := mk(o)
 		t.Run(b.Name(), func(t *testing.T) {

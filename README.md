@@ -12,7 +12,7 @@
 - **Two ways to practise.**
   - *Exercises* are a new problem each time. Some ask you to write or fix code, others to read a program and judge it: will it deadlock, and where's the race?
   - *Drills* are short, fixed forms (a worker pool, a `sync.Once` setup, a select loop, etc.) that you repeat until you write them without thinking.
-- **A Tutor that asks for your reasoning.** An LLM, through the Codex or Claude CLI you already use, gives hints but never the fix. It grades your explanation as well as your code. You can also run without one and grade yourself.
+- **A Tutor that asks for your reasoning.** An LLM, through the Codex, Claude or Gemini CLI you already use, or a local model in Ollama, gives hints but never the fix. It grades your explanation as well as your code. You can also run without one and grade yourself.
 - **Spaced repetition.** Each Concept has a Mastery from 1 to 5. A pass pushes its next Review further out (about 1, 3, 7, 16 and 35 days), and a fail brings it back tomorrow.
 - **A path you can see.** `/map` shows the roadmap and what each Concept builds on. `/stats` shows your progress, streak and weak spots.
 - **Local and offline.** It's a single binary with the content built in, and you work in your own editor. Only the Tutor needs the network.
@@ -34,7 +34,9 @@ You need:
 
 - **Go 1.26 or later**
 - **a C toolchain** for the race detector (on Linux, `gcc`)
-- optionally, for the Tutor, the [Codex CLI](https://github.com/openai/codex) or [Claude Code](https://claude.com/claude-code), logged in
+- optionally, for the Tutor, one of:
+  - the [Codex CLI](https://github.com/openai/codex), [Claude Code](https://claude.com/claude-code) or [Gemini CLI](https://github.com/google-gemini/gemini-cli), logged in
+  - [Ollama](https://ollama.com), with a model pulled and named as `model` under `[tutor]` in the config
 
 ```sh
 git clone git@github.com:crstead/conquerrency.git   # a private repo, so use SSH
@@ -86,7 +88,7 @@ If you quit partway through, `conq` picks up where you left off next time.
 | Progress | `/map` | the roadmap: where you are and what's left |
 | | `/stats` | progress, Topics, trends, Reviews ahead, Drills |
 | | `/reset <concept>` | start a Concept over; your history is kept |
-| Other | `/tutor [codex\|claude\|none]` | show or switch the Tutor |
+| Other | `/tutor [codex\|claude\|gemini\|ollama\|none]` | show or switch the Tutor |
 | | `/edit` | write a longer message in `$EDITOR` |
 | | `/help` | a guide to how it works, and every command and key |
 | | `/quit` | leave; your work resumes next time |
