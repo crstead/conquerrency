@@ -95,6 +95,8 @@ func TestStatsProgressBeforeAnything(t *testing.T) {
 		"    Composition  ░░░░░░░░░░░░░░░░░░░░░░░░░░░\n                 0 of 54 exercises · 0 of 9 Concepts passed",
 		"  Concepts\n    Primitives",
 		"0 of 9 Concepts passed\n\n  Drills\n    Primitives",
+		"0 of 6 Concepts passed\n\n    Patterns",
+		"0 learning\n\n    Patterns",
 		e.drillBar(exercise.GroupPrimitive, 0, 0),
 		e.drillBar(exercise.GroupPattern, 0, 0),
 		"0 learning\n\n  No Concepts started yet",

@@ -255,7 +255,10 @@ func (p *statsPage) progress() {
 			fmt.Fprintln(p.out)
 		}
 		p.line("%s", p.subheading(heading))
-		for _, r := range rows {
+		for i, r := range rows {
+			if i > 0 {
+				fmt.Fprintln(p.out) // a bar and its counts, apart from the next
+			}
 			p.line("  %-11s  %s", r.label, p.bar(r.done, r.n, p.barHalves(r.n, most)))
 			p.line("  %-11s  %s", "", r.text)
 		}
